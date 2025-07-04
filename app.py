@@ -1,3 +1,4 @@
+
 import os
 from flask import Flask, render_template, request, redirect, session, url_for
 from flask_sqlalchemy import SQLAlchemy
@@ -125,30 +126,10 @@ def criar_treino():
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('criar_treino.html', grupos=grupos, Exercicio=Exercicio)
 
-
-
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 10000))
-    app.run(host='0.0.0.0', port=port)
-    
-    @app.before_first_request
+@app.before_first_request
 def inicializar():
     db.create_all()
     seed_exercicios()
 
-
-@app.route('/ver_treinos')
-def ver_treinos():
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
-    usuario_id = session['usuario_id']
-    treinos = Treino.query.filter_by(usuario_id=usuario_id).all()
-
-    dados_treinos = []
-    for treino in treinos:
-        assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
-        exercicios = [Exercicio.query.get(a.exercicio_id) for a in assoc]
-        dados_treinos.append({'nome': treino.nome, 'exercicios': exercicios})
-
-    return render_template('ver_treinos.html', treinos=dados_treinos)
+if __name__ == '__main__':
+    app.run(debug=True)
