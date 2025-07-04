@@ -125,14 +125,16 @@ def criar_treino():
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('criar_treino.html', grupos=grupos, Exercicio=Exercicio)
 
-@app.before_first_request
-def inicializar():
-    db.create_all()
-    seed_exercicios()
+
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+    
+    @app.before_first_request
+def inicializar():
+    db.create_all()
+    seed_exercicios()
 
 
 @app.route('/ver_treinos')
