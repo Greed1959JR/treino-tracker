@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Meus Treinos</title>
+</head>
+<body>
+    <h2>Meus Treinos Salvos</h2>
+
+    {% if treinos %}
+        {% for treino in treinos %}
+            <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 20px;">
+                <h3>{{ treino.nome }}</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 15px;">
+                    {% for exercicio in treino.exercicios %}
+                        <div style="text-align: center;">
+                            <p>{{ exercicio.nome }}</p>
+                            <img src="{{ exercicio.gif }}" width="150">
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p>Você ainda não salvou nenhum treino.</p>
+    {% endif %}
+
+    <br>
+    <a href="{{ url_for('menu') }}">← Voltar ao Menu</a>
+</body>
+</html>

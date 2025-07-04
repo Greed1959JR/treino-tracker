@@ -1,0 +1,152 @@
+import os
+from flask import Flask, render_template, request, redirect, session, url_for
+from flask_sqlalchemy import SQLAlchemy
+
+app = Flask(__name__)
+app.secret_key = 'segredo_super_secreto'
+
+# Banco SQLite
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///treino.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+db = SQLAlchemy(app)
+
+# Modelos
+class Usuario(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(100), nullable=False)
+    senha = db.Column(db.String(100), nullable=False)
+
+class Exercicio(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(100), nullable=False)
+    grupo = db.Column(db.String(50), nullable=False)
+    gif = db.Column(db.String(100), nullable=False)
+
+class Treino(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(100), nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+
+class TreinoExercicio(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    treino_id = db.Column(db.Integer, db.ForeignKey('treino.id'), nullable=False)
+    exercicio_id = db.Column(db.Integer, db.ForeignKey('exercicio.id'), nullable=False)
+
+# SEED de exercícios
+def seed_exercicios():
+    if Exercicio.query.first():
+        return
+
+    exercicios = [
+        Exercicio(nome='Supino Reto', grupo='peito', gif='/static/gifs/supino_reto.gif'),
+        Exercicio(nome='Supino Inclinado', grupo='peito', gif='/static/gifs/supino_inclinado.gif'),
+        Exercicio(nome='Supino Declinado', grupo='peito', gif='/static/gifs/supino_declinado.gif'),
+        Exercicio(nome='Crucifixo', grupo='peito', gif='/static/gifs/crucifixo.gif'),
+        Exercicio(nome='Crossover', grupo='peito', gif='/static/gifs/crossover.gif'),
+
+        Exercicio(nome='Puxada Frente', grupo='costas', gif='/static/gifs/puxada_frente.gif'),
+        Exercicio(nome='Puxada Costas', grupo='costas', gif='/static/gifs/puxada_costas.gif'),
+        Exercicio(nome='Remada Baixa', grupo='costas', gif='/static/gifs/remada_baixa.gif'),
+        Exercicio(nome='Remada Curvada', grupo='costas', gif='/static/gifs/remada_curvada.gif'),
+        Exercicio(nome='Pulldown', grupo='costas', gif='/static/gifs/pulldown.gif'),
+
+        Exercicio(nome='Agachamento', grupo='pernas', gif='/static/gifs/agachamento.gif'),
+        Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/extensora.gif'),
+        Exercicio(nome='Mesa Flexora', grupo='pernas', gif='/static/gifs/flexora.gif'),
+        Exercicio(nome='Leg Press', grupo='pernas', gif='/static/gifs/leg_press.gif'),
+        Exercicio(nome='Avanço', grupo='pernas', gif='/static/gifs/avanco.gif'),
+
+        Exercicio(nome='Rosca Direta', grupo='biceps', gif='/static/gifs/rosca_direta.gif'),
+        Exercicio(nome='Rosca Alternada', grupo='biceps', gif='/static/gifs/rosca_alternada.gif'),
+        Exercicio(nome='Rosca Scott', grupo='biceps', gif='/static/gifs/rosca_scott.gif'),
+        Exercicio(nome='Rosca Martelo', grupo='biceps', gif='/static/gifs/rosca_martelo.gif'),
+
+        Exercicio(nome='Tríceps Pulley', grupo='triceps', gif='/static/gifs/triceps_pulley.gif'),
+        Exercicio(nome='Tríceps Testa', grupo='triceps', gif='/static/gifs/triceps_testa.gif'),
+        Exercicio(nome='Mergulho Banco', grupo='triceps', gif='/static/gifs/mergulho_banco.gif'),
+
+        Exercicio(nome='Elevação Lateral', grupo='ombro', gif='/static/gifs/elevacao_lateral.gif'),
+        Exercicio(nome='Elevação Frontal', grupo='ombro', gif='/static/gifs/elevacao_frontal.gif'),
+        Exercicio(nome='Desenvolvimento Halteres', grupo='ombro', gif='/static/gifs/desenvolvimento_halteres.gif'),
+
+        Exercicio(nome='Abdominal Supra', grupo='abdomen', gif='/static/gifs/abdominal_supra.gif'),
+        Exercicio(nome='Elevação de Pernas', grupo='abdomen', gif='/static/gifs/elevacao_pernas.gif'),
+    ]
+
+    db.session.bulk_save_objects(exercicios)
+    db.session.commit()
+
+# Rotas
+@app.route('/')
+def home():
+    return redirect('/login')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        nome = request.form['nome']
+        senha = request.form['senha']
+        usuario = Usuario.query.filter_by(nome=nome, senha=senha).first()
+        if usuario:
+            session['usuario_id'] = usuario.id
+            return redirect('/menu')
+        return 'Login inválido'
+    return render_template('login.html')
+
+@app.route('/menu')
+def menu():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    return render_template('menu.html')
+
+@app.route('/criar_treino', methods=['GET', 'POST'])
+def criar_treino():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    if request.method == 'POST':
+        nome_treino = request.form.get('nome_treino')
+        exercicios_ids = request.form.getlist('exercicios')
+
+        if not nome_treino or not exercicios_ids:
+            return 'Preencha o nome e selecione pelo menos um exercício'
+
+        novo_treino = Treino(nome=nome_treino, usuario_id=session['usuario_id'])
+        db.session.add(novo_treino)
+        db.session.commit()
+
+        for ex_id in exercicios_ids:
+            assoc = TreinoExercicio(treino_id=novo_treino.id, exercicio_id=int(ex_id))
+            db.session.add(assoc)
+
+        db.session.commit()
+        return redirect('/menu')
+
+    grupos = db.session.query(Exercicio.grupo).distinct().all()
+    return render_template('criar_treino.html', grupos=grupos, Exercicio=Exercicio)
+
+@app.before_first_request
+def inicializar():
+    db.create_all()
+    seed_exercicios()
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 10000))
+    app.run(host='0.0.0.0', port=port)
+
+
+@app.route('/ver_treinos')
+def ver_treinos():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    usuario_id = session['usuario_id']
+    treinos = Treino.query.filter_by(usuario_id=usuario_id).all()
+
+    dados_treinos = []
+    for treino in treinos:
+        assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
+        exercicios = [Exercicio.query.get(a.exercicio_id) for a in assoc]
+        dados_treinos.append({'nome': treino.nome, 'exercicios': exercicios})
+
+    return render_template('ver_treinos.html', treinos=dados_treinos)

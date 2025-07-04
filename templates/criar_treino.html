@@ -1,0 +1,27 @@
+<h2>Criar novo treino</h2>
+<form method="POST">
+    <label>Nome do treino:</label>
+    <input type="text" name="nome_treino" required>
+    <br><br>
+
+    {% for grupo in grupos %}
+        <h3>{{ grupo[0] | capitalize }}</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+            {% for exercicio in Exercicio.query.filter_by(grupo=grupo[0]).all() %}
+                <div style="border: 1px solid #ccc; padding: 10px;">
+                    <label>
+                        <input type="checkbox" name="exercicios" value="{{ exercicio.id }}">
+                        {{ exercicio.nome }}
+                    </label>
+                    <br>
+                    <img src="{{ exercicio.gif }}" width="150">
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+
+    <br><br>
+    <button type="submit">Salvar Treino</button>
+</form>
+<br>
+<a href="{{ url_for('menu') }}">← Voltar ao Menu</a>

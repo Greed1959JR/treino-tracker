@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: treino-tracker
+    env: python
+    buildCommand: ""
+    startCommand: python app.py
+    autoDeploy: false
