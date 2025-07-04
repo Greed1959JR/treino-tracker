@@ -94,6 +94,22 @@ def login():
         return 'Login inválido'
     return render_template('login.html')
 
+@app.route('/cadastro', methods=['GET', 'POST'])
+def cadastro():
+    if request.method == 'POST':
+        nome = request.form['nome']
+        senha = request.form['senha']
+        existente = Usuario.query.filter_by(nome=nome).first()
+        if existente:
+            return 'Usuário já existe. Escolha outro nome.'
+
+        novo = Usuario(nome=nome, senha=senha)
+        db.session.add(novo)
+        db.session.commit()
+        return redirect('/login')
+    return render_template('cadastro.html')
+
+
 @app.route('/menu')
 def menu():
     if 'usuario_id' not in session:
