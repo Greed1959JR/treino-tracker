@@ -142,6 +142,23 @@ def criar_treino():
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('criar_treino.html', grupos=grupos, Exercicio=Exercicio)
 
+@app.route('/ver_treinos')
+def ver_treinos():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    usuario_id = session['usuario_id']
+    treinos = Treino.query.filter_by(usuario_id=usuario_id).all()
+
+    dados_treinos = []
+    for treino in treinos:
+        assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
+        exercicios = [Exercicio.query.get(a.exercicio_id) for a in assoc]
+        dados_treinos.append({'nome': treino.nome, 'exercicios': exercicios})
+
+    return render_template('ver_treinos.html', treinos=dados_treinos)
+
+
 @app.before_first_request
 def inicializar():
     db.create_all()
