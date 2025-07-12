@@ -1,31 +1,25 @@
-<a href="{{ url_for('criar_treino', grupo=grupo) }}" class="btn btn-success mb-3">
-  Criar treino com exercícios de {{ grupo }}
-</a>
-
-<h2>Criar novo treino</h2>
+{% extends 'base.html' %}
+{% block title %}Criar Treino{% endblock %}
+{% block content %}
+<h2>Criar treino de {{ grupo }}</h2>
 <form method="POST">
-    <label>Nome do treino:</label>
-    <input type="text" name="nome_treino" required>
-    <br><br>
+  <label>Nome do treino:</label>
+  <input type="text" name="nome_treino" class="form-control mb-3" required>
 
-    {% for grupo in grupos %}
-        <h3>{{ grupo[0] | capitalize }}</h3>
-        <div style="display: flex; flex-wrap: wrap; gap: 20px;">
-            {% for exercicio in Exercicio.query.filter_by(grupo=grupo[0]).all() %}
-                <div style="border: 1px solid #ccc; padding: 10px;">
-                    <label>
-                        <input type="checkbox" name="exercicios" value="{{ exercicio.id }}">
-                        {{ exercicio.nome }}
-                    </label>
-                    <br>
-                    <img src="{{ exercicio.gif }}" width="150">
-                </div>
-            {% endfor %}
+  <div class="row">
+    {% for e in exs %}
+      <div class="col-md-4 mb-3">
+        <div class="card card-exercicio">
+          <img src="{{ e.gif }}" class="card-img-top">
+          <div class="card-body">
+            <label>
+              <input type="checkbox" name="exercicios" value="{{ e.id }}"> {{ e.nome }}
+            </label>
+          </div>
         </div>
+      </div>
     {% endfor %}
-
-    <br><br>
-    <button type="submit">Salvar Treino</button>
+  </div>
+  <button type="submit" class="btn btn-primary">Salvar Treino</button>
 </form>
-<br>
-<a href="{{ url_for('menu') }}">← Voltar ao Menu</a>
+{% endblock %}
