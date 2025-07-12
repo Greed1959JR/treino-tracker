@@ -45,26 +45,29 @@ def seed_exercicios():
         Exercicio(nome='Crucifixo', grupo='peito', gif='/static/gifs/crucifixo.gif'),
         Exercicio(nome='Crossover', grupo='peito', gif='/static/gifs/crossover.gif'),
 
-        Exercicio(nome='Puxada Frente', grupo='costas', gif='/static/gifs/puxada_frente.gif'),
-        Exercicio(nome='Puxada Costas', grupo='costas', gif='/static/gifs/puxada_costas.gif'),
+        Exercicio(nome='Puxada Frente', grupo='costas', gif='/static/gifs/puxada_frontal.gif'),
+        Exercicio(nome='Puxada Costas', grupo='costas', gif='/static/gifs/puxada_nuca.gif'),
         Exercicio(nome='Remada Baixa', grupo='costas', gif='/static/gifs/remada_baixa.gif'),
         Exercicio(nome='Remada Curvada', grupo='costas', gif='/static/gifs/remada_curvada.gif'),
-        Exercicio(nome='Pulldown', grupo='costas', gif='/static/gifs/pulldown.gif'),
+        Exercicio(nome='Crucifixo Invertido', grupo='costas', gif='/static/gifs/crucifixo_invertido.gif'),
+        Exercicio(nome= 'Remada Unilateral', grupo='costas', gif='/static/gifs/remada_unilateral.gif'),
 
         Exercicio(nome='Agachamento', grupo='pernas', gif='/static/gifs/agachamento.gif'),
         Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/extensora.gif'),
-        Exercicio(nome='Mesa Flexora', grupo='pernas', gif='/static/gifs/flexora.gif'),
+        Exercicio(nome='Mesa Flexora', grupo='pernas', gif='/static/gifs/mesa_flexora.gif'),
         Exercicio(nome='Leg Press', grupo='pernas', gif='/static/gifs/leg_press.gif'),
-        Exercicio(nome='Avanço', grupo='pernas', gif='/static/gifs/avanco.gif'),
+        Exercicio(nome='Passada', grupo='pernas', gif='/static/gifs/passada.gif'),
+        Exercicio(nome='Stiff', grupo='pernas', gif='/static/gifs/stiff.gif'),
 
         Exercicio(nome='Rosca Direta', grupo='biceps', gif='/static/gifs/rosca_direta.gif'),
-        Exercicio(nome='Rosca Alternada', grupo='biceps', gif='/static/gifs/rosca_alternada.gif'),
+        Exercicio(nome='Rosca Concentrada', grupo='biceps', gif='/static/gifs/rosca_concentrada.gif'),
         Exercicio(nome='Rosca Scott', grupo='biceps', gif='/static/gifs/rosca_scott.gif'),
         Exercicio(nome='Rosca Martelo', grupo='biceps', gif='/static/gifs/rosca_martelo.gif'),
+        Exercicio(nome='Rosca Inversa', grupo='biceps', gif='/static/gifs/rosca_inversa.gif'),
 
-        Exercicio(nome='Tríceps Pulley', grupo='triceps', gif='/static/gifs/triceps_pulley.gif'),
+        Exercicio(nome='Tríceps Corda', grupo='triceps', gif='/static/gifs/triceps_corda.gif'),
         Exercicio(nome='Tríceps Testa', grupo='triceps', gif='/static/gifs/triceps_testa.gif'),
-        Exercicio(nome='Mergulho Banco', grupo='triceps', gif='/static/gifs/mergulho_banco.gif'),
+        Exercicio(nome='Triceps Banco', grupo='triceps', gif='/static/gifs/triceps_banco.gif'),
 
         Exercicio(nome='Elevação Lateral', grupo='ombro', gif='/static/gifs/elevacao_lateral.gif'),
         Exercicio(nome='Elevação Frontal', grupo='ombro', gif='/static/gifs/elevacao_frontal.gif'),
@@ -72,6 +75,7 @@ def seed_exercicios():
 
         Exercicio(nome='Abdominal Supra', grupo='abdomen', gif='/static/gifs/abdominal_supra.gif'),
         Exercicio(nome='Elevação de Pernas', grupo='abdomen', gif='/static/gifs/elevacao_pernas.gif'),
+        Exercicio(nome='Prancha', grupo='abdomen', gif='/static/gifs/prancha.gif'),
     ]
 
     db.session.bulk_save_objects(exercicios)
