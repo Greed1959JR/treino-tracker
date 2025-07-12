@@ -187,6 +187,31 @@ def treino_detalhado(id):
 
     return render_template('ver_treino_detalhado.html', treino=treino, detalhes=detalhes)
 
+@app.route('/treino/<int:id>/editar', methods=['GET', 'POST'])
+def editar_treino(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    treino = Treino.query.get_or_404(id)
+    assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
+
+    if request.method == 'POST':
+        for a in assoc:
+            nova_carga = request.form.get(f'carga_{a.id}')
+            novo_coment = request.form.get(f'comentario_{a.id}')
+            a.carga = nova_carga
+            a.comentario = novo_coment
+        db.session.commit()
+        return redirect(url_for('treino_detalhado', id=treino.id))
+
+    detalhes = []
+    for a in assoc:
+        exercicio = Exercicio.query.get(a.exercicio_id)
+        detalhes.append({'assoc': a, 'exercicio': exercicio})
+
+    return render_template('editar_treino.html', treino=treino, detalhes=detalhes)
+
+
 @app.route('/criar_treino', methods=['GET', 'POST'])
 def criar_treino():
     if 'usuario_id' not in session:
