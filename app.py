@@ -155,6 +155,31 @@ def exercicios_por_grupo(grupo):
     exs = Exercicio.query.filter_by(grupo=grupo).all()
     return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
 
+@app.route('/criar_treino/<grupo>', methods=['GET', 'POST'])
+def criar_treino(grupo):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    if request.method == 'POST':
+        nome_treino = request.form.get('nome_treino')
+        exercicios_ids = request.form.getlist('exercicios')
+
+        if not nome_treino or not exercicios_ids:
+            return 'Preencha o nome e selecione pelo menos um exercício'
+
+        novo_treino = Treino(nome=nome_treino, usuario_id=session['usuario_id'])
+        db.session.add(novo_treino)
+        db.session.commit()
+
+        for ex_id in exercicios_ids:
+            assoc = TreinoExercicio(treino_id=novo_treino.id, exercicio_id=int(ex_id))
+            db.session.add(assoc)
+
+        db.session.commit()
+        return redirect('/ver_treinos')
+
+    exs = Exercicio.query.filter_by(grupo=grupo).all()
+    return render_template('criar_treino.html', grupo=grupo, exs=exs)
 
 
 
