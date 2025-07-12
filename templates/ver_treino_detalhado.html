@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ treino.nome }}{% endblock %}
+{% block content %}
+<h2>{{ treino.nome }}</h2>
+<div class="row">
+  {% for item in detalhes %}
+    <div class="col-md-6 mb-4">
+      <div class="card h-100">
+        <img src="{{ item.exercicio.gif }}" class="card-img-top" style="object-fit:cover;height:180px">
+        <div class="card-body">
+          <h5 class="card-title">{{ item.exercicio.nome }}</h5>
+          <p><strong>Peso usado:</strong> {{ item.carga }}</p>
+          <p><strong>Comentário:</strong> {{ item.comentario }}</p>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+<a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary">← Voltar</a>
+{% endblock %}
