@@ -8,13 +8,16 @@
 
   <div class="row">
     {% for e in exs %}
-      <div class="col-md-4 mb-3">
-        <div class="card card-exercicio">
-          <img src="{{ e.gif }}" class="card-img-top">
+      <div class="col-md-6 mb-4">
+        <div class="card h-100">
+          <img src="{{ e.gif }}" class="card-img-top" style="object-fit:cover;height:180px">
           <div class="card-body">
-            <label>
-              <input type="checkbox" name="exercicios" value="{{ e.id }}"> {{ e.nome }}
-            </label>
+            <h5 class="card-title">{{ e.nome }}</h5>
+            <input type="checkbox" name="exercicios" value="{{ e.id }}"> Adicionar ao treino<br><br>
+            <label>Peso usado (kg):</label>
+            <input type="text" name="carga_{{ e.id }}" class="form-control mb-2">
+            <label>Comentário:</label>
+            <input type="text" name="comentario_{{ e.id }}" class="form-control">
           </div>
         </div>
       </div>
