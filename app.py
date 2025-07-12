@@ -58,6 +58,20 @@ def seed_exercicios():
         Exercicio(nome='Leg Press', grupo='pernas', gif='/static/gifs/leg_press.gif'),
         Exercicio(nome='Passada', grupo='pernas', gif='/static/gifs/passada.gif'),
         Exercicio(nome='Stiff', grupo='pernas', gif='/static/gifs/stiff.gif'),
+        Exercicio(nome='Sumo', grupo='pernas', gif='/static/gifs/sumo.gif'),
+        Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/cadeira_extensora.gif'),
+
+        Exercicio(nome='Panturrilha Leg Press', grupo='panturilha', gif='/static/gifs/panturrilha_leg_press'),
+        Exercicio(nome='Panturrilha Cross', grupo='panturilha', gif='/static/gifs/panturrilha'),
+        Exercicio(nome='Panturrilha em Pé', grupo='panturilha', gif='/static/gifs/panturrilha_em_pe.gif'),
+        
+
+        Exercicio(nome='Elevação de Quadril', grupo='glúteos', gif='/static/gifs/elevacao_quadril.gif'),
+        Exercicio(nome='Bulgaro', grupo='glúteos', gif='/static/gifs/bulgaro.gif'),
+        Exercicio(nome='Gluteo Maquina', grupo='glúteos', gif='/static/gifs/gluteo_maquina.gif'),
+        Exercicio(nome='Abdutora Cross', grupo='glúteos', gif='/static/gifs/abdutora_cross.gif'),
+        Exercicio(nome='Cadeira Abdutora', grupo='glúteos', gif='/static/gifs/cadeira_abdutora.gif'),
+  
 
         Exercicio(nome='Rosca Direta', grupo='biceps', gif='/static/gifs/rosca_direta.gif'),
         Exercicio(nome='Rosca Concentrada', grupo='biceps', gif='/static/gifs/rosca_concentrada.gif'),
