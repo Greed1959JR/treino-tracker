@@ -133,6 +133,13 @@ def menu():
     if 'usuario_id' not in session:
         return redirect('/login')
     return render_template('menu.html')
+    
+@app.route('/grupos')
+def grupos():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    grupos = db.session.query(Exercicio.grupo).distinct().all()
+    return render_template('grupos.html', grupos=[g[0] for g in grupos])
 
 @app.route('/criar_treino', methods=['GET', 'POST'])
 def criar_treino():
