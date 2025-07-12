@@ -141,6 +141,21 @@ def grupos():
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('grupos.html', grupos=[g[0] for g in grupos])
 
+@app.route('/exercicio/<int:id>')
+def exercicio_unico(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    ex = Exercicio.query.get_or_404(id)
+    return render_template('exercicio.html', ex=ex)
+
+@app.route('/exercicios/<grupo>')
+def exercicios_por_grupo(grupo):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    exs = Exercicio.query.filter_by(grupo=grupo).all()
+    return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
+
+
 @app.route('/criar_treino', methods=['GET', 'POST'])
 def criar_treino():
     if 'usuario_id' not in session:
