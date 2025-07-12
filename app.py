@@ -191,16 +191,61 @@ def ver_treinos():
     if 'usuario_id' not in session:
         return redirect('/login')
 
-    usuario_id = session['usuario_id']
-    treinos = Treino.query.filter_by(usuario_id=usuario_id).all()
+    treinos = Treino.query.filter_by(usuario_id=session['usuario_id']).all()
+    return render_template('ver_treinos.html', treinos=treinos)
 
-    dados_treinos = []
-    for treino in treinos:
-        assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
-        exercicios = [Exercicio.query.get(a.exercicio_id) for a in assoc]
-        dados_treinos.append({'nome': treino.nome, 'exercicios': exercicios})
+@app.route('/treino/<int:id>')
+def treino_detalhado(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
 
-    return render_template('ver_treinos.html', treinos=dados_treinos)
+    treino = Treino.query.get_or_404(id)
+
+    assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
+    detalhes = []
+
+    for a in assoc:
+        exercicio = Exercicio.query.get(a.exercicio_id)
+        detalhes.append({
+            'exercicio': exercicio,
+            'carga': a.carga,
+            'comentario': a.comentario
+        })
+
+    return render_template('ver_treino_detalhado.html', treino=treino, detalhes=detalhes)
+
+@app.route('/criar_treino', methods=['GET', 'POST'])
+def criar_treino():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    if request.method == 'POST':
+        nome_treino = request.form.get('nome_treino')
+        exercicios_ids = request.form.getlist('exercicios')
+
+        if not nome_treino or not exercicios_ids:
+            return 'Preencha o nome e selecione pelo menos um exercício'
+
+        novo_treino = Treino(nome=nome_treino, usuario_id=session['usuario_id'])
+        db.session.add(novo_treino)
+        db.session.commit()
+
+        for ex_id in exercicios_ids:
+            comentario = request.form.get(f"comentario_{ex_id}")
+            carga = request.form.get(f"carga_{ex_id}")
+            assoc = TreinoExercicio(
+                treino_id=novo_treino.id,
+                exercicio_id=int(ex_id),
+                comentario=comentario,
+                carga=carga
+            )
+            db.session.add(assoc)
+
+        db.session.commit()
+        return redirect('/ver_treinos')
+
+    grupos = db.session.query(Exercicio.grupo).distinct().all()
+    return render_template('criar_treino_todos.html', grupos=grupos, Exercicio=Exercicio)
 
 
 @app.before_first_request
