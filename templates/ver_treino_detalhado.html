@@ -17,4 +17,6 @@
   {% endfor %}
 </div>
 <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary">← Voltar</a>
+<a href="{{ url_for('editar_treino', id=treino.id) }}" class="btn btn-warning">Editar Treino</a>
+
 {% endblock %}
