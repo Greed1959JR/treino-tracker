@@ -61,8 +61,8 @@ def seed_exercicios():
         Exercicio(nome='Sumo', grupo='pernas', gif='/static/gifs/sumo.gif'),
         Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/cadeira_extensora.gif'),
 
-        Exercicio(nome='Panturrilha Leg Press', grupo='panturilha', gif='/static/gifs/panturrilha_leg_press'),
-        Exercicio(nome='Panturrilha Cross', grupo='panturilha', gif='/static/gifs/panturrilha'),
+        Exercicio(nome='Panturrilha Leg Press', grupo='panturilha', gif='/static/gifs/panturrilha_leg_press.gif'),
+        Exercicio(nome='Panturrilha Cross', grupo='panturilha', gif='/static/gifs/panturrilha.gif'),
         Exercicio(nome='Panturrilha em Pé', grupo='panturilha', gif='/static/gifs/panturrilha_em_pe.gif'),
         
 
