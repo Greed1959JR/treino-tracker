@@ -1,3 +1,7 @@
+<a href="{{ url_for('criar_treino', grupo=grupo) }}" class="btn btn-success mb-3">
+  Criar treino com exercícios de {{ grupo }}
+</a>
+
 {% extends 'base.html' %}
 {% block title %}{{ grupo|capitalize }}{% endblock %}
 {% block content %}
