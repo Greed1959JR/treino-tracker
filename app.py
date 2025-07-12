@@ -32,6 +32,9 @@ class TreinoExercicio(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     treino_id = db.Column(db.Integer, db.ForeignKey('treino.id'), nullable=False)
     exercicio_id = db.Column(db.Integer, db.ForeignKey('exercicio.id'), nullable=False)
+    comentario = db.Column(db.String(200))
+    carga = db.Column(db.String(50))  # pode ser '40kg', '5x10', etc.
+
 
 # SEED de exercícios
 def seed_exercicios():
