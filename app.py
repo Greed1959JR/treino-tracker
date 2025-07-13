@@ -1,3 +1,4 @@
+import os
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 app = Flask(__name__)
