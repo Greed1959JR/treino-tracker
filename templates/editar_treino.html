@@ -5,7 +5,8 @@
 <h2>Editar treino: {{ treino.nome }}</h2>
 
 <form method="POST">
-  <!-- Exercícios já associados ------------------------------------ -->
+
+  <!-- Exercícios já incluídos no treino -->
   <div class="row">
     {% for a in associados %}
       <div class="col-md-6 mb-4">
@@ -31,10 +32,9 @@
     {% endfor %}
   </div>
 
-  <!-- Novos exercícios ------------------------------------------- -->
+  <!-- Seção para adicionar novos exercícios -->
   <hr>
-  <h3>Adicionar novos exercícios</h3>
-
+  <h3 class="mt-4">Adicionar novos exercícios</h3>
   <div class="row">
     {% for e in todos_exs %}
       {% if e.id not in associados_ids %}
@@ -63,10 +63,13 @@
     {% endfor %}
   </div>
 
-  <!-- Botões ------------------------------------------------------ -->
-  <button type="submit" class="btn btn-primary">Salvar alterações</button>
-  <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
-    ← Voltar
-  </a>
+  <!-- Botões -->
+  <div class="mt-4">
+    <button type="submit" class="btn btn-primary">Salvar alterações</button>
+    <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
+      ← Voltar
+    </a>
+  </div>
+
 </form>
 {% endblock %}
