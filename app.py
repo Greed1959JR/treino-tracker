@@ -179,7 +179,7 @@ def criar_treino():
             carga = request.form.get(f"carga_{ex_id}")
             supabase.table("treinos_exercicios").insert({
                 "treino_id": treino["id"],
-                "exercicio_id": int(ex_id),
+                "exercicio_id": ex_id,
                 "comentario": comentario,
                 "carga": carga
             }).execute()
