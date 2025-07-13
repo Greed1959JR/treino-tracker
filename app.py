@@ -1,101 +1,19 @@
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 app = Flask(__name__)
+
+from supabase import create_client, Client
+
+# Supabase
+SUPABASE_URL = os.getenv("https://cedfdnlcssvmacetmulc.supabase.co")
+SUPABASE_KEY = os.getenv("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNlZGZkbmxjc3N2bWFjZXRtdWxjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI0MjYzMDksImV4cCI6MjA2ODAwMjMwOX0.NgT77E1NzffZRnzNdbVktzw9Ils8lS0RQpvpIknK9VY")
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
 app.secret_key = 'segredo_super_secreto'
 
 # Banco SQLite
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///treino.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-db = SQLAlchemy(app)
-
 # Modelos
-class Usuario(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), nullable=False)
-    senha = db.Column(db.String(100), nullable=False)
 
-class Exercicio(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), nullable=False)
-    grupo = db.Column(db.String(50), nullable=False)
-    gif = db.Column(db.String(100), nullable=False)
-
-class Treino(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), nullable=False)
-    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
-
-class TreinoExercicio(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    treino_id = db.Column(db.Integer, db.ForeignKey('treino.id'), nullable=False)
-    exercicio_id = db.Column(db.Integer, db.ForeignKey('exercicio.id'), nullable=False)
-    comentario = db.Column(db.String(200))
-    carga = db.Column(db.String(50))  # pode ser '40kg', '5x10', etc.
-
-
-# SEED de exercícios
-def seed_exercicios():
-    if Exercicio.query.first():
-        return
-
-    exercicios = [
-        Exercicio(nome='Supino Reto', grupo='peito', gif='/static/gifs/supino_reto.gif'),
-        Exercicio(nome='Supino Inclinado', grupo='peito', gif='/static/gifs/supino_inclinado.gif'),
-        Exercicio(nome='Supino Declinado', grupo='peito', gif='/static/gifs/supino_declinado.gif'),
-        Exercicio(nome='Crucifixo', grupo='peito', gif='/static/gifs/crucifixo.gif'),
-        Exercicio(nome='Crossover', grupo='peito', gif='/static/gifs/crossover.gif'),
-
-        Exercicio(nome='Puxada Frente', grupo='costas', gif='/static/gifs/puxada_frontal.gif'),
-        Exercicio(nome='Puxada Costas', grupo='costas', gif='/static/gifs/puxada_nuca.gif'),
-        Exercicio(nome='Remada Baixa', grupo='costas', gif='/static/gifs/remada_baixa.gif'),
-        Exercicio(nome='Remada Curvada', grupo='costas', gif='/static/gifs/remada_curvada.gif'),
-        Exercicio(nome='Crucifixo Invertido', grupo='costas', gif='/static/gifs/crucifixo_invertido.gif'),
-        Exercicio(nome= 'Remada Unilateral', grupo='costas', gif='/static/gifs/remada_unilateral.gif'),
-
-        Exercicio(nome='Agachamento', grupo='pernas', gif='/static/gifs/agachamento.gif'),
-        Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/extensora.gif'),
-        Exercicio(nome='Mesa Flexora', grupo='pernas', gif='/static/gifs/mesa_flexora.gif'),
-        Exercicio(nome='Leg Press', grupo='pernas', gif='/static/gifs/leg_press.gif'),
-        Exercicio(nome='Passada', grupo='pernas', gif='/static/gifs/passada.gif'),
-        Exercicio(nome='Stiff', grupo='pernas', gif='/static/gifs/stiff.gif'),
-        Exercicio(nome='Sumo', grupo='pernas', gif='/static/gifs/sumo.gif'),
-        Exercicio(nome='Cadeira Extensora', grupo='pernas', gif='/static/gifs/cadeira_extensora.gif'),
-
-        Exercicio(nome='Panturrilha Leg Press', grupo='panturilha', gif='/static/gifs/panturrilha_leg_press.gif'),
-        Exercicio(nome='Panturrilha Cross', grupo='panturilha', gif='/static/gifs/panturrilha.gif'),
-        Exercicio(nome='Panturrilha em Pé', grupo='panturilha', gif='/static/gifs/panturrilha_em_pe.gif'),
-        
-
-        Exercicio(nome='Elevação de Quadril', grupo='glúteos', gif='/static/gifs/elevacao_quadril.gif'),
-        Exercicio(nome='Bulgaro', grupo='glúteos', gif='/static/gifs/bulgaro.gif'),
-        Exercicio(nome='Gluteo Maquina', grupo='glúteos', gif='/static/gifs/gluteo_maquina.gif'),
-        Exercicio(nome='Abdutora Cross', grupo='glúteos', gif='/static/gifs/abdutora_cross.gif'),
-        Exercicio(nome='Cadeira Abdutora', grupo='glúteos', gif='/static/gifs/cadeira_abdutora.gif'),
-  
-
-        Exercicio(nome='Rosca Direta', grupo='biceps', gif='/static/gifs/rosca_direta.gif'),
-        Exercicio(nome='Rosca Concentrada', grupo='biceps', gif='/static/gifs/rosca_concentrada.gif'),
-        Exercicio(nome='Rosca Scott', grupo='biceps', gif='/static/gifs/rosca_scott.gif'),
-        Exercicio(nome='Rosca Martelo', grupo='biceps', gif='/static/gifs/rosca_martelo.gif'),
-        Exercicio(nome='Rosca Inversa', grupo='biceps', gif='/static/gifs/rosca_inversa.gif'),
-
-        Exercicio(nome='Tríceps Corda', grupo='triceps', gif='/static/gifs/triceps_corda.gif'),
-        Exercicio(nome='Tríceps Testa', grupo='triceps', gif='/static/gifs/triceps_testa.gif'),
-        Exercicio(nome='Triceps Banco', grupo='triceps', gif='/static/gifs/triceps_banco.gif'),
-
-        Exercicio(nome='Elevação Lateral', grupo='ombro', gif='/static/gifs/elevacao_lateral.gif'),
-        Exercicio(nome='Elevação Frontal', grupo='ombro', gif='/static/gifs/elevacao_frontal.gif'),
-        Exercicio(nome='Desenvolvimento Halteres', grupo='ombro', gif='/static/gifs/desenvolvimento_halteres.gif'),
-
-        Exercicio(nome='Abdominal Supra', grupo='abdomen', gif='/static/gifs/abdominal_supra.gif'),
-        Exercicio(nome='Elevação de Pernas', grupo='abdomen', gif='/static/gifs/elevacao_pernas.gif'),
-        Exercicio(nome='Prancha', grupo='abdomen', gif='/static/gifs/prancha.gif'),
-    ]
-
-    db.session.bulk_save_objects(exercicios)
-    db.session.commit()
-
-# Rotas
 @app.route('/')
 def home():
     return redirect('/login')
