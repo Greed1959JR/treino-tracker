@@ -137,12 +137,18 @@ def menu():
         return redirect('/login')
     return render_template('menu.html')
     
-@app.route('/grupos')
+@app.route('/grupos', methods=['GET', 'POST'])
 def grupos():
     if 'usuario_id' not in session:
         return redirect('/login')
+
+    if request.method == 'POST':
+        grupos_selecionados = request.form.getlist('grupos')
+        return redirect(url_for('criar_treino_grupos', grupos=','.join(grupos_selecionados)))
+
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('grupos.html', grupos=[g[0] for g in grupos])
+
 
 @app.route('/exercicio/<int:id>')
 def exercicio_unico(id):
@@ -238,6 +244,16 @@ def criar_treino():
 
     grupos = db.session.query(Exercicio.grupo).distinct().all()
     return render_template('criar_treino_todos.html', grupos=grupos, Exercicio=Exercicio)
+
+@app.route('/criar_treino_grupos')
+def criar_treino_grupos():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    grupos = request.args.get('grupos', '').split(',')
+    exercicios = Exercicio.query.filter(Exercicio.grupo.in_(grupos)).all()
+    return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exercicios)
+
 
 
 @app.before_first_request
