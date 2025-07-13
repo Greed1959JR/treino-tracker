@@ -1,14 +1,16 @@
 {% extends 'base.html' %}
-{% block title %}Escolha o grupo{% endblock %}
 {% block content %}
-<h2>O que você deseja treinar?</h2>
-<div class="row">
-  {% for g in grupos %}
-    <div class="col-6 col-md-4 col-lg-3 mb-3">
-      <a href="{{ url_for('exercicios_por_grupo', grupo=g) }}" class="btn btn-outline-primary w-100 text-capitalize">
-        {{ g }}
-      </a>
-    </div>
-  {% endfor %}
-</div>
+<h2 class="mb-4">O que você deseja treinar?</h2>
+<form method="POST">
+  <div class="row">
+    {% for g in grupos %}
+      <div class="col-md-3 mb-3">
+        <label class="btn btn-outline-primary w-100">
+          <input type="checkbox" name="grupos" value="{{ g }}" autocomplete="off"> {{ g }}
+        </label>
+      </div>
+    {% endfor %}
+  </div>
+  <button type="submit" class="btn btn-success mt-3">Criar treino com esses grupos</button>
+</form>
 {% endblock %}
