@@ -1,1 +1,61 @@
-.card-exercicio img { object-fit: cover; height: 140px; }
+
+/* Fonte moderna */
+body {
+    font-family: 'Poppins', sans-serif;
+}
+
+/* Estilo para cards de exercício */
+.card-exercicio {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease-in-out;
+}
+
+.card-exercicio:hover {
+    transform: scale(1.02);
+}
+
+.card-exercicio img {
+    object-fit: cover;
+    height: 140px;
+    width: 100%;
+}
+
+.card-body {
+    padding: 12px;
+}
+
+.card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+/* Botões com visual moderno */
+.btn {
+    border-radius: 8px;
+}
+
+.btn-primary {
+    background-color: #4f46e5;
+    border: none;
+}
+
+.btn-primary:hover {
+    background-color: #4338ca;
+}
+
+/* Espaçamento extra */
+.mt-4 {
+    margin-top: 1.5rem !important;
+}
+
+.container {
+    max-width: 960px;
+}
+
+/* Navbar estilizada */
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.4rem;
+}
