@@ -202,7 +202,6 @@ def criar_treino_grupos():
 
 @app.before_first_request
 def inicializar():
-    db.create_all()
     seed_exercicios()
 
 if __name__ == '__main__':
