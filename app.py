@@ -1,7 +1,6 @@
 
 import os
 from flask import Flask, render_template, request, redirect, session, url_for
-from flask_sqlalchemy import SQLAlchemy
 from supabase_client import supabase
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
