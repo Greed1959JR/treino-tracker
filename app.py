@@ -198,12 +198,6 @@ def criar_treino_grupos():
     exercicios = Exercicio.query.filter(Exercicio.grupo.in_(grupos)).all()
     return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exercicios)
 
-
-
-@app.before_first_request
-def inicializar():
-    seed_exercicios()
-
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
