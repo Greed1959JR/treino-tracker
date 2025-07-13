@@ -199,8 +199,12 @@ def editar_treino(id):
         return redirect('/login')
 
     treino = Treino.query.get_or_404(id)
+    
+    # Exercícios já no treino
     assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
     associados_ids = [a.exercicio_id for a in assoc]
+
+    # TODOS os exercícios (incluindo os que ainda não foram adicionados)
     todos_exs = Exercicio.query.all()
 
     if request.method == 'POST':
@@ -209,16 +213,15 @@ def editar_treino(id):
             a.carga = request.form.get(f"carga_{a.id}")
             a.comentario = request.form.get(f"comentario_{a.id}")
 
-        # Adiciona novos exercícios
+        # Adiciona novos exercícios marcados
         novos_ids = request.form.getlist('exercicios')
         for ex_id in novos_ids:
-            ex_id_int = int(ex_id)
-            if ex_id_int not in associados_ids:
+            if int(ex_id) not in associados_ids:
                 carga = request.form.get(f"carga_{ex_id}")
                 comentario = request.form.get(f"comentario_{ex_id}")
                 novo = TreinoExercicio(
                     treino_id=treino.id,
-                    exercicio_id=ex_id_int,
+                    exercicio_id=ex_id,
                     carga=carga,
                     comentario=comentario
                 )
