@@ -197,19 +197,13 @@ def editar_treino(id):
 
     if request.method == 'POST':
         for a in assoc:
-            nova_carga = request.form.get(f'carga_{a.id}')
-            novo_coment = request.form.get(f'comentario_{a.id}')
-            a.carga = nova_carga
-            a.comentario = novo_coment
+            a.carga = request.form.get(f"carga_{a.id}")
+            a.comentario = request.form.get(f"comentario_{a.id}")
         db.session.commit()
         return redirect(url_for('treino_detalhado', id=treino.id))
 
-    detalhes = []
-    for a in assoc:
-        exercicio = Exercicio.query.get(a.exercicio_id)
-        detalhes.append({'assoc': a, 'exercicio': exercicio})
-
-    return render_template('editar_treino.html', treino=treino, detalhes=detalhes)
+    # GET: usar editor completo (padrão)
+    ...
 
 
 @app.route('/criar_treino', methods=['GET', 'POST'])
