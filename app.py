@@ -1,79 +1,206 @@
 
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
+import os
 
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
 
+
 @app.route('/')
-def index():
-    if 'usuario_id' in session:
-        return redirect(url_for('menu'))
-    return redirect(url_for('login'))
+def home():
+    return redirect('/login')
 
-@app.route('/login', methods=['GET', 'POST'])
+
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == 'POST':
-        nome = request.form['nome']
-        senha = request.form['senha']
-        response = supabase.table('usuarios').select('*').eq('Nome', nome).eq('Senha', senha).execute()
-        usuario = response.data[0] if response.data else None
-        if usuario:
-            session['usuario_id'] = usuario['id']
-            session['usuario_nome'] = usuario['Nome']
-            return redirect(url_for('menu'))
-        else:
-            return render_template('login.html', erro='Nome ou senha inválidos')
-    return render_template('login.html')
+    if request.method == "POST":
+        nome = request.form.get("nome")
+        senha = request.form.get("senha")
 
-@app.route('/logout')
-def logout():
-    session.clear()
-    return redirect(url_for('login'))
+        result = supabase.table("usuarios").select("*").eq("Nome", nome).eq("Senha", senha).execute()
+
+        if result.data:
+            session["usuario"] = nome
+            session["usuario_id"] = result.data[0]["id"]
+            return redirect("/menu")
+        else:
+            return "Nome ou senha inválidos!"
+
+    return render_template("login.html")
+
+
+@app.route("/cadastro", methods=["GET", "POST"])
+def cadastro():
+    if request.method == "POST":
+        nome = request.form.get("nome")
+        senha = request.form.get("senha")
+
+        result = supabase.table("usuarios").select("*").eq("Nome", nome).execute()
+        if result.data:
+            return "Esse nome de usuário já está em uso."
+
+        supabase.table("usuarios").insert({"Nome": nome, "Senha": senha}).execute()
+        return redirect("/login")
+
+    return render_template("cadastro.html")
+
 
 @app.route('/menu')
 def menu():
-    try:
-        if 'usuario_id' not in session:
-            return redirect(url_for('login'))
-        return render_template('menu.html', nome=session.get('usuario_nome'))
-    except Exception as e:
-        return f"Erro interno: {e}", 500
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    return render_template('menu.html')
 
 
-@app.route('/grupos')
+@app.route('/grupos', methods=['GET', 'POST'])
 def grupos():
     if 'usuario_id' not in session:
-        return redirect(url_for('login'))
-    return render_template('grupos.html')
+        return redirect('/login')
+
+    if request.method == 'POST':
+        grupos_selecionados = request.form.getlist('grupos')
+        return redirect(url_for('criar_treino_grupos', grupos=','.join(grupos_selecionados)))
+
+    response = supabase.table("exercicios").select("grupo").execute()
+    grupos_unicos = list(set([e['grupo'] for e in response.data]))
+    return render_template('grupos.html', grupos=grupos_unicos)
+
+
+@app.route('/exercicio/<int:id>')
+def exercicio_unico(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+    response = supabase.table("exercicios").select("*").eq("id", id).execute()
+    if not response.data:
+        return "Exercício não encontrado"
+    return render_template('exercicio.html', ex=response.data[0])
+
 
 @app.route('/exercicios/<grupo>')
-def exercicios_grupo(grupo):
+def exercicios_por_grupo(grupo):
     if 'usuario_id' not in session:
-        return redirect(url_for('login'))
-    response = supabase.table('exercicios').select('*').eq('grupo', grupo).execute()
-    exercicios = response.data
-    return render_template('exercicios_grupo.html', grupo=grupo, exercicios=exercicios)
+        return redirect('/login')
+    response = supabase.table("exercicios").select("*").eq("grupo", grupo).execute()
+    exs = response.data
+    return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
 
-@app.route('/salvar_exercicio', methods=['POST'])
-def salvar_exercicio():
+
+@app.route('/ver_treinos')
+def ver_treinos():
     if 'usuario_id' not in session:
-        return redirect(url_for('login'))
+        return redirect('/login')
+    response = supabase.table("treinos").select("*").eq("usuario_id", session['usuario_id']).execute()
+    return render_template('ver_treinos.html', treinos=response.data)
 
-    nome = request.form['nome']
-    grupo = request.form['grupo']
-    gif = request.form['gif']
 
-    supabase.table('exercicios').insert({
-        'usuario_id': session['usuario_id'],
-        'nome': nome,
-        'grupo': grupo,
-        'gif': gif
-    }).execute()
+@app.route('/treino/<int:id>')
+def treino_detalhado(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
 
-    return redirect(url_for('grupos'))
+    treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
+    assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
+
+    detalhes = []
+    for a in assoc:
+        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
+        detalhes.append({
+            "exercicio": ex,
+            "carga": a["carga"],
+            "comentario": a["comentario"]
+        })
+
+    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
+
+
+@app.route('/treino/<int:id>/editar', methods=['GET', 'POST'])
+def editar_treino(id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
+    assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
+    associados_ids = [a["exercicio_id"] for a in assoc]
+    todos_exs = supabase.table("exercicios").select("*").execute().data
+
+    if request.method == 'POST':
+        for a in assoc:
+            carga = request.form.get(f"carga_{a['id']}")
+            comentario = request.form.get(f"comentario_{a['id']}")
+            supabase.table("treinos_exercicios").update({
+                "carga": carga,
+                "comentario": comentario
+            }).eq("id", a["id"]).execute()
+
+        novos_ids = request.form.getlist('exercicios')
+        for ex_id in novos_ids:
+            ex_id_int = int(ex_id)
+            if ex_id_int not in associados_ids:
+                carga = request.form.get(f"carga_{ex_id}")
+                comentario = request.form.get(f"comentario_{ex_id}")
+                supabase.table("treinos_exercicios").insert({
+                    "treino_id": treino["id"],
+                    "exercicio_id": ex_id_int,
+                    "carga": carga,
+                    "comentario": comentario
+                }).execute()
+
+        return redirect(url_for('treino_detalhado', id=treino["id"]))
+
+    return render_template(
+        'editar_treino.html',
+        treino=treino,
+        associados=assoc,
+        todos_exs=todos_exs,
+        associados_ids=associados_ids
+    )
+
+
+@app.route('/criar_treino', methods=['GET', 'POST'])
+def criar_treino():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    if request.method == 'POST':
+        nome_treino = request.form.get('nome_treino')
+        exercicios_ids = request.form.getlist('exercicios')
+
+        if not nome_treino or not exercicios_ids:
+            return 'Preencha o nome e selecione pelo menos um exercício'
+
+        treino = supabase.table("treinos").insert({
+            "nome": nome_treino,
+            "usuario_id": session["usuario_id"]
+        }).execute().data[0]
+
+        for ex_id in exercicios_ids:
+            comentario = request.form.get(f"comentario_{ex_id}")
+            carga = request.form.get(f"carga_{ex_id}")
+            supabase.table("treinos_exercicios").insert({
+                "treino_id": treino["id"],
+                "exercicio_id": int(ex_id),
+                "comentario": comentario,
+                "carga": carga
+            }).execute()
+
+        return redirect('/ver_treinos')
+
+    grupos = supabase.table("exercicios").select("grupo").execute().data
+    grupos_unicos = list(set([g['grupo'] for g in grupos]))
+    return render_template('criar_treino_todos.html', grupos=grupos_unicos, Exercicio=None)
+
+
+@app.route('/criar_treino_grupos')
+def criar_treino_grupos():
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    grupos = request.args.get('grupos', '').split(',')
+    exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
+    return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
+
 
 if __name__ == '__main__':
-    import os
-    port = int(os.environ.get('PORT', 5000))
+    port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
