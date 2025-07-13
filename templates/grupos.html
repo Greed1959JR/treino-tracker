@@ -11,8 +11,11 @@
       </div>
     {% endfor %}
   </div>
-  <button type="submit" class="btn btn-success mt-3">Criar treino com esses grupos</button>
-  <a href="{{ url_for('menu') }}" class="btn btn-secondary mt-4">← Voltar ao menu</a>
+  <div class="d-flex gap-3 mt-4">
+  <button type="submit" class="btn btn-primary">Salvar Treino</button>
+  <a href="{{ url_for('grupos') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
 
 </form>
 {% endblock %}
