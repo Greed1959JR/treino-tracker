@@ -201,14 +201,15 @@ def editar_treino(id):
     treino = Treino.query.get_or_404(id)
     assoc = TreinoExercicio.query.filter_by(treino_id=treino.id).all()
     associados_ids = [a.exercicio_id for a in assoc]
+    todos_exs = Exercicio.query.all()
 
     if request.method == 'POST':
-        # Atualiza os exercícios já existentes
+        # Atualiza os já existentes
         for a in assoc:
             a.carga = request.form.get(f"carga_{a.id}")
             a.comentario = request.form.get(f"comentario_{a.id}")
 
-        # Adiciona novos exercícios (se houver)
+        # Adiciona novos exercícios
         novos_ids = request.form.getlist('exercicios')
         for ex_id in novos_ids:
             ex_id_int = int(ex_id)
@@ -226,8 +227,6 @@ def editar_treino(id):
         db.session.commit()
         return redirect(url_for('treino_detalhado', id=treino.id))
 
-    # GET → renderizar template
-    todos_exs = Exercicio.query.all()
     return render_template(
         'editar_treino.html',
         treino=treino,
@@ -235,7 +234,6 @@ def editar_treino(id):
         todos_exs=todos_exs,
         associados_ids=associados_ids
     )
-
 
 @app.route('/criar_treino', methods=['GET', 'POST'])
 def criar_treino():
