@@ -33,9 +33,13 @@ def logout():
 
 @app.route('/menu')
 def menu():
-    if 'usuario_id' not in session:
-        return redirect(url_for('login'))
-    return render_template('menu.html', nome=session.get('usuario_nome'))
+    try:
+        if 'usuario_id' not in session:
+            return redirect(url_for('login'))
+        return render_template('menu.html', nome=session.get('usuario_nome'))
+    except Exception as e:
+        return f"Erro interno: {e}", 500
+
 
 @app.route('/grupos')
 def grupos():
