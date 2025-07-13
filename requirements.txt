@@ -1,2 +1,2 @@
-flask==2.2.5
-supabase==1.1.5
+Flask==2.2.5
+supabase_py==1.0.4
