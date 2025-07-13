@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, session, url_for
-from supabase import create_client
+from supabase import create_client, Client
 import os
 
 # Configuração do Supabase (substitua pelos seus dados)
