@@ -1,4 +1,2 @@
-Flask==2.2.5
-Flask-SQLAlchemy==2.5.1
-SQLAlchemy==1.4.46
-supabase==1.0.3
+flask==2.2.5
+supabase-py==1.0.3
