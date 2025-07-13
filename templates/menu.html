@@ -1,15 +1,12 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Menu</title>
-</head>
-<body>
-    <h2>Bem-vindo ao seu painel de treino!</h2>
-    <ul>
-        <a href="{{ url_for('grupos') }}">Treinar por Grupo</a></li>
-        <a href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
-        <li><a href="{{ url_for('login') }}">Sair</a></li>
-    </ul>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Menu{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <h2 class="mb-4">Bem-vindo ao seu painel de treino!</h2>
+  <div class="d-grid gap-3 col-6 mx-auto">
+    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
+    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
+    <a class="btn btn-outline-danger btn-lg" href="{{ url_for('login') }}">Sair</a>
+  </div>
+</div>
+{% endblock %}
