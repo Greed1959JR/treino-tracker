@@ -1,2 +1,2 @@
 flask==2.2.5
-supabase-py==1.0.3
+supabase==1.1.5
