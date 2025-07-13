@@ -2,7 +2,7 @@
 import os
 from flask import Flask, render_template, request, redirect, session, url_for
 from flask_sqlalchemy import SQLAlchemy
-
+from supabase_client import supabase
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
 
@@ -103,33 +103,39 @@ def seed_exercicios():
 def home():
     return redirect('/login')
 
-@app.route('/login', methods=['GET', 'POST'])
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == 'POST':
-        nome = request.form['nome']
-        senha = request.form['senha']
-        usuario = Usuario.query.filter_by(nome=nome, senha=senha).first()
-        if usuario:
-            session['usuario_id'] = usuario.id
-            return redirect('/menu')
-        return 'Login inválido'
-    return render_template('login.html')
+    if request.method == "POST":
+        nome = request.form.get("nome")
+        senha = request.form.get("senha")
 
-@app.route('/cadastro', methods=['GET', 'POST'])
+        # Consulta na tabela 'usuarios'
+        result = supabase.table("usuarios").select("*").eq("Nome", nome).eq("Senha", senha).execute()
+
+        if result.data:
+            session["usuario"] = nome
+            return redirect("/menu")  # Redireciona para o menu, por exemplo
+        else:
+            return "Nome ou senha inválidos!"
+
+    return render_template("login.html")
+
+@app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
-    if request.method == 'POST':
-        nome = request.form['nome']
-        senha = request.form['senha']
-        existente = Usuario.query.filter_by(nome=nome).first()
-        if existente:
-            return 'Usuário já existe. Escolha outro nome.'
+    if request.method == "POST":
+        nome = request.form.get("nome")
+        senha = request.form.get("senha")
 
-        novo = Usuario(nome=nome, senha=senha)
-        db.session.add(novo)
-        db.session.commit()
-        return redirect('/login')
-    return render_template('cadastro.html')
+        # Verifica se nome já existe
+        result = supabase.table("usuarios").select("*").eq("Nome", nome).execute()
+        if result.data:
+            return "Esse nome de usuário já está em uso."
 
+        # Insere novo usuário
+        supabase.table("usuarios").insert({"Nome": nome, "Senha": senha}).execute()
+        return redirect("/login")
+
+    return render_template("cadastro.html")
 
 @app.route('/menu')
 def menu():
