@@ -67,7 +67,7 @@ def grupos():
     return render_template('grupos.html', grupos=grupos_unicos)
 
 
-@app.route('/exercicio/<int:id>')
+@app.route('/exercicio/<id>')
 def exercicio_unico(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -114,7 +114,7 @@ def treino_detalhado(id):
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 
-@app.route('/treino/<int:id>/editar', methods=['GET', 'POST'])
+@app.route('/treino/<id>/editar', methods=['GET', 'POST'])
 def editar_treino(id):
     if 'usuario_id' not in session:
         return redirect('/login')
