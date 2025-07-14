@@ -2,6 +2,12 @@
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 import os
+from supabase import create_client
+
+def get_supabase():
+    url = "https://cedfdnlcssvmacetmulc.supabase.co"
+    key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNlZGZkbmxjc3N2bWFjZXRtdWxjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI0MjYzMDksImV4cCI6MjA2ODAwMjMwOX0.NgT77E1NzffZRnzNdbVktzw9Ils8lS0RQpvpIknK9VY"
+    return create_client(url, key)
 
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
