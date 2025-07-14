@@ -1,22 +1,23 @@
 {% extends 'base.html' %}
-
 {% block title %}{{ treino.nome }}{% endblock %}
+
 {% block content %}
-<h2 class="text-center">{{ treino.nome }}</h2>
+<h2>{{ treino.nome }}</h2>
+
 <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
   <div class="row">
     {% for item in detalhes %}
     <div class="col-md-6 mb-4">
       <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
-        <div class="card h-100">
-          <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+        <div class="card h-100 shadow-sm">
+          <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:200px; object-fit:cover;" alt="GIF do exercício">
           <div class="card-body">
             <h5 class="card-title">{{ item.exercicio.nome }}</h5>
-            <div class="edit-block d-none">
-              <p><strong>Peso usado:</strong></p>
-              <input type="text" class="form-control mb-2" name="carga_{{ item.id }}" value="{{ item.carga }}">
-              <p><strong>Comentário:</strong></p>
-              <input type="text" class="form-control" name="comentario_{{ item.id }}" value="{{ item.comentario }}">
+            <div class="edit-block">
+              <p><strong>Peso usado:</strong> <span class="view">{{ item.carga or '---' }}</span></p>
+              <input type="text" class="form-control edit d-none" name="carga_{{ item.id }}" value="{{ item.carga }}">
+              <p><strong>Comentário:</strong> <span class="view">{{ item.comentario or '---' }}</span></p>
+              <input type="text" class="form-control edit d-none" name="comentario_{{ item.id }}" value="{{ item.comentario }}">
             </div>
           </div>
         </div>
@@ -29,14 +30,15 @@
     <button type="button" class="btn btn-warning" onclick="ativarEdicao()">Editar</button>
     <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar Alterações</button>
     <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success">+ Adicionar Exercício</a>
-    <a href="{{ url_for('menu') }}" class="btn btn-secondary ms-2">&larr; Voltar ao menu</a>
+    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar ao menu</a>
   </div>
 </form>
 
 <script>
-function ativarEdicao() {
-  document.querySelectorAll('.edit-block').forEach(el => el.classList.remove('d-none'));
-  document.getElementById('salvarBtn').classList.remove('d-none');
-}
+  function ativarEdicao() {
+    document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
+    document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
+    document.getElementById('salvarBtn').classList.remove('d-none');
+  }
 </script>
 {% endblock %}
