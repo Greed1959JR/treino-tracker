@@ -75,6 +75,29 @@ def exercicio_unico(id):
     if not response.data:
         return "Exercício não encontrado"
     return render_template('exercicio.html', ex=response.data[0])
+    
+@app.route('/editar_treino/<treino_id>/adicionar_exercicio')
+def adicionar_exercicio(treino_id):
+    if 'usuario_id' not in session:
+        return redirect('/login')
+
+    # Exercícios disponíveis (exemplo: todos da tabela)
+    exercicios = supabase.table("exercicios").select("*").execute().data
+
+    return render_template('adicionar_exercicio.html', treino_id=treino_id, exercicios=exercicios)
+
+@app.route('/vincular_exercicio', methods=['POST'])
+def vincular_exercicio():
+    treino_id = request.form['treino_id']
+    exercicio_id = request.form['exercicio_id']
+
+    # Cria a relação no treinos_exercicios
+    supabase.table("treinos_exercicios").insert({
+        "treino_id": treino_id,
+        "exercicio_id": exercicio_id
+    }).execute()
+
+    return redirect(url_for('editar_treino', id=treino_id))
 
 
 @app.route('/exercicios/<grupo>')
