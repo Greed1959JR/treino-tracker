@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block content %}
+  <h2>Exercício</h2>
+
+  <div class="card mb-3">
+    <img src="{{ ex.gif }}" class="card-img-top" style="height: 200px; object-fit: cover;">
+    <div class="card-body">
+      <h5 class="card-title">{{ ex.exercicio_nome }}</h5>
+
+      <form method="POST">
+        <div class="mb-3">
+          <label>Peso usado:</label>
+          <input type="text" name="carga" class="form-control" value="{{ ex.carga or '' }}">
+        </div>
+
+        <div class="mb-3">
+          <label>Comentário:</label>
+          <textarea name="comentario" class="form-control">{{ ex.comentario or '' }}</textarea>
+        </div>
+
+        <button type="submit" class="btn btn-success">Salvar alterações</button>
+        <a href="{{ url_for('editar_treino', id=ex.treino_id) }}" class="btn btn-secondary ms-2">Voltar</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}
