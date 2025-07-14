@@ -164,8 +164,8 @@ def treino_detalhado(id):
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
     assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
 
-    detalhes = []
-    for a in assoc:
+detalhes = []
+for a in assoc:
     ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
     detalhes.append({
         "id": a["id"],  # ✅ adiciona o ID do treinos_exercicios
