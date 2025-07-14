@@ -76,15 +76,14 @@ def exercicio_unico(id):
         return "Exercício não encontrado"
     return render_template('exercicio.html', ex=response.data[0])
 
-@app.route("/exercicio/<id>/detalhe", methods=["GET", "POST"])
+@app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
 def exercicio_detalhe(id):
     if 'usuario_id' not in session:
         return redirect('/login')
 
-    supabase = get_supabase()
-
-    # Obtem os dados do exercício vinculado ao treino
-    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
+    ex = supabase.table("treinos_exercicios") \
+        .select("*, exercicio:exercicio_id(*)") \
+        .eq("id", id).execute().data[0]
 
     if request.method == 'POST':
         carga = request.form.get("carga")
@@ -95,9 +94,14 @@ def exercicio_detalhe(id):
             "comentario": comentario
         }).eq("id", id).execute()
 
-        return redirect(f"/treino/{ex['treino_id']}/editar")
+        return redirect(f"/treino/{ex['treino_id']}")  # volta ao treino
+
+    # Adiciona dados do exercício original para exibir na tela
+    ex["nome"] = ex["exercicio"]["nome"]
+    ex["gif"] = ex["exercicio"]["gif"]
 
     return render_template("exercicio_detalhe.html", ex=ex)
+
 
     
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
