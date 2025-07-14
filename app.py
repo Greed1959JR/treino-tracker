@@ -98,13 +98,11 @@ def excluir_treino(id):
     if 'usuario_id' not in session:
         return redirect('/login')
 
-    # Exclui as relações antes (chave estrangeira)
+    # Exclui os registros relacionados
     supabase.table("treinos_exercicios").delete().eq("treino_id", id).execute()
-    
-    # Exclui o treino
     supabase.table("treinos").delete().eq("id", id).eq("usuario_id", session["usuario_id"]).execute()
-    
-        return redirect(url_for('ver_treinos'))
+
+    return redirect(url_for('ver_treinos'))  # <-- identação correta
 
 
 @app.route('/treino/<id>')
