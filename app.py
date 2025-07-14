@@ -94,7 +94,7 @@ def ver_treinos():
     return render_template('ver_treinos.html', treinos=response.data)
 
 
-@app.route('/treino/<int:id>')
+@app.route('/treino/<id>')
 def treino_detalhado(id):
     if 'usuario_id' not in session:
         return redirect('/login')
