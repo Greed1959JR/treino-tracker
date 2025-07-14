@@ -161,21 +161,23 @@ def treino_detalhado(id):
     if 'usuario_id' not in session:
         return redirect('/login')
 
+    supabase = get_supabase()
+
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
     assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
 
-detalhes = []
-for a in assoc:
-    ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
-    detalhes.append({
-        "id": a["id"],  # ✅ adiciona o ID do treinos_exercicios
-        "exercicio": ex,
-        "carga": a["carga"],
-        "comentario": a["comentario"]
-    })
+    detalhes = []
+    for a in assoc:
+        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
+        detalhes.append({
+            "id": a["id"],  # <- Adicionamos esse ID corretamente aqui
+            "exercicio": ex,
+            "carga": a["carga"],
+            "comentario": a["comentario"]
+        })
 
+    # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
-
 
 @app.route('/treino/<id>/editar', methods=['GET', 'POST'])
 def editar_treino(id):
