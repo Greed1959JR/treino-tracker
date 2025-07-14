@@ -1,75 +1,64 @@
 {% extends 'base.html' %}
-
 {% block title %}{{ treino.nome }}{% endblock %}
-
 {% block content %}
-<h2>{{ treino.nome }}</h2>
+
+<h2 class="mb-4">{{ treino.nome }}</h2>
 
 <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
   <div class="row">
     {% for item in detalhes %}
-    <div class="col-md-6 mb-4">
-      <div class="card h-100">
-        <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
-        <div class="card-body">
-          <h5 class="card-title">{{ item.exercicio.nome }}</h5>
+      <div class="col-md-6 mb-4">
+        <div class="card h-100">
+          <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+          <div class="card-body">
+            <h5 class="card-title">
+              <a href="{{ url_for('exercicio_detalhe', id=item.exercicio_id) }}"
+                 class="text-decoration-none text-dark">
+                {{ item.exercicio.nome }}
+              </a>
+            </h5>
 
-          <div class="edit-block">
-            <p><strong>Peso usado:</strong>
-              <span class="view">{{ item.carga or '---' }}</span>
-              <input type="text"
-                     class="form-control edit d-none"
-                     name="carga_{{ item.id }}"
-                     value="{{ item.carga }}"
-                     placeholder="Opcional">
-            </p>
-
-            <p><strong>Comentário:</strong>
-              <span class="view">{{ item.comentario or '---' }}</span>
-              <input type="text"
-                     class="form-control edit d-none"
-                     name="comentario_{{ item.id }}"
-                     value="{{ item.comentario }}"
-                     placeholder="Opcional">
-            </p>
+            {% if editar %}
+              <div class="edit-block">
+                <p><strong>Peso usado:</strong>
+                  <span class="view">{{ item.carga or '---' }}</span>
+                  <input type="text" class="form-control edit d-none"
+                         name="carga_{{ item.id }}" value="{{ item.carga }}">
+                </p>
+                <p><strong>Comentário:</strong>
+                  <span class="view">{{ item.comentario or '---' }}</span>
+                  <input type="text" class="form-control edit d-none"
+                         name="comentario_{{ item.id }}" value="{{ item.comentario }}">
+                </p>
+              </div>
+            {% endif %}
           </div>
         </div>
       </div>
-    </div>
     {% endfor %}
   </div>
 
-  <!-- Botões -->
-  <div class="mt-4">
-    <!-- Botão Editar -->
-    <button type="button" class="btn btn-warning me-2" onclick="ativarEdicao()">Editar</button>
+  {% if editar %}
+    <div id="botoes-edicao" class="mt-4">
+      <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+      <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
+         class="btn btn-success mt-3">+ Adicionar Exercício</a>
+    </div>
+  {% else %}
+    <div class="mt-4">
+      <button type="button" class="btn btn-warning" onclick="ativarEdicao()">Editar</button>
+    </div>
+  {% endif %}
 
-    <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="btn btn-outline-primary btn-sm">
-  Editar Detalhes
-</a>
-
-
-    <!-- Botão Salvar -->
-    <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
-
-    <!-- Botão Adicionar Exercício (aparece apenas no modo edição) -->
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
-       class="btn btn-success mt-4 d-none"
-       id="addExercicioBtn">
-      + Adicionar Exercício
-    </a>
-
-    <!-- Botão Voltar -->
-    <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary ms-2">← Voltar</a>
-  </div>
+  <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary mt-4 ms-2">← Voltar ao menu</a>
 </form>
 
 <script>
-function ativarEdicao() {
-  document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
-  document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
-  document.getElementById('salvarBtn').classList.remove('d-none');
-  document.getElementById('addExercicioBtn').classList.remove('d-none');
-}
+  function ativarEdicao() {
+    document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
+    document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
+    document.getElementById('botoes-edicao').classList.remove('d-none');
+  }
 </script>
+
 {% endblock %}
