@@ -66,6 +66,9 @@
   <!-- Botões -->
   <div class="mt-4">
     <button type="submit" class="btn btn-primary">Salvar alterações</button>
+    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success mt-3">
+  + Adicionar Exercício
+</a>
     <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
       ← Voltar
     </a>
