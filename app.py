@@ -166,12 +166,13 @@ def treino_detalhado(id):
 
     detalhes = []
     for a in assoc:
-        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
-        detalhes.append({
-            "exercicio": ex,
-            "carga": a["carga"],
-            "comentario": a["comentario"]
-        })
+    ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
+    detalhes.append({
+        "id": a["id"],  # ✅ adiciona o ID do treinos_exercicios
+        "exercicio": ex,
+        "carga": a["carga"],
+        "comentario": a["comentario"]
+    })
 
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
