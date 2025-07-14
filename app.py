@@ -154,9 +154,18 @@ def editar_treino(id):
         return redirect('/login')
 
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
+
+    # Busca os exercícios já associados a este treino
     assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
     associados_ids = [a["exercicio_id"] for a in assoc]
+
+    # Pega todos os exercícios disponíveis
     todos_exs = supabase.table("exercicios").select("*").execute().data
+
+    # Enriquecer os dados: junta os dados do exercício em cada associação
+    for a in assoc:
+        exercicio_info = next((ex for ex in todos_exs if ex["id"] == a["exercicio_id"]), None)
+        a["exercicio"] = exercicio_info  # agora a.exercicio.nome, .gif etc vão funcionar no template
 
     if request.method == 'POST':
         for a in assoc:
@@ -169,26 +178,16 @@ def editar_treino(id):
 
         novos_ids = request.form.getlist('exercicios')
         for ex_id in novos_ids:
-            ex_id_int = int(ex_id)
-            if ex_id_int not in associados_ids:
-                carga = request.form.get(f"carga_{ex_id}")
-                comentario = request.form.get(f"comentario_{ex_id}")
+            if ex_id not in associados_ids:
                 supabase.table("treinos_exercicios").insert({
-                    "treino_id": treino["id"],
-                    "exercicio_id": ex_id_int,
-                    "carga": carga,
-                    "comentario": comentario
+                    "treino_id": id,
+                    "exercicio_id": ex_id
                 }).execute()
 
-        return redirect(url_for('treino_detalhado', id=treino["id"]))
+        return redirect(url_for('ver_treinos'))
 
-    return render_template(
-        'editar_treino.html',
-        treino=treino,
-        associados=assoc,
-        todos_exs=todos_exs,
-        associados_ids=associados_ids
-    )
+    return render_template("editar_treino.html", treino=treino, associados=assoc)
+
 
 
 @app.route('/criar_treino', methods=['GET', 'POST'])
