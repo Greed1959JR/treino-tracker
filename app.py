@@ -104,7 +104,7 @@ def excluir_treino(id):
     # Exclui o treino
     supabase.table("treinos").delete().eq("id", id).eq("usuario_id", session["usuario_id"]).execute()
     
-    return redirect("/treinos")
+        return redirect(url_for('ver_treinos'))
 
 
 @app.route('/treino/<id>')
