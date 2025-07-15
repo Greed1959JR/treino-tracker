@@ -11,7 +11,11 @@
 <div class="col-md-6 mb-4">
     <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
         <div class="card h-100 shadow-sm">
-            <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:200px; object-fit:cover;" alt="GIF do exercício">
+            <img src="{{ item.exercicio.gif }}"
+     class="img-fluid rounded shadow"
+     style="max-height: 250px; width: auto; object-fit: contain;"
+     alt="GIF do exercício">
+
             <div class="card-body">
                 <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
             </div>
