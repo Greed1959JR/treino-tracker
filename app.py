@@ -1,4 +1,5 @@
 
+
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 import os
@@ -110,22 +111,15 @@ def exercicio_detalhe(id):
 
     return render_template("exercicio_detalhe.html", ex=ex)
 
-@app.route('/treino/<id>/detalhe')
-def treino_detalhado(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
+@app.route('/exercicio/<id>/remover', methods=['POST'])
+def remover_exercicio(id):
     supabase = get_supabase()
-    treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
-    detalhes = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
+    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
+    treino_id = ex["treino_id"]
 
-    # Adiciona dados dos exercícios
-    for item in detalhes:
-        ex_id = item["exercicio_id"]
-        ex_data = supabase.table("exercicios").select("*").eq("id", ex_id).execute().data
-        item["exercicio"] = ex_data[0] if ex_data else {}
+    supabase.table("treinos_exercicios").delete().eq("id", id).execute()
+    return redirect(f'/treino/{treino_id}')
 
-    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 
     
