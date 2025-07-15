@@ -110,24 +110,25 @@ def exercicio_detalhe(id):
 
     return render_template("exercicio_detalhe.html", ex=ex)
 
-@app.route('/exercicio/<id>/remover', methods=["POST"])
+@app.route('/exercicio/<int:id>/remover', methods=['POST'])
 def remover_exercicio(id):
     if 'usuario_id' not in session:
         return redirect('/login')
 
     supabase = get_supabase()
-    
-    # Busca o exercício para obter o treino_id e voltar à página certa depois
-    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data
-    if not ex:
-        return "Exercício não encontrado"
 
-    treino_id = ex[0]["treino_id"]
+    # Busca o exercício na tabela treinos_exercicios
+    response = supabase.table("treinos_exercicios").select("*").eq("id", id).execute()
+    if not response.data:
+        return "Exercício não encontrado", 404
 
-    # Remove o exercício da tabela de associação
+    treino_id = response.data[0]['treino_id']
+
+    # Remove da tabela
     supabase.table("treinos_exercicios").delete().eq("id", id).execute()
 
-    return redirect(f"/treino/{treino_id}/detalhe")
+    return redirect(f'/treino/{treino_id}/detalhe')
+
 
     
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
