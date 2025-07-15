@@ -7,36 +7,19 @@
 
 <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
   <div class="row">
-    {% for item in detalhes %}
-    <div class="col-md-6 mb-4">
-      <div class="card h-100">
-        <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
-        <div class="card-body">
-          <h5 class="card-title">{{ item.exercicio.nome }}</h5>
-
-          <div class="edit-block">
-            <p><strong>Peso usado:</strong>
-              <span class="view">{{ item.carga or '---' }}</span>
-              <input type="text"
-                     class="form-control edit d-none"
-                     name="carga_{{ item.id }}"
-                     value="{{ item.carga }}"
-                     placeholder="Opcional">
-            </p>
-
-            <p><strong>Comentário:</strong>
-              <span class="view">{{ item.comentario or '---' }}</span>
-              <input type="text"
-                     class="form-control edit d-none"
-                     name="comentario_{{ item.id }}"
-                     value="{{ item.comentario }}"
-                     placeholder="Opcional">
-            </p>
-          </div>
+{% for item in detalhes %}
+<div class="col-md-6 mb-4">
+    <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
+        <div class="card h-100 shadow-sm">
+            <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:200px; object-fit:cover;" alt="GIF do exercício">
+            <div class="card-body">
+                <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
+            </div>
         </div>
-      </div>
-    </div>
-    {% endfor %}
+    </a>
+</div>
+{% endfor %}
+
   </div>
 
   <!-- Botões -->
