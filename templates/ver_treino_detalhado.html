@@ -27,23 +27,20 @@
   </div>
 
   <!-- Botões -->
-  <div class="mt-4">
-    <!-- Botão Editar -->
-    <button type="button" class="btn btn-warning me-2" onclick="ativarEdicao()">Editar</button>
+<div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
+  <!-- Botão que ativa os campos de edição -->
+  <button type="button" class="btn btn-warning" onclick="ativarEdicao()">Editar</button>
 
-    <!-- Botão Salvar -->
-    <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
+  <!-- Botão que envia o formulário (só aparece quando clica em "Editar") -->
+  <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
 
-    <!-- Botão Adicionar Exercício (aparece apenas no modo edição) -->
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
-       class="btn btn-success mt-3 d-none"
-       id="addExercicioBtn">
-      + Adicionar Exercício
-    </a>
+  <!-- Botão que leva para a tela de adicionar um novo exercício -->
+  <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success">+ Adicionar Exercício</a>
 
-    <!-- Botão Voltar -->
-    <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary ms-2">← Voltar</a>
-  </div>
+  <!-- Botão que retorna para o menu principal -->
+  <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
 </form>
 
 <script>
