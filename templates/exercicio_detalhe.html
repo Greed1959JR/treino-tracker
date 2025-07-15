@@ -4,41 +4,25 @@
 
 {% block content %}
 <div class="container py-4">
-  <div class="card shadow">
-    <img src="{{ ex.gif }}" class="card-img-top" style="height:250px; object-fit:cover;">
-    <div class="card-body">
-      <h4 class="card-title text-center">{{ ex.nome }}</h4>
-
-      <form method="POST">
-        <div class="mb-3">
-          <label for="carga" class="form-label">Peso usado:</label>
-          <input 
-            type="text" 
-            name="carga" 
-            id="carga" 
-            class="form-control" 
-            value="{{ ex.carga or '' }}" 
-            placeholder="Ex: 20kg"
-          >
+    <div class="card shadow">
+        <img src="{{ ex.gif }}" class="card-img-top" style="height:250px; object-fit:cover;" alt="GIF do exercício">
+        <div class="card-body">
+            <h4 class="card-title text-center">{{ ex.nome }}</h4>
+            <form method="POST">
+                <div class="mb-3">
+                    <label for="carga" class="form-label">Peso usado:</label>
+                    <input type="text" name="carga" id="carga" class="form-control" value="{{ ex.carga or '' }}">
+                </div>
+                <div class="mb-3">
+                    <label for="comentario" class="form-label">Comentário:</label>
+                    <textarea name="comentario" id="comentario" class="form-control" rows="3">{{ ex.comentario or '' }}</textarea>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Salvar alterações</button>
+                    <a href="{{ url_for('editar_treino', id=ex.treino_id) }}" class="btn btn-secondary">← Voltar</a>
+                </div>
+            </form>
         </div>
-
-        <div class="mb-3">
-          <label for="comentario" class="form-label">Comentário:</label>
-          <textarea 
-            name="comentario" 
-            id="comentario" 
-            class="form-control" 
-            rows="3"
-            placeholder="Digite algo sobre sua execução ou observações"
-          >{{ ex.comentario or '' }}</textarea>
-        </div>
-
-        <div class="d-flex gap-3">
-          <button type="submit" class="btn btn-success">Salvar alterações</button>
-          <a href="{{ url_for('editar_treino', id=ex.treino_id) }}" class="btn btn-secondary">← Voltar</a>
-        </div>
-      </form>
     </div>
-  </div>
 </div>
 {% endblock %}
