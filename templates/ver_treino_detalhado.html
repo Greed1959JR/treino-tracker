@@ -1,72 +1,53 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ ex.nome }}{% endblock %}
+{% block title %}{{ treino.nome }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <div class="card shadow">
-    <!-- Caminho corrigido do GIF -->
-    <img src="{{ url_for('static', filename='gifs/' ~ ex.gif) }}"
-         class="card-img-top"
-         style="height:250px; object-fit:cover;"
-         alt="GIF do exercício">
+<h2>{{ treino.nome }}</h2>
 
-    <div class="card-body">
-      <h4 class="text-center">{{ ex.nome }}</h4>
-
-      <form method="POST">
-        <div class="mb-3">
-          <label for="carga" class="form-label">Peso usado:</label>
-          <input type="text" name="carga" id="carga" class="form-control" placeholder="Ex: 20kg" value="{{ ex.carga or '' }}">
+<form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
+  <div class="row">
+{% for item in detalhes %}
+<div class="col-md-6 mb-4">
+    <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
+        <div class="card h-100 shadow-sm">
+            <img src="{{ item.exercicio.gif }}" class="card-img-top" style="height:200px; object-fit:cover;" alt="GIF do exercício">
+            <div class="card-body">
+                <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
+            </div>
         </div>
-
-        <div class="mb-3">
-          <label for="comentario" class="form-label">Comentário:</label>
-          <textarea name="comentario" id="comentario" class="form-control" rows="3" placeholder="Digite algo sobre sua execução ou observações">{{ ex.comentario or '' }}</textarea>
-        </div>
-
-        <div class="d-flex gap-3">
-          <button type="submit" class="btn btn-success">Salvar alterações</button>
-          <a href="{{ url_for('editar_treino', id=ex.treino_id) }}" class="btn btn-secondary">← Voltar</a>
-        </div>
-      </form>
-    </div>
-  </div>
+    </a>
 </div>
-{% endblock %}
-{% extends 'base.html' %}
+{% endfor %}
 
-{% block title %}{{ ex.nome }}{% endblock %}
-
-{% block content %}
-<div class="container py-4">
-  <div class="card shadow">
-    <!-- Caminho corrigido do GIF -->
-    <img src="{{ url_for('static', filename='gifs/' ~ ex.gif) }}"
-         class="card-img-top"
-         style="height:250px; object-fit:cover;"
-         alt="GIF do exercício">
-
-    <div class="card-body">
-      <h4 class="text-center">{{ ex.nome }}</h4>
-
-      <form method="POST">
-        <div class="mb-3">
-          <label for="carga" class="form-label">Peso usado:</label>
-          <input type="text" name="carga" id="carga" class="form-control" placeholder="Ex: 20kg" value="{{ ex.carga or '' }}">
-        </div>
-
-        <div class="mb-3">
-          <label for="comentario" class="form-label">Comentário:</label>
-          <textarea name="comentario" id="comentario" class="form-control" rows="3" placeholder="Digite algo sobre sua execução ou observações">{{ ex.comentario or '' }}</textarea>
-        </div>
-
-        <div class="d-flex gap-3">
-          <button type="submit" class="btn btn-success">Salvar alterações</button>
-          <a href="{{ url_for('editar_treino', id=ex.treino_id) }}" class="btn btn-secondary">← Voltar</a>
-        </div>
-      </form>
-    </div>
   </div>
-</div>
+
+  <!-- Botões -->
+  <div class="mt-4">
+    <!-- Botão Editar -->
+    <button type="button" class="btn btn-warning me-2" onclick="ativarEdicao()">Editar</button>
+
+    <!-- Botão Salvar -->
+    <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
+
+    <!-- Botão Adicionar Exercício (aparece apenas no modo edição) -->
+    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
+       class="btn btn-success mt-3 d-none"
+       id="addExercicioBtn">
+      + Adicionar Exercício
+    </a>
+
+    <!-- Botão Voltar -->
+    <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary ms-2">← Voltar</a>
+  </div>
+</form>
+
+<script>
+function ativarEdicao() {
+  document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
+  document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
+  document.getElementById('salvarBtn').classList.remove('d-none');
+  document.getElementById('addExercicioBtn').classList.remove('d-none');
+}
+</script>
 {% endblock %}
