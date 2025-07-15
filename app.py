@@ -187,45 +187,41 @@ def treino_detalhado(id):
     # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
-@app.route('/treino/<id>/editar', methods=['GET', 'POST'])
+@app.route('/treino/<id>/editar', methods=["GET", "POST"])
 def editar_treino(id):
     if 'usuario_id' not in session:
         return redirect('/login')
 
+    supabase = get_supabase()
+
+    if request.method == "POST":
+        for key, value in request.form.items():
+            if key.startswith("carga_"):
+                exercicio_id = key.replace("carga_", "")
+                supabase.table("treinos_exercicios").update({
+                    "carga": value
+                }).eq("id", exercicio_id).execute()
+            if key.startswith("comentario_"):
+                exercicio_id = key.replace("comentario_", "")
+                supabase.table("treinos_exercicios").update({
+                    "comentario": value
+                }).eq("id", exercicio_id).execute()
+
+    # Após o POST, recarrega os dados atualizados e volta à mesma página
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
-
-    # Busca os exercícios já associados a este treino
     assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
-    associados_ids = [a["exercicio_id"] for a in assoc]
 
-    # Pega todos os exercícios disponíveis
-    todos_exs = supabase.table("exercicios").select("*").execute().data
-
-    # Enriquecer os dados: junta os dados do exercício em cada associação
+    detalhes = []
     for a in assoc:
-        exercicio_info = next((ex for ex in todos_exs if ex["id"] == a["exercicio_id"]), None)
-        a["exercicio"] = exercicio_info  # agora a.exercicio.nome, .gif etc vão funcionar no template
+        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
+        detalhes.append({
+            "id": a["id"],
+            "exercicio": ex,
+            "carga": a["carga"],
+            "comentario": a["comentario"]
+        })
 
-    if request.method == 'POST':
-        for a in assoc:
-            carga = request.form.get(f"carga_{a['id']}")
-            comentario = request.form.get(f"comentario_{a['id']}")
-            supabase.table("treinos_exercicios").update({
-                "carga": carga,
-                "comentario": comentario
-            }).eq("id", a["id"]).execute()
-
-        novos_ids = request.form.getlist('exercicios')
-        for ex_id in novos_ids:
-            if ex_id not in associados_ids:
-                supabase.table("treinos_exercicios").insert({
-                    "treino_id": id,
-                    "exercicio_id": ex_id
-                }).execute()
-
-        return redirect(url_for('ver_treinos'))
-
-    return render_template("editar_treino.html", treino=treino, associados=assoc)
+    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 
 
