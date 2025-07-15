@@ -6,7 +6,7 @@
   <div class="card shadow">
 
     {% if ex.gif %}
-      <img src="{{ url_for('static', filename='gifs/' + item.exercicio.gif) }}"
+      <img src="{{ url_for('static', filename='gifs/' + ex.gif) }}" alt="GIF do exercício">
            class="card-img-top"
            style="height:250px; object-fit:cover;"
            alt="GIF do exercício">
