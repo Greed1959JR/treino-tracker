@@ -89,24 +89,27 @@ def exercicio_detalhe(id):
 
     supabase = get_supabase()
 
-    # Busca da linha em treinos_exercicios com join no exercicio original
+    if request.method == "POST":
+        # Atualiza os campos
+        carga = request.form.get("carga")
+        comentario = request.form.get("comentario")
+
+        supabase.table("treinos_exercicios").update({
+            "carga": carga,
+            "comentario": comentario
+        }).eq("id", id).execute()
+
+    # Sempre recarrega os dados do exercício após POST ou GET
     ex = supabase.table("treinos_exercicios") \
         .select("*, exercicio:exercicio_id(*)") \
         .eq("id", id).execute().data[0]
 
-    if request.method == "POST":
-        supabase.table("treinos_exercicios").update({
-            "carga": request.form.get("carga"),
-            "comentario": request.form.get("comentario")
-        }).eq("id", id).execute()
-
-        return redirect(f"/treino/{ex['treino_id']}/editar")
-
-    # Prepara os campos para uso no HTML
+    # Extrai nome e gif da relação com a tabela `exercicios`
     ex["nome"] = ex["exercicio"]["nome"]
     ex["gif"] = ex["exercicio"]["gif"]
 
     return render_template("exercicio_detalhe.html", ex=ex)
+
 
     
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
