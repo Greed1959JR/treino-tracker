@@ -1,58 +1,59 @@
 {% extends 'base.html' %}
+
 {% block title %}{{ treino.nome }}{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">{{ treino.nome }}</h2>
+<h2>{{ treino.nome }}</h2>
 
 <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
   <div class="row">
-    {% for item in detalhes %}
-    <div class="col-md-6 mb-4">
-      <div class="card shadow-sm">
-        <img src="{{ item.exercicio.gif }}"
-     class="card-img-top"
-     style="height: 200px; object-fit: cover;"
+{% for item in detalhes %}
+<div class="col-md-6 mb-4">
+    <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
+        <div class="card h-100 shadow-sm">
+            <img src="{{ item.exercicio.gif }}"
+     class="img-fluid rounded shadow"
+     style="max-height: 250px; width: auto; object-fit: contain;"
      alt="GIF do exercício">
 
+            <div class="card-body">
+                <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
+            </div>
+        </div>
+    </a>
+</div>
+{% endfor %}
 
-        <div class="card-body">
-          <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
+  </div>
 
-          <!-- Campo de carga -->
-          <div class="mb-3">
-            <label for="carga_{{ item.id }}" class="form-label">Peso usado:</label>
-            <input type="text" class="form-control" name="carga_{{ item.id }}" id="carga_{{ item.id }}" value="{{ item.carga or '' }}">
-          </div>
+  <!-- Botões -->
+<div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
+  <!-- Botão que ativa os campos de edição -->
 
-          <!-- Campo de comentário -->
-          <div class="mb-3">
-            <label for="comentario_{{ item.id }}" class="form-label">Comentário:</label>
-            <textarea class="form-control" name="comentario_{{ item.id }}" id="comentario_{{ item.id }}" rows="3">{{ item.comentario or '' }}</textarea>
-          </div>
+  <!-- Botão que envia o formulário (só aparece quando clica em "Editar") -->
+  <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
 
-          <!-- Botão Remover exercício -->
+  <!-- Botão que leva para a tela de adicionar um novo exercício -->
+  <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success">+ Adicionar Exercício</a>
+
+  <!-- Botão que retorna para o menu principal -->
+  <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+
+  <!-- Botão Remover exercício -->
           <!-- 🗑️ Remove o exercício atual -->
           <form method="POST" action="{{ url_for('remover_exercicio', id=item.id) }}" class="d-inline">
             <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Tem certeza que deseja remover este exercício?')">Remover</button>
           </form>
+</div>
 
-        </div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-
-  <!-- Botões principais -->
-  <div class="d-flex gap-3 mt-4">
-
-    <!-- 💾 Botão Salvar alterações (continua na mesma página) -->
-    <button type="submit" class="btn btn-primary">Salvar alterações</button>
-
-    <!-- ➕ Botão Adicionar exercício -->
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success">+ Adicionar Exercício</a>
-
-    <!-- 🔙 Botão Voltar para o menu -->
-    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
-  </div>
 </form>
+
+<script>
+function ativarEdicao() {
+  document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
+  document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
+  document.getElementById('salvarBtn').classList.remove('d-none');
+  document.getElementById('addExercicioBtn').classList.remove('d-none');
+}
+</script>
 {% endblock %}
