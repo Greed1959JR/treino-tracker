@@ -88,19 +88,23 @@ def exercicio_detalhe(id):
         return redirect('/login')
 
     supabase = get_supabase()
-    
-    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
+
+    # Busca da linha em treinos_exercicios com join no exercicio original
+    ex = supabase.table("treinos_exercicios") \
+        .select("*, exercicio:exercicio_id(*)") \
+        .eq("id", id).execute().data[0]
 
     if request.method == "POST":
-        carga = request.form.get("carga")
-        comentario = request.form.get("comentario")
-
         supabase.table("treinos_exercicios").update({
-            "carga": carga,
-            "comentario": comentario
+            "carga": request.form.get("carga"),
+            "comentario": request.form.get("comentario")
         }).eq("id", id).execute()
 
         return redirect(f"/treino/{ex['treino_id']}/editar")
+
+    # Prepara os campos para uso no HTML
+    ex["nome"] = ex["exercicio"]["nome"]
+    ex["gif"] = ex["exercicio"]["gif"]
 
     return render_template("exercicio_detalhe.html", ex=ex)
 
