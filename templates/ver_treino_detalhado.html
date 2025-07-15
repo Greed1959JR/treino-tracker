@@ -9,7 +9,11 @@
     {% for item in detalhes %}
     <div class="col-md-6 mb-4">
       <div class="card shadow-sm">
-        <img src="/static/gifs/{{ item.exercicio.gif }}" class="card-img-top" style="height: 200px; object-fit: cover;" alt="GIF do exercício">
+        <img src="{{ item.exercicio.gif }}"
+     class="card-img-top"
+     style="height: 200px; object-fit: cover;"
+     alt="GIF do exercício">
+
 
         <div class="card-body">
           <h5 class="card-title text-center">{{ item.exercicio.nome }}</h5>
