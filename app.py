@@ -1,5 +1,3 @@
-
-
 from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 import os
@@ -66,17 +64,12 @@ def cadastro():
 @app.route('/menu')
 @login_required
 def menu():
-    if 'usuario_id' not in session:
-        return redirect('/login')
     return render_template('menu.html')
 
 
 @app.route('/grupos', methods=['GET', 'POST'])
 @login_required
 def grupos():
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     if request.method == 'POST':
         grupos_selecionados = request.form.getlist('grupos')
         return redirect(url_for('criar_treino_grupos', grupos=','.join(grupos_selecionados)))
@@ -89,8 +82,6 @@ def grupos():
 @app.route('/exercicio/<id>')
 @login_required
 def exercicio_unico(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
     response = supabase.table("exercicios").select("*").eq("id", id).execute()
     if not response.data:
         return "Exercício não encontrado"
@@ -99,9 +90,6 @@ def exercicio_unico(id):
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
 @login_required
 def exercicio_detalhe(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     supabase = get_supabase()
 
     if request.method == "POST":
@@ -141,9 +129,6 @@ def remover_exercicio(id):
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
 @login_required
 def adicionar_exercicio(treino_id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     # Exercícios disponíveis (exemplo: todos da tabela)
     exercicios = supabase.table("exercicios").select("*").execute().data
 
@@ -167,8 +152,6 @@ def vincular_exercicio():
 @app.route('/exercicios/<grupo>')
 @login_required
 def exercicios_por_grupo(grupo):
-    if 'usuario_id' not in session:
-        return redirect('/login')
     response = supabase.table("exercicios").select("*").eq("grupo", grupo).execute()
     exs = response.data
     return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
@@ -177,17 +160,12 @@ def exercicios_por_grupo(grupo):
 @app.route('/ver_treinos')
 @login_required
 def ver_treinos():
-    if 'usuario_id' not in session:
-        return redirect('/login')
     response = supabase.table("treinos").select("*").eq("usuario_id", session['usuario_id']).execute()
     return render_template('ver_treinos.html', treinos=response.data)
 
 @app.route('/excluir_treino/<id>', methods=['POST'])
 @login_required
 def excluir_treino(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     # Exclui os registros relacionados
     supabase.table("treinos_exercicios").delete().eq("treino_id", id).execute()
     supabase.table("treinos").delete().eq("id", id).eq("usuario_id", session["usuario_id"]).execute()
@@ -198,9 +176,6 @@ def excluir_treino(id):
 @app.route('/treino/<id>')
 @login_required
 def treino_detalhado(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     supabase = get_supabase()
 
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
@@ -222,9 +197,6 @@ def treino_detalhado(id):
 @app.route('/treino/<id>/editar', methods=["GET", "POST"])
 @login_required
 def editar_treino(id):
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     supabase = get_supabase()
 
     if request.method == "POST":
@@ -261,9 +233,6 @@ def editar_treino(id):
 @app.route('/criar_treino', methods=['GET', 'POST'])
 @login_required
 def criar_treino():
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     if request.method == 'POST':
         nome_treino = request.form.get('nome_treino')
         exercicios_ids = request.form.getlist('exercicios')
@@ -296,9 +265,6 @@ def criar_treino():
 @app.route('/criar_treino_grupos')
 @login_required
 def criar_treino_grupos():
-    if 'usuario_id' not in session:
-        return redirect('/login')
-
     grupos = request.args.get('grupos', '').split(',')
     exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
     return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
