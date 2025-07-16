@@ -2,28 +2,19 @@
 {% block title %}Meus Treinos{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-  <h2 class="mb-4">Meus Treinos</h2>
-  <ul class="list-group">
-    {% for t in treinos %}
-    <li class="list-group-item d-flex justify-content-between align-items-center">
-      <strong>{{ t.nome }}</strong>
-      <div class="d-flex gap-2">
-        <!-- Ver Detalhes -->
-        <a href="{{ url_for('treino.ver_treino_detalhado', id=t.id) }}" class="btn btn-sm btn-outline-primary">
-          Ver Detalhes
-        </a>
-        <!-- Excluir treino -->
-        <form method="POST" action="{{ url_for('treino.excluir_treino', id=t.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este treino?')" class="d-inline">
-          <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
-        </form>
-      </div>
-    </li>
-    {% else %}
-    <li class="list-group-item text-muted text-center">Nenhum treino cadastrado ainda.</li>
-    {% endfor %}
-  </ul>
+<div class="container py-4">
+  <h2 class="text-center mb-4">Meus Treinos</h2>
 
-  <a href="{{ url_for('menu.menu') }}" class="btn btn-secondary mt-4">← Voltar ao menu</a>
+  <div class="list-group">
+    {% for treino in treinos %}
+    <a href="{{ url_for('treino_visualizar.ver_treino_detalhado', id=treino.id) }}" class="list-group-item list-group-item-action">
+      {{ treino.nome }}
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="mt-4">
+    <a href="{{ url_for('menu.menu') }}" class="btn btn-secondary">← Voltar ao menu</a>
+  </div>
 </div>
 {% endblock %}
