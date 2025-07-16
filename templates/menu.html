@@ -1,12 +1,15 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
+
 {% block title %}Menu{% endblock %}
+
 {% block content %}
-<div class="text-center py-5">
-  <h2 class="mb-4">Bem-vindo ao seu painel de treino!</h2>
-  <div class="d-grid gap-3 col-6 mx-auto">
-    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
-    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
-    <a class="btn btn-outline-danger btn-lg" href="{{ url_for('login') }}">Sair</a>
+<div class="container py-4">
+  <h2 class="text-center mb-4">Menu</h2>
+
+  <div class="d-grid gap-2 col-6 mx-auto">
+    <a href="{{ url_for('treino.criar') }}" class="btn btn-success">Criar novo treino</a>
+    <a href="{{ url_for('treino.visualizar') }}" class="btn btn-primary">Visualizar treinos</a>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-danger">Sair</a>
   </div>
 </div>
 {% endblock %}
