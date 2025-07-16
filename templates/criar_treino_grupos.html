@@ -1,33 +1,34 @@
-{% extends 'base.html' %}
-{% block content %}
 <h2>Criar treino com grupos: {{ grupos | join(', ') }}</h2>
-<form method="POST" action="{{ url_for('criar_treino') }}">
-  <label>Nome do treino:</label>
-  <input type="text" name="nome_treino" class="form-control mb-4" required>
 
-  <div class="row">
-    {% for e in exercicios %}
-      <div class="col-md-4 mb-4">
-        <div class="card h-100">
-          <img src="{{ e.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
-          <div class="card-body">
-            <input type="checkbox" name="exercicios" value="{{ e.id }}">
-            <strong>{{ e.nome }}</strong><br>
-            <label>Peso:</label>
-            <input type="text" name="carga_{{ e.id }}" class="form-control mb-2">
-            <label>Comentário:</label>
-            <input type="text" name="comentario_{{ e.id }}" class="form-control">
-          </div>
+<form method="POST">
+    <div>
+        <label for="nome_treino">Nome do treino:</label>
+        <input type="text" name="nome_treino" id="nome_treino">
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+        {% for ex in exercicios %}
+        <div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; width: 300px;">
+            <img src="{{ url_for('static', filename='gifs/' + ex['gif']) }}"
+                 style="max-height: 200px; object-fit: contain; width: 100%; display: block; margin: 0 auto;"
+                 alt="GIF de {{ ex['nome'] }}">
+            
+            <div>
+                <input type="checkbox" name="exercicios" value="{{ ex['id'] }}"> <strong>{{ ex['nome'] }}</strong>
+            </div>
+
+            <div>
+                <label>Peso:</label>
+                <input type="text" name="carga_{{ ex['id'] }}">
+            </div>
+
+            <div>
+                <label>Comentário:</label>
+                <input type="text" name="comentario_{{ ex['id'] }}">
+            </div>
         </div>
-      </div>
-    {% endfor %}
-  </div>
+        {% endfor %}
+    </div>
 
- <div class="d-flex gap-3 mt-4">
-  <button type="submit" class="btn btn-primary">Salvar Treino</button>
-  <a href="{{ url_for('grupos') }}" class="btn btn-secondary">← Voltar</a>
-</div>
-
-
+    <button type="submit">Salvar Treino</button>
 </form>
-{% endblock %}
