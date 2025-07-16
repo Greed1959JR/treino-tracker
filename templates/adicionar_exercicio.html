@@ -7,6 +7,7 @@
   <div class="row justify-content-center">
     <div class="col-md-8">
       <h2 class="text-center mb-4">Adicionar Exercício</h2>
+
       <form method="POST">
         <div class="mb-3">
           <label for="exercicio_id" class="form-label">Escolha um exercício:</label>
@@ -31,7 +32,7 @@
       </form>
 
       <div class="mt-3 text-center">
-        <a href="{{ url_for('treino.ver_treino_detalhado', id=treino_id) }}" class="btn btn-secondary">← Voltar ao treino</a>
+        <a href="{{ url_for('treino_visualizar.ver_treino_detalhado', id=treino_id) }}" class="btn btn-secondary">← Voltar ao treino</a>
       </div>
     </div>
   </div>
