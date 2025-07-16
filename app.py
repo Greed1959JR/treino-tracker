@@ -303,6 +303,11 @@ def criar_treino_grupos():
     exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
     return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
 
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
