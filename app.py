@@ -25,7 +25,6 @@ app.secret_key = 'segredo_super_secreto'
 
 
 @app.route('/')
-@login_required
 def home():
     return redirect('/login')
 
