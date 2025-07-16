@@ -8,26 +8,26 @@
 
     <div style="display: flex; flex-wrap: wrap; gap: 20px;">
         {% for ex in exercicios %}
-        <div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; width: 300px;">
-            <<img src="{{ url_for('static', filename=ex['gif'].replace('static/', '')) }}"
-     style="max-height: 200px; object-fit: contain; width: 100%; display: block; margin: 0 auto;">
+<div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; width: 300px;">
+  <img src="{{ url_for('static', filename=ex['gif'].replace('static/', '')) }}"
+       alt="GIF de {{ ex['nome'] }}"
+       style="max-height: 200px; object-fit: contain; width: 100%; display: block; margin: 0 auto;">
+  
+  <div>
+      <input type="checkbox" name="exercicios" value="{{ ex['id'] }}"> <strong>{{ ex['nome'] }}</strong>
+  </div>
 
-                 alt="GIF de {{ ex['nome'] }}">
-            
-            <div>
-                <input type="checkbox" name="exercicios" value="{{ ex['id'] }}"> <strong>{{ ex['nome'] }}</strong>
-            </div>
+  <div>
+      <label>Peso:</label>
+      <input type="text" name="carga_{{ ex['id'] }}">
+  </div>
 
-            <div>
-                <label>Peso:</label>
-                <input type="text" name="carga_{{ ex['id'] }}">
-            </div>
+  <div>
+      <label>Comentário:</label>
+      <input type="text" name="comentario_{{ ex['id'] }}">
+  </div>
+</div>
 
-            <div>
-                <label>Comentário:</label>
-                <input type="text" name="comentario_{{ ex['id'] }}">
-            </div>
-        </div>
         {% endfor %}
     </div>
 
