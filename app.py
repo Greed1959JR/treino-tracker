@@ -4,6 +4,16 @@ from flask import Flask, render_template, request, redirect, session, url_for
 from supabase_client import supabase
 import os
 from supabase import create_client
+from functools import wraps
+from flask import session, redirect, url_for
+
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'usuario_id' not in session:
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return decorated_function
 
 def get_supabase():
     url = "https://cedfdnlcssvmacetmulc.supabase.co"
@@ -15,6 +25,7 @@ app.secret_key = 'segredo_super_secreto'
 
 
 @app.route('/')
+@login_required
 def home():
     return redirect('/login')
 
@@ -54,6 +65,7 @@ def cadastro():
 
 
 @app.route('/menu')
+@login_required
 def menu():
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -61,6 +73,7 @@ def menu():
 
 
 @app.route('/grupos', methods=['GET', 'POST'])
+@login_required
 def grupos():
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -75,6 +88,7 @@ def grupos():
 
 
 @app.route('/exercicio/<id>')
+@login_required
 def exercicio_unico(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -84,6 +98,7 @@ def exercicio_unico(id):
     return render_template('exercicio.html', ex=response.data[0])
 
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
+@login_required
 def exercicio_detalhe(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -112,6 +127,7 @@ def exercicio_detalhe(id):
     return render_template("exercicio_detalhe.html", ex=ex)
 
 @app.route('/exercicio/<id>/remover', methods=['POST'])
+@login_required
 def remover_exercicio(id):
     supabase = get_supabase()
     ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
@@ -124,6 +140,7 @@ def remover_exercicio(id):
 
     
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
+@login_required
 def adicionar_exercicio(treino_id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -134,6 +151,7 @@ def adicionar_exercicio(treino_id):
     return render_template('adicionar_exercicio.html', treino_id=treino_id, exercicios=exercicios)
 
 @app.route('/vincular_exercicio', methods=['POST'])
+@login_required
 def vincular_exercicio():
     treino_id = request.form['treino_id']
     exercicio_id = request.form['exercicio_id']
@@ -148,6 +166,7 @@ def vincular_exercicio():
 
 
 @app.route('/exercicios/<grupo>')
+@login_required
 def exercicios_por_grupo(grupo):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -157,6 +176,7 @@ def exercicios_por_grupo(grupo):
 
 
 @app.route('/ver_treinos')
+@login_required
 def ver_treinos():
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -164,6 +184,7 @@ def ver_treinos():
     return render_template('ver_treinos.html', treinos=response.data)
 
 @app.route('/excluir_treino/<id>', methods=['POST'])
+@login_required
 def excluir_treino(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -176,6 +197,7 @@ def excluir_treino(id):
 
 
 @app.route('/treino/<id>')
+@login_required
 def treino_detalhado(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -199,6 +221,7 @@ def treino_detalhado(id):
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 @app.route('/treino/<id>/editar', methods=["GET", "POST"])
+@login_required
 def editar_treino(id):
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -237,6 +260,7 @@ def editar_treino(id):
 
 
 @app.route('/criar_treino', methods=['GET', 'POST'])
+@login_required
 def criar_treino():
     if 'usuario_id' not in session:
         return redirect('/login')
@@ -271,6 +295,7 @@ def criar_treino():
 
 
 @app.route('/criar_treino_grupos')
+@login_required
 def criar_treino_grupos():
     if 'usuario_id' not in session:
         return redirect('/login')
