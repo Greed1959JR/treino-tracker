@@ -303,6 +303,12 @@ def criar_treino_grupos():
     exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
     return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
 
+@app.route("/teste")
+@login_required
+def teste():
+    return "Você está logado!"
+
+
 @app.route("/logout")
 def logout():
     session.clear()
