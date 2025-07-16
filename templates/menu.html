@@ -1,15 +1,25 @@
-{% extends 'base.html' %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Menu</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
 
-{% block title %}Menu{% endblock %}
+  <div class="container py-5 text-center">
+    <h1 class="mb-4">Treino Tracker</h1>
 
-{% block content %}
-<div class="container py-4">
-  <h2 class="text-center mb-4">Menu</h2>
+    <!-- Botão para criar treino -->
+    <a href="{{ url_for('treino_criar.criar_treino') }}" class="btn btn-primary btn-lg d-block mb-3">Criar Novo Treino</a>
 
-  <div class="d-grid gap-2 col-6 mx-auto">
-    <a href="{{ url_for('treino.criar') }}" class="btn btn-success">Criar novo treino</a>
-    <a href="{{ url_for('treino.visualizar') }}" class="btn btn-primary">Visualizar treinos</a>
-    <a href="{{ url_for('auth.logout') }}" class="btn btn-danger">Sair</a>
+    <!-- Botão para visualizar treinos -->
+    <a href="{{ url_for('treino_visualizar.ver_treinos') }}" class="btn btn-outline-primary btn-lg d-block mb-3">Ver Treinos</a>
+
+    <!-- Botão para acessar grupos -->
+    <a href="{{ url_for('menu.grupos') }}" class="btn btn-outline-secondary btn-lg d-block">Grupos de Exercícios</a>
   </div>
-</div>
-{% endblock %}
+
+</body>
+</html>
