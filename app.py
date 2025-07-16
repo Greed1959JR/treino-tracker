@@ -44,7 +44,6 @@ def login():
             return "Nome ou senha inválidos!"
 
     return render_template("login.html")
-print("Sessão criada:", session)
 
 
 @app.route("/cadastro", methods=["GET", "POST"])
