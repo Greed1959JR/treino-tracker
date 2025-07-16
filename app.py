@@ -36,13 +36,15 @@ def login():
         result = supabase.table("usuarios").select("*").eq("Nome", nome).eq("Senha", senha).execute()
 
         if result.data:
-            session["usuario"] = nome
+            session.clear()
             session["usuario_id"] = result.data[0]["id"]
+            session["nome"] = result.data[0]["Nome"]
             return redirect("/menu")
         else:
             return "Nome ou senha inválidos!"
 
     return render_template("login.html")
+print("Sessão criada:", session)
 
 
 @app.route("/cadastro", methods=["GET", "POST"])
