@@ -1,35 +1,56 @@
-<h2>Criar treino com grupos: {{ grupos | join(', ') }}</h2>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Criar treino</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container my-5">
+    <h2 class="mb-4 text-center">Criar treino com grupos: {{ grupos | join(', ') }}</h2>
 
-<form method="POST">
-    <div>
-        <label for="nome_treino">Nome do treino:</label>
-        <input type="text" name="nome_treino" id="nome_treino">
-    </div>
+    <form method="POST">
+      <div class="mb-4">
+        <label for="nome_treino" class="form-label">Nome do treino:</label>
+        <input type="text" class="form-control" name="nome_treino" id="nome_treino" required>
+      </div>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+      <div class="row">
         {% for ex in exercicios %}
-<div style="border: 1px solid #ccc; border-radius: 8px; padding: 10px; width: 300px;">
-  <img src="{{ url_for('static', filename=ex['gif'].replace('static/', '')) }}"
-       alt="GIF de {{ ex['nome'] }}"
-       style="max-height: 200px; object-fit: contain; width: 100%; display: block; margin: 0 auto;">
-  
-  <div>
-      <input type="checkbox" name="exercicios" value="{{ ex['id'] }}"> <strong>{{ ex['nome'] }}</strong>
-  </div>
+        <div class="col-md-4 mb-4">
+          <div class="card h-100 shadow-sm">
+            <img src="{{ url_for('static', filename=ex['gif'].replace('static/', '')) }}"
+                 alt="GIF de {{ ex['nome'] }}"
+                 class="card-img-top p-2"
+                 style="max-height: 200px; object-fit: contain;">
 
-  <div>
-      <label>Peso:</label>
-      <input type="text" name="carga_{{ ex['id'] }}">
-  </div>
+            <div class="card-body">
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="exercicios" value="{{ ex['id'] }}" id="ex_{{ ex['id'] }}">
+                <label class="form-check-label fw-bold" for="ex_{{ ex['id'] }}">
+                  {{ ex['nome'] }}
+                </label>
+              </div>
 
-  <div>
-      <label>Comentário:</label>
-      <input type="text" name="comentario_{{ ex['id'] }}">
-  </div>
-</div>
+              <div class="mb-2">
+                <label class="form-label">Peso:</label>
+                <input type="text" class="form-control" name="carga_{{ ex['id'] }}">
+              </div>
 
+              <div class="mb-2">
+                <label class="form-label">Comentário:</label>
+                <input type="text" class="form-control" name="comentario_{{ ex['id'] }}">
+              </div>
+            </div>
+          </div>
+        </div>
         {% endfor %}
-    </div>
+      </div>
 
-    <button type="submit">Salvar Treino</button>
-</form>
+      <div class="text-center">
+        <button type="submit" class="btn btn-primary btn-lg px-5">💪 Salvar Treino</button>
+      </div>
+    </form>
+  </div>
+</body>
+</html>
