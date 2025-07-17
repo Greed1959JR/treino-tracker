@@ -268,17 +268,26 @@ def criar_treino():
 def criar_treino_grupos():
     if request.method == 'POST':
         grupos = request.form.getlist('grupos')
+        usuario_id = session.get('usuario_id')  # supondo que você guarda isso na sessão
+        nome_treino = "Treino Personalizado"  # ou você pode gerar dinamicamente
 
-        # Busca os exercícios associados aos grupos selecionados
-        exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
+        # 1. Inserir treino na tabela `treinos`
+        result = supabase.table("treinos").insert({
+            "nome": nome_treino,
+            "usuario_id": usuario_id
+        }).execute()
 
-        # Aqui você salva o treino no Supabase (ajuste os campos conforme seu banco)
-        novo_treino = {
-            "usuario": session['usuario'],  # ou o campo correto que identifica o usuário
-            "grupos": grupos,
-            "exercicios": [ex['nome'] for ex in exs],  # ou salve IDs dos exercícios
-        }
-        supabase.table("treinos").insert(novo_treino).execute()
+        treino_id = result.data[0]['id']  # pegar o ID do treino inserido
+
+        # 2. Obter todos os exercícios dos grupos selecionados
+        exs = supabase.table("exercicios").select("id").in_("grupo", grupos).execute().data
+
+        # 3. Inserir na tabela `treinos_exercicios`
+        for ex in exs:
+            supabase.table("treinos_exercicios").insert({
+                "treino_id": treino_id,
+                "exercicio_id": ex["id"]
+            }).execute()
 
         return redirect(url_for('menu'))
 
