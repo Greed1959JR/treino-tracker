@@ -1,36 +1,59 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 {% block content %}
 
-<div class="container py-5">
-    <h2 class="text-center mb-4">Criar Treino</h2>
+<div class="container my-5">
+  <h2 class="mb-4 text-center">Criar treino com grupos: {{ grupos | join(', ') }}</h2>
 
-    <form method="POST">
-        <!-- Nome do treino -->
-        <div class="mb-4">
-            <label for="nome_treino" class="form-label">Nome do Treino</label>
-            <input type="text" class="form-control form-control-lg" id="nome_treino" name="nome_treino" required
-                   placeholder="Ex: Treino A, Segunda-feira, etc.">
-        </div>
+  <!-- Botão Voltar -->
+  <div class="mb-4 text-center">
+    <a href="{{ url_for('grupos') }}" class="btn btn-outline-secondary">← Voltar para grupos</a>
+  </div>
 
-        <!-- Lista de exercícios -->
-        <h4 class="text-center mb-3">Selecione os Exercícios</h4>
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-3">
-            {% for ex in exercicios %}
-            <div class="col">
-                <label class="btn btn-outline-primary w-100 text-start">
-                    <input type="checkbox" name="exercicios" value="{{ ex['id'] }}" autocomplete="off">
-                    {{ ex['nome'] }}
+  <form method="POST">
+    <!-- Nome do treino -->
+    <div class="mb-4">
+      <label for="nome_treino" class="form-label">Nome do treino:</label>
+      <input type="text" class="form-control" name="nome_treino" id="nome_treino" required>
+    </div>
+
+    <!-- Lista de exercícios -->
+    <div class="row">
+      {% for ex in exercicios %}
+        <div class="col-md-4 mb-4">
+          <div class="card h-100 shadow-sm">
+            <img src="{{ url_for('static', filename=ex['gif'].replace('static/', '')) }}"
+                 alt="GIF de {{ ex['nome'] }}"
+                 class="card-img-top p-2"
+                 style="max-height: 200px; object-fit: contain;">
+
+            <div class="card-body">
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="exercicios" value="{{ ex['id'] }}" id="ex_{{ ex['id'] }}">
+                <label class="form-check-label fw-bold" for="ex_{{ ex['id'] }}">
+                  {{ ex['nome'] }}
                 </label>
-            </div>
-            {% endfor %}
-        </div>
+              </div>
 
-        <!-- Botões -->
-        <div class="d-flex justify-content-center gap-3 mt-4">
-            <button type="submit" class="btn btn-primary px-4">Salvar Treino</button>
-            <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+              <div class="mb-2">
+                <label class="form-label">Peso:</label>
+                <input type="text" class="form-control" name="carga_{{ ex['id'] }}">
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label">Comentário:</label>
+                <input type="text" class="form-control" name="comentario_{{ ex['id'] }}">
+              </div>
+            </div>
+          </div>
         </div>
-    </form>
+      {% endfor %}
+    </div>
+
+    <!-- Botão salvar -->
+    <div class="text-center mt-4">
+      <button type="submit" class="btn btn-primary btn-lg px-5">💪 Salvar Treino</button>
+    </div>
+  </form>
 </div>
 
 {% endblock %}
