@@ -263,12 +263,17 @@ def criar_treino():
     return render_template('criar_treino_todos.html', grupos=grupos_unicos, Exercicio=None)
 
 
-@app.route('/criar_treino_grupos')
+@app.route('/criar_treino_grupos', methods=['GET', 'POST'])
 @login_required
 def criar_treino_grupos():
-    grupos = request.args.get('grupos', '').split(',')
+    if request.method == 'POST':
+        grupos = request.form.getlist('grupos')  # POST usa form, não args
+    else:
+        grupos = request.args.get('grupos', '').split(',')
+
     exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
     return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
+
 
 @app.route("/teste")
 @login_required
