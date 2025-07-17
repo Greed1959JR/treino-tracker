@@ -16,29 +16,29 @@
       background-color: #f9f9f9;
     }
 
-    /* Esconde o logo TT na página de login */
-    body.login-page .logo-tt {
-      display: none;
-    }
-
     h1, h2, h3 {
       font-weight: 600;
     }
+
     .btn-primary {
       background-color: #6c63ff;
       border: none;
     }
+
     .btn-primary:hover {
       background-color: #554cd5;
     }
+
     .btn-secondary {
       background-color: #6c757d;
       border: none;
     }
+
     .card {
       border: none;
       border-radius: 10px;
     }
+
     .card-body {
       padding: 1rem;
     }
@@ -46,6 +46,8 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 
+  {# Exibe menu completo com logo TT, exceto em login e cadastro #}
+  {% if 'login-page' not in body_class and 'cadastro-page' not in body_class %}
   <header class="bg-white border-bottom shadow-sm py-2 px-4 d-flex justify-content-between align-items-center">
     <div class="d-flex align-items-center">
       <a href="{{ url_for('menu') }}">
@@ -64,6 +66,14 @@
     </div>
     {% endif %}
   </header>
+  {% endif %}
+
+  {# Exibe logo TT maior somente na tela de cadastro #}
+  {% if 'cadastro-page' in body_class %}
+  <div class="text-center my-4">
+    <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Logo TT" height="100">
+  </div>
+  {% endif %}
 
   <main class="container my-4">
     {% block content %}{% endblock %}
