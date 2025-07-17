@@ -263,39 +263,39 @@ def criar_treino():
     return render_template('criar_treino_todos.html', grupos=grupos_unicos, Exercicio=None)
 
 
-@app.route('/criar_treino_grupos', methods=['GET', 'POST'])
+@app.route('/criar_treino_grupos', methods=["GET", "POST"])
 @login_required
 def criar_treino_grupos():
-    if request.method == 'POST':
-        usuario_id = session.get('usuario_id')
-        nome_treino = request.form.get('nome_treino')
-        exercicios_ids = request.form.getlist('exercicios')
+    if request.method == "POST":
+        nome_treino = request.form.get("nome_treino")
+        exercicios_ids = request.form.getlist("exercicios")
 
-        # Criar o treino
-        result = supabase.table("treinos").insert({
+        # Criar treino
+        novo_treino = supabase.table("treinos").insert({
             "nome": nome_treino,
-            "usuario_id": usuario_id
+            "usuario_id": session["usuario_id"]
         }).execute()
-        treino_id = result.data[0]['id']
+        
+        treino_id = novo_treino.data[0]["id"]
 
-        # Salvar cada exercício selecionado
+        # Inserir os exercícios vinculados ao treino
         for ex_id in exercicios_ids:
             carga = request.form.get(f"carga_{ex_id}", "")
             comentario = request.form.get(f"comentario_{ex_id}", "")
-
             supabase.table("treinos_exercicios").insert({
                 "treino_id": treino_id,
                 "exercicio_id": ex_id,
                 "carga": carga,
                 "comentario": comentario
             }).execute()
+        
+        return redirect(url_for("ver_treinos"))
 
-        return redirect(url_for('menu'))
+    # Método GET → renderiza formulário
+    grupos = request.args.get('grupos', '').split(',')
+    exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
+    return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
 
-    else:
-        grupos = request.args.get('grupos', '').split(',')
-        exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
-        return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
 
 @app.route("/teste")
 @login_required
