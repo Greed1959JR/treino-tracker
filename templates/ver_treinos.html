@@ -1,30 +1,30 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="container mt-5">
+<div class="container py-5">
   <h2 class="text-center mb-4">Meus Treinos</h2>
 
   {% if treinos %}
-    <div class="row">
-      {% for treino in treinos %}
-        <div class="col-md-6 col-lg-4 mb-4">
-          <div class="card shadow-sm h-100">
-            <div class="card-body">
-              <h5 class="card-title">{{ treino.nome }}</h5>
-              <p class="card-text">
-                Criado em {{ treino.data_criacao[:10] if treino.data_criacao else 'Data desconhecida' }}
-              </p>
-              <a href="{{ url_for('ver_treino_detalhado', treino_id=treino.id) }}" class="btn btn-outline-primary w-100">Ver Detalhes</a>
-            </div>
+    <ul class="list-group">
+      {% for t in treinos %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <strong>{{ t.nome }}</strong>
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('treino_detalhado', id=t.id) }}" class="btn btn-sm btn-outline-primary">
+              Ver Detalhes
+            </a>
+            <form method="POST" action="{{ url_for('excluir_treino', id=t.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este treino?')" style="display: inline;">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+            </form>
           </div>
-        </div>
+        </li>
       {% endfor %}
-    </div>
+    </ul>
   {% else %}
-    <p class="text-center text-muted">Você ainda não criou nenhum treino.</p>
+    <p class="text-center text-muted">Nenhum treino cadastrado ainda.</p>
   {% endif %}
 
   <div class="text-center mt-4">
-    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar ao menu</a>
   </div>
 </div>
 {% endblock %}
