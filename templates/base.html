@@ -40,9 +40,10 @@
   </style>
 </head>
 <body>
-<header class="d-flex justify-content-center align-items-center py-3">
-  <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TreinoTracker" height="60">
-</header>
+<div class="text-center mb-4">
+  <img src="{{ url_for('static', filename='img/logo_grande.png') }}" alt="TreinoTracker" height="80">
+</div>
+
 
 
   {% block content %}{% endblock %}
