@@ -2,30 +2,36 @@
 {% block title %}{{ ex.nome }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <div class="card shadow">
+<div class="max-w-xl mx-auto">
+  <div class="bg-white rounded-xl shadow-md overflow-hidden">
     <img src="{{ ex.gif }}"
-     class="img-fluid rounded shadow"
-     style="max-height: 250px; width: auto; object-fit: contain;"
-     alt="GIF do exercício">
+         class="w-full h-64 object-contain bg-gray-100"
+         alt="GIF do exercício">
 
+    <div class="p-6">
+      <h4 class="text-xl font-semibold text-purple-700 text-center mb-4">{{ ex.nome }}</h4>
 
-    <div class="card-body">
-      <h4 class="text-center">{{ ex.nome }}</h4>
-      <form method="POST">
-        <div class="mb-3">
-          <label for="carga" class="form-label">Peso usado:</label>
-          <input type="text" name="carga" id="carga" class="form-control"
-                 value="{{ ex.carga or '' }}" placeholder="Ex: 20kg">
+      <form method="POST" class="space-y-4">
+        <div>
+          <label for="carga" class="block text-sm font-medium text-gray-700">Peso usado:</label>
+          <input type="text" name="carga" id="carga"
+                 value="{{ ex.carga or '' }}"
+                 placeholder="Ex: 20kg"
+                 class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 sm:text-sm">
         </div>
-        <div class="mb-3">
-          <label for="comentario" class="form-label">Comentário:</label>
-          <textarea name="comentario" id="comentario" class="form-control"
-                    rows="3" placeholder="Digite algo sobre sua execução ou observações">{{ ex.comentario or '' }}</textarea>
+
+        <div>
+          <label for="comentario" class="block text-sm font-medium text-gray-700">Comentário:</label>
+          <textarea name="comentario" id="comentario" rows="3"
+                    placeholder="Digite algo sobre sua execução ou observações"
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 sm:text-sm">{{ ex.comentario or '' }}</textarea>
         </div>
-        <div class="d-flex gap-3">
-          <button type="submit" class="btn btn-success">Salvar alterações</button>
-          <a href="{{ url_for('treino_detalhado', id=ex.treino_id) }}" class="btn btn-secondary">← Voltar</a>
+
+        <div class="flex justify-end">
+          <button type="submit"
+                  class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md transition">
+            Salvar
+          </button>
         </div>
       </form>
     </div>
