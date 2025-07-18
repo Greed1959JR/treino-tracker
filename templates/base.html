@@ -24,6 +24,19 @@
       max-width: 100%;
       height: auto;
     }
+
+    .navbar-custom {
+      background: linear-gradient(90deg, #7b2cbf, #9d4edd);
+    }
+
+    .navbar-custom .navbar-brand,
+    .navbar-custom .nav-link {
+      color: #fff !important;
+    }
+
+    .navbar-custom .nav-link:hover {
+      color: #e0aaff !important;
+    }
   </style>
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -31,7 +44,7 @@
   {% set page_class = body_class | default('') %}
 
   {% if 'login-page' not in page_class and 'cadastro-page' not in page_class %}
-  <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm px-3">
+  <nav class="navbar navbar-expand-lg navbar-custom shadow-sm px-3">
     <div class="container-fluid">
       <a class="navbar-brand d-flex align-items-center" href="{{ url_for('menu') }}">
         <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Logo TT" class="navbar-logo me-2">
@@ -52,7 +65,7 @@
             <a class="nav-link" href="{{ url_for('ver_treinos') }}">Treinos</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link text-danger" href="{{ url_for('logout') }}">Logout</a>
+            <a class="nav-link text-warning" href="{{ url_for('logout') }}">Logout</a>
           </li>
         </ul>
       </div>
