@@ -2,77 +2,77 @@
 {% block title %}Editar {{ treino.nome }}{% endblock %}
 
 {% block content %}
-<h2>Editar treino: {{ treino.nome }}</h2>
+<div class="container py-4">
+  <h2 class="mb-4 text-purple">Editar treino: {{ treino.nome }}</h2>
 
-<form method="POST">
+  <form method="POST">
 
-  <!-- Exercícios já incluídos no treino -->
-  <div class="row">
-    {% for a in associados %}
-      <div class="col-md-6 mb-4">
-        <div class="card h-100">
-          <img src="{{ a.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
-          <div class="card-body">
-            <h5 class="card-title">{{ a.exercicio.nome }}</h5>
-
-            <label>Peso usado:</label>
-            <input type="text"
-                   name="carga_{{ a.id }}"
-                   class="form-control mb-2"
-                   value="{{ a.carga or '' }}">
-
-            <label>Comentário:</label>
-            <input type="text"
-                   name="comentario_{{ a.id }}"
-                   class="form-control"
-                   value="{{ a.comentario or '' }}">
-          </div>
-        </div>
-      </div>
-    {% endfor %}
-  </div>
-
-  <!-- Seção para adicionar novos exercícios -->
-  <hr>
-  <h3 class="mt-4">Adicionar novos exercícios</h3>
-  <div class="row">
-    {% for e in todos_exs %}
-      {% if e.id not in associados_ids %}
-        <div class="col-md-4 mb-4">
-          <div class="card h-100">
-            <img src="{{ e.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+    <!-- Exercícios já incluídos no treino -->
+    <div class="row">
+      {% for a in associados %}
+        <div class="col-md-6 col-lg-4 mb-4">
+          <div class="card h-100 shadow-sm">
+            <img src="{{ a.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
             <div class="card-body">
-              <input type="checkbox" name="exercicios" value="{{ e.id }}">
-              <strong>{{ e.nome }}</strong><br>
-
-              <label class="mt-2">Peso:</label>
+              <h5 class="card-title">{{ a.exercicio.nome }}</h5>
+              <label>Peso usado:</label>
               <input type="text"
-                     name="carga_{{ e.id }}"
+                     name="carga_{{ a.id }}"
                      class="form-control mb-2"
-                     placeholder="Opcional">
-
+                     value="{{ a.carga or '' }}">
               <label>Comentário:</label>
               <input type="text"
-                     name="comentario_{{ e.id }}"
+                     name="comentario_{{ a.id }}"
                      class="form-control"
-                     placeholder="Opcional">
+                     value="{{ a.comentario or '' }}">
             </div>
           </div>
         </div>
-      {% endif %}
-    {% endfor %}
-  </div>
+      {% endfor %}
+    </div>
 
-  <!-- Botões -->
-  <div class="mt-4">
-    <button type="submit" class="btn btn-primary">Salvar alterações</button>
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success mt-3">
-  + Adicionar Exercício
-</a>
-    <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
-      ← Voltar
-    </a>
-  </div>
+    <!-- Adicionar novos exercícios -->
+    <hr>
+    <h3 class="mt-4 text-purple">Adicionar novos exercícios</h3>
+    <div class="row">
+      {% for e in todos_exs %}
+        {% if e.id not in associados_ids %}
+          <div class="col-md-4 mb-4">
+            <div class="card h-100 shadow-sm">
+              <img src="{{ e.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+              <div class="card-body">
+                <input type="checkbox" name="exercicios" value="{{ e.id }}">
+                <strong>{{ e.nome }}</strong><br>
+                <label class="mt-2">Peso:</label>
+                <input type="text"
+                       name="carga_{{ e.id }}"
+                       class="form-control mb-2"
+                       placeholder="Opcional">
+                <label>Comentário:</label>
+                <input type="text"
+                       name="comentario_{{ e.id }}"
+                       class="form-control"
+                       placeholder="Opcional">
+              </div>
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
 
-</form>
+    <!-- Botões -->
+    <div class="mt-4">
+      <button type="submit" class="btn text-white" style="background-color: #7b2cbf;">Salvar alterações</button>
+      <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
+        ← Voltar
+      </a>
+    </div>
+  </form>
+</div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+</style>
 {% endblock %}
