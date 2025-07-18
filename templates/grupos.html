@@ -1,31 +1,21 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
 {% block content %}
-<div class="container mt-4">
-  <h2 class="text-center mb-4">Selecione os Grupos Musculares</h2>
-
-  <form method="GET" action="{{ url_for('criar_treino_grupos') }}">
-    <div class="row">
-      {% for grupo in grupos %}
-        <div class="col-md-4 mb-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-              <label class="form-check-label" for="grupo_{{ loop.index }}">
-                {{ grupo }}
-              </label>
-              <input class="form-check-input" type="checkbox" name="grupos" value="{{ grupo }}" id="grupo_{{ loop.index }}">
-            </div>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-
-    <div class="text-center mt-4">
-      <button type="submit" class="btn btn-primary btn-lg px-5">Salvar Treino</button>
-    </div>
-  </form>
-
-  <div class="mt-3 text-center">
-    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+<h2 class="mb-4">O que você deseja treinar?</h2>
+<form method="POST">
+  <div class="row">
+    {% for g in grupos %}
+      <div class="col-md-3 mb-3">
+        <label class="btn btn-outline-primary w-100">
+          <input type="checkbox" name="grupos" value="{{ g }}" autocomplete="off"> {{ g }}
+        </label>
+      </div>
+    {% endfor %}
   </div>
+  <div class="d-flex gap-3 mt-4">
+  <button type="submit" class="btn btn-primary">Salvar Treino</button>
+  <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
 </div>
+
+
+</form>
 {% endblock %}
