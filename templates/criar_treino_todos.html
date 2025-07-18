@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Criar novo treino</h2>
+<form method="POST">
+  <label>Nome do treino:</label>
+  <input type="text" name="nome_treino" class="form-control mb-4" required>
+
+  {% for grupo in grupos %}
+    <h4 class="mt-4 text-capitalize">{{ grupo[0] }}</h4>
+    <div class="row">
+      {% for e in Exercicio.query.filter_by(grupo=grupo[0]).all() %}
+        <div class="col-md-4 mb-4">
+          <div class="card h-100">
+            <img src="{{ e.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+            <div class="card-body">
+              <input type="checkbox" name="exercicios" value="{{ e.id }}">
+              <strong>{{ e.nome }}</strong><br>
+              <label>Peso:</label>
+              <input type="text" name="carga_{{ e.id }}" class="form-control mb-2">
+              <label>Comentário:</label>
+              <input type="text" name="comentario_{{ e.id }}" class="form-control">
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  <button type="submit" class="btn btn-primary">Salvar Treino</button>
+</form>
+{% endblock %}
