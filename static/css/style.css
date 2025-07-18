@@ -1,61 +1,57 @@
+/* style.css */
 
-/* Fonte moderna */
 body {
-    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f3f0ff;
+    color: #333;
 }
 
-/* Estilo para cards de exercício */
-.card-exercicio {
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-    transition: transform 0.2s ease-in-out;
-}
-
-.card-exercicio:hover {
-    transform: scale(1.02);
-}
-
-.card-exercicio img {
-    object-fit: cover;
-    height: 140px;
-    width: 100%;
-}
-
-.card-body {
-    padding: 12px;
-}
-
-.card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-}
-
-/* Botões com visual moderno */
-.btn {
-    border-radius: 8px;
-}
-
-.btn-primary {
-    background-color: #4f46e5;
-    border: none;
-}
-
-.btn-primary:hover {
-    background-color: #4338ca;
-}
-
-/* Espaçamento extra */
-.mt-4 {
-    margin-top: 1.5rem !important;
+.site-header {
+    background: linear-gradient(90deg, #7b2cbf, #9d4edd);
+    padding: 10px 0;
+    color: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .container {
-    max-width: 960px;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
 }
 
-/* Navbar estilizada */
-.navbar-brand {
+.logo img {
+    height: 40px;
+}
+
+.main-nav ul {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    padding-left: 0;
+    margin: 0;
+}
+
+.main-nav li {
+    margin-left: 20px;
+}
+
+.main-nav a {
+    color: white;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.3s;
+}
+
+.main-nav a:hover {
+    color: #e0aaff;
+}
+
+.usuario-logado {
     font-weight: bold;
-    font-size: 1.4rem;
+    color: #e0aaff;
 }
