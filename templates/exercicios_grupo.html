@@ -1,0 +1,25 @@
+<a href="{{ url_for('criar_treino', grupo=grupo) }}" class="btn btn-success mb-3">
+  Criar treino com exercícios de {{ grupo }}
+</a>
+
+{% extends 'base.html' %}
+{% block title %}{{ grupo|capitalize }}{% endblock %}
+{% block content %}
+<h2 class="text-capitalize">{{ grupo }}</h2>
+<div class="row">
+  {% for e in exs %}
+    <div class="col-6 col-md-3 mb-4">
+      <div class="card card-exercicio">
+        <img src="{{ e.gif }}" class="card-img-top">
+        <div class="card-body p-2 text-center">
+          <a href="{{ url_for('exercicio_unico', id=e.id) }}" class="stretched-link fw-semibold small">
+            <a href="{{ url_for('grupos') }}" class="btn btn-secondary mt-4">← Voltar aos grupos</a>
+
+            {{ e.nome }}
+          </a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
