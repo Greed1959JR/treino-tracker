@@ -6,8 +6,8 @@
 </div>
 
 <div class="d-flex align-items-center justify-content-center" style="min-height: 60vh;">
-  <div class="card shadow p-4" style="width: 100%; max-width: 400px;">
-    <h2 class="text-center mb-4">Bem-vindo 👋</h2>
+  <div class="card shadow p-4 border-0" style="width: 100%; max-width: 400px;">
+    <h2 class="text-center mb-4 text-purple">Bem-vindo 👋</h2>
     <form method="POST">
       <div class="mb-3">
         <label for="nome" class="form-label">Nome</label>
@@ -17,11 +17,20 @@
         <label for="senha" class="form-label">Senha</label>
         <input type="password" class="form-control" id="senha" name="senha" required>
       </div>
-      <button type="submit" class="btn btn-primary w-100">Entrar</button>
+      <button type="submit" class="btn w-100 text-white" style="background-color: #7b2cbf;">Entrar</button>
     </form>
     <p class="text-center mt-3">
-      Não tem conta? <a href="/cadastro">Cadastre-se</a>
+      Não tem conta? <a href="/cadastro" class="text-decoration-none text-purple fw-semibold">Cadastre-se</a>
     </p>
   </div>
 </div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+  .text-purple:hover {
+    color: #9d4edd;
+  }
+</style>
 {% endblock %}
