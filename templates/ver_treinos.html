@@ -1,22 +1,35 @@
 {% extends "base.html" %}
-
-{% block title %}Treinos - Treino Tracker{% endblock %}
+{% block title %}Meus Treinos{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto">
-    <h1 class="text-2xl font-semibold text-gray-800 mb-6 text-center">Meus Treinos Salvos</h1>
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <h2 class="text-2xl font-semibold text-gray-800 mb-6 text-center">Meus Treinos</h2>
 
-    {% if treinos %}
-        <div class="grid grid-cols-1 gap-4">
-            {% for treino in treinos %}
-                <a href="{{ url_for('treino.ver_treino_detalhado', id=treino['id']) }}" class="block bg-white border border-gray-200 hover:border-purple-500 hover:shadow-md rounded-lg p-4 transition">
-                    <h2 class="text-lg font-semibold text-purple-700">{{ treino['nome'] }}</h2>
-                    <p class="text-sm text-gray-500">Grupo: {{ treino['grupo_nome'] }}</p>
-                </a>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p class="text-center text-gray-600">Nenhum treino encontrado.</p>
-    {% endif %}
+  {% if treinos %}
+    <ul class="space-y-4">
+      {% for t in treinos %}
+        <li class="bg-white shadow-sm rounded-lg p-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <span class="text-lg font-medium text-purple-700">{{ t.nome }}</span>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <a href="{{ url_for('treino_detalhado', id=t.id) }}"
+               class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-1.5 px-4 rounded-md text-sm text-center">
+              Ver Detalhes
+            </a>
+
+            <form method="POST" action="{{ url_for('excluir_treino', id=t.id) }}"
+                  onsubmit="return confirm('Tem certeza que deseja excluir este treino?')">
+              <button type="submit"
+                      class="bg-red-500 hover:bg-red-600 text-white font-medium py-1.5 px-4 rounded-md text-sm">
+                Excluir
+              </button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-center text-gray-500 mt-4">Você ainda não criou nenhum treino.</p>
+  {% endif %}
 </div>
 {% endblock %}
