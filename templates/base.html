@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Treino Tracker{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+  <!-- Header -->
+  <header class="bg-white shadow-md sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <!-- Logo -->
+      <div class="text-purple-700 font-extrabold text-xl tracking-wide flex items-center gap-2">
+        🔥 TT
+      </div>
+
+      <!-- Menu desktop -->
+      <nav class="hidden md:flex items-center gap-6 font-medium">
+        <a href="{{ url_for('menu.menu') }}" class="hover:text-purple-700 transition">Menu</a>
+        <a href="{{ url_for('grupo.grupos') }}" class="hover:text-purple-700 transition">Grupos</a>
+        <a href="{{ url_for('treino.visualizar_treinos') }}" class="hover:text-purple-700 transition">Treinos</a>
+        <a href="{{ url_for('auth.logout') }}" class="text-red-500 hover:text-red-600">Sair</a>
+        <span class="ml-4 text-sm text-gray-500">Olá, {{ user_name }}</span>
+      </nav>
+
+      <!-- Menu hambúrguer mobile -->
+      <div class="md:hidden">
+        <button id="menu-toggle" class="text-purple-700 focus:outline-none">
+          ☰
+        </button>
+      </div>
+    </div>
+
+    <!-- Menu mobile -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-gray-200 px-4 pb-4">
+      <a href="{{ url_for('menu.menu') }}" class="block py-2">Menu</a>
+      <a href="{{ url_for('grupo.grupos') }}" class="block py-2">Grupos</a>
+      <a href="{{ url_for('treino.visualizar_treinos') }}" class="block py-2">Treinos</a>
+      <a href="{{ url_for('auth.logout') }}" class="block py-2 text-red-500">Sair</a>
+      <span class="block text-sm text-gray-500 pt-2">Olá, {{ user_name }}</span>
+    </div>
+  </header>
+
+  <!-- Conteúdo -->
+  <main class="max-w-4xl mx-auto px-4 py-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    const toggle = document.getElementById("menu-toggle");
+    const menu = document.getElementById("mobile-menu");
+    toggle.addEventListener("click", () => {
+      menu.classList.toggle("hidden");
+    });
+  </script>
+</body>
+</html>
