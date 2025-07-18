@@ -3,58 +3,43 @@
 {% block title %}{{ treino.nome }}{% endblock %}
 
 {% block content %}
-<h2>{{ treino.nome }}</h2>
+<h2 class="text-purple mb-4">{{ treino.nome }}</h2>
 
-<form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
-  <div class="row">
-{% for item in detalhes %}
-<div class="col-md-6 mb-4">
-    <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
-        <div class="card h-100 shadow-sm">
-            <img src="{{ item.exercicio.gif }}"
-                 class="img-fluid rounded shadow"
-                 style="max-height: 250px; width: auto; object-fit: contain;"
-                 alt="GIF do exercício">
-            <div class="card-body text-center">
-                <h5 class="card-title">{{ item.exercicio.nome }}</h5>
+<div class="row">
+  {% for item in detalhes %}
+  <div class="col-md-6 mb-4">
+    <div class="card h-100 shadow-sm">
+      <a href="{{ url_for('exercicio_detalhe', id=item.id) }}" class="text-decoration-none text-dark">
+        <img src="{{ item.exercicio.gif }}"
+             class="img-fluid rounded shadow"
+             style="max-height: 250px; width: auto; object-fit: contain;"
+             alt="GIF do exercício">
+      </a>
+      <div class="card-body text-center">
+        <h5 class="card-title">{{ item.exercicio.nome }}</h5>
 
-                <!-- 🗑️ Botão Remover exercício -->
-                <form method="POST" action="{{ url_for('remover_exercicio', id=item.id) }}" class="d-inline">
-                    <button type="submit" class="btn btn-danger btn-sm mt-2"
-                            onclick="return confirm('Tem certeza que deseja remover este exercício?')">Remover</button>
-                </form>
-            </div>
-        </div>
-    </a>
-</div>
-{% endfor %}
-
-
+        <form method="POST" action="{{ url_for('remover_exercicio', id=item.id) }}" class="d-inline"
+              onsubmit="return confirm('Tem certeza que deseja remover este exercício?')">
+          <button type="submit" class="btn btn-outline-danger btn-sm mt-2">Remover</button>
+        </form>
+      </div>
+    </div>
   </div>
-
-  <!-- Botões -->
-<div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
-  <!-- Botão que ativa os campos de edição -->
-
-  <!-- Botão que envia o formulário (só aparece quando clica em "Editar") -->
-  <button type="submit" class="btn btn-primary d-none" id="salvarBtn">Salvar alterações</button>
-
-  <!-- Botão que leva para a tela de adicionar um novo exercício -->
-  <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-success">+ Adicionar Exercício</a>
-
-  <!-- Botão que retorna para o menu principal -->
-  <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
-
+  {% endfor %}
 </div>
 
-</form>
+<!-- Botões -->
+<div class="d-flex flex-wrap gap-3 justify-content-center mt-4">
+  <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
+     class="btn text-white"
+     style="background-color: #7b2cbf;">+ Adicionar Exercício</a>
 
-<script>
-function ativarEdicao() {
-  document.querySelectorAll('.view').forEach(el => el.classList.add('d-none'));
-  document.querySelectorAll('.edit').forEach(el => el.classList.remove('d-none'));
-  document.getElementById('salvarBtn').classList.remove('d-none');
-  document.getElementById('addExercicioBtn').classList.remove('d-none');
-}
-</script>
+  <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+</style>
 {% endblock %}
