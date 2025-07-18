@@ -3,7 +3,7 @@
 <div class="container mt-4">
   <h2 class="text-center mb-4">Selecione os Grupos Musculares</h2>
 
-  <form method="POST" action="{{ url_for('criar_treino_grupos') }}">
+  <form method="GET" action="{{ url_for('criar_treino_grupos') }}">
     <div class="row">
       {% for grupo in grupos %}
         <div class="col-md-4 mb-3">
