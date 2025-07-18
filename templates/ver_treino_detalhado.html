@@ -1,49 +1,27 @@
-{% extends "base.html" %}
+{% extends 'base.html' %}
 {% block content %}
-<div class="container mt-4">
-  <h2 class="text-center mb-4">{{ treino.nome }}</h2>
+  <h2>Adicionar Exercício ao Treino</h2>
 
-  {% if exercicios %}
-    <div class="row">
-      {% for ex in exercicios %}
-        <div class="col-md-6 col-lg-4 mb-4">
-          <div class="card shadow-sm h-100">
-            <div class="card-body text-center">
-              <h5 class="card-title">{{ ex.nome }}</h5>
+  <ul class="list-group">
+    {% for ex in exercicios %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        {{ ex.nome }}
+        <form action="{{ url_for('vincular_exercicio') }}" method="POST" class="m-0">
+          <input type="hidden" name="treino_id" value="{{ treino_id }}">
+          <input type="hidden" name="exercicio_id" value="{{ ex.id }}">
+          <button type="submit" class="btn btn-primary btn-sm">Adicionar</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
 
-              {% if ex.link_gif %}
-                <img src="{{ ex.link_gif }}" alt="GIF do exercício" class="img-fluid mb-3" style="max-height: 200px; object-fit: cover;">
-              {% endif %}
-
-              <form method="POST" action="{{ url_for('exercicio.atualizar_exercicio_treino', treino_id=treino.id, exercicio_id=ex.id) }}">
-                <div class="mb-2 text-start">
-                  <label><strong>Carga:</strong></label>
-                  <input type="text" name="carga" value="{{ ex.carga or '' }}" class="form-control">
-                </div>
-
-                <div class="mb-2 text-start">
-                  <label><strong>Comentário:</strong></label>
-                  <textarea name="comentario" class="form-control">{{ ex.comentario or '' }}</textarea>
-                </div>
-
-                <button type="submit" class="btn btn-success btn-sm w-100 mt-2">Salvar</button>
-              </form>
-
-              <form method="POST" action="{{ url_for('exercicio.remover_exercicio_treino', treino_id=treino.id, exercicio_id=ex.id) }}" class="mt-2">
-                <button type="submit" class="btn btn-danger btn-sm w-100">Remover</button>
-              </form>
-            </div>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-  {% else %}
-    <p class="text-center text-muted">Nenhum exercício neste treino.</p>
-  {% endif %}
-
-  <div class="text-center mt-4">
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" class="btn btn-outline-primary me-2">Adicionar Exercício</a>
-    <a href="{{ url_for('ver_treinos') }}" class="btn btn-secondary">← Voltar</a>
+  <!-- Botões alinhados -->
+  <div class="d-flex gap-3 mt-4">
+    <a href="{{ url_for('editar_treino', id=treino_id) }}" class="btn btn-secondary">
+      ← Voltar
+    </a>
+    <a href="{{ url_for('adicionar_exercicio', treino_id=treino_id) }}" class="btn btn-success">
+      + Adicionar Mais Exercícios
+    </a>
   </div>
-</div>
 {% endblock %}
