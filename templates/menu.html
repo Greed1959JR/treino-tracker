@@ -1,26 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="container mt-5">
-  <h2 class="text-center mb-4">Bem-vindo, {{ session['nome'] }}!</h2>
+
+<div class="container mt-5 text-center">
+  <h2 class="mb-4">Bem-vindo, {{ nome_usuario }}!</h2>
 
   <div class="row justify-content-center">
-    <div class="col-md-4 mb-4">
-      <div class="card shadow-sm text-center">
-        <div class="card-body">
-          <h5 class="card-title">Criar Novo Treino</h5>
-          <a href="{{ url_for('grupos') }}" class="btn btn-primary w-100">Começar</a>
-        </div>
-      </div>
+    <div class="col-md-4 mb-3">
+      <a href="{{ url_for('grupos') }}" class="btn btn-lg btn-primary w-100 py-3">
+        Criar Novo Treino
+      </a>
     </div>
 
-    <div class="col-md-4 mb-4">
-      <div class="card shadow-sm text-center">
-        <div class="card-body">
-          <h5 class="card-title">Ver Meus Treinos</h5>
-          <a href="{{ url_for('ver_treinos') }}" class="btn btn-success w-100">Acessar</a>
-        </div>
-      </div>
+    <div class="col-md-4 mb-3">
+      <a href="{{ url_for('ver_treinos') }}" class="btn btn-lg btn-outline-primary w-100 py-3">
+        Ver Meus Treinos
+      </a>
+    </div>
+
+    <div class="col-md-4 mb-3">
+      <a href="{{ url_for('logout') }}" class="btn btn-lg btn-danger w-100 py-3">
+        Sair
+      </a>
     </div>
   </div>
 </div>
+
 {% endblock %}
