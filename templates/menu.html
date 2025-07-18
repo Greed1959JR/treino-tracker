@@ -3,11 +3,27 @@
 
 {% block content %}
 <div class="text-center py-5">
-  <h2 class="mb-4">Bem-vindo ao seu painel de treino, {{ session['nome'] }}!</h2>
-  <div class="d-grid gap-3 col-6 mx-auto">
-    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
-    <a class="btn btn-outline-primary btn-lg" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
+  <h2 class="mb-4 text-purple">Bem-vindo ao seu painel de treino, {{ session['nome'] }}!</h2>
+  <div class="d-grid gap-3 col-6 col-md-4 mx-auto">
+    <a class="btn btn-outline-purple btn-lg" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
+    <a class="btn btn-outline-purple btn-lg" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
     <a class="btn btn-outline-danger btn-lg" href="{{ url_for('logout') }}">Sair</a>
   </div>
 </div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+
+  .btn-outline-purple {
+    border-color: #7b2cbf;
+    color: #7b2cbf;
+  }
+
+  .btn-outline-purple:hover {
+    background-color: #7b2cbf;
+    color: #fff;
+  }
+</style>
 {% endblock %}
