@@ -1,27 +1,36 @@
 {% extends 'base.html' %}
+{% block title %}Adicionar Exercício{% endblock %}
+
 {% block content %}
-  <h2>Adicionar Exercício ao Treino</h2>
+<div class="container py-4">
+  <h2 class="text-purple mb-4">Adicionar Exercício ao Treino</h2>
 
   <ul class="list-group">
     {% for ex in exercicios %}
-      <li class="list-group-item d-flex justify-content-between align-items-center">
-        {{ ex.nome }}
-        <form action="{{ url_for('vincular_exercicio') }}" method="POST" class="m-0">
-          <input type="hidden" name="treino_id" value="{{ treino_id }}">
-          <input type="hidden" name="exercicio_id" value="{{ ex.id }}">
-          <button type="submit" class="btn btn-primary btn-sm">Adicionar</button>
-        </form>
-      </li>
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      {{ ex.nome }}
+      <form action="{{ url_for('vincular_exercicio') }}" method="POST" class="m-0">
+        <input type="hidden" name="treino_id" value="{{ treino_id }}">
+        <input type="hidden" name="exercicio_id" value="{{ ex.id }}">
+        <button type="submit" class="btn btn-sm text-white" style="background-color: #7b2cbf;">Adicionar</button>
+      </form>
+    </li>
     {% endfor %}
   </ul>
 
-  <!-- Botões alinhados -->
   <div class="d-flex gap-3 mt-4">
-    <a href="{{ url_for('editar_treino', id=treino_id) }}" class="btn btn-secondary">
+    <a href="{{ url_for('editar_treino', id=treino_id) }}" class="btn btn-outline-secondary">
       ← Voltar
     </a>
-    <a href="{{ url_for('adicionar_exercicio', treino_id=treino_id) }}" class="btn btn-success">
+    <a href="{{ url_for('adicionar_exercicio', treino_id=treino_id) }}" class="btn btn-outline-success">
       + Adicionar Mais Exercícios
     </a>
   </div>
+</div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+</style>
 {% endblock %}
