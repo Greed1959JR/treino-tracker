@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, session, url_for
+from flask import Flask, render_template, request, redirect, session, url_for, abort
 from supabase_client import supabase
 import os
 from supabase import create_client
@@ -12,6 +12,32 @@ def login_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated_function
+
+def assert_treino_owner(treino_id: str):
+    """
+    Garante que o treino pertence ao usuário logado; caso contrário, 403.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for('login'))
+    res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
+    if not res or not res.data:
+        abort(403)
+
+def assert_te_owner(te_id: str):
+    """
+    Garante que um item de treinos_exercicios pertence a um treino do usuário.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for('login'))
+    te = supabase.table("treinos_exercicios").select("treino_id").eq("id", te_id).single().execute()
+    if not te or not te.data:
+        abort(404)
+    treino_id = te.data["treino_id"]
+    res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
+    if not res or not res.data:
+        abort(403)
 
 def get_supabase():
     url = "https://cedfdnlcssvmacetmulc.supabase.co"
@@ -91,6 +117,7 @@ def exercicio_unico(id):
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
 @login_required
 def exercicio_detalhe(id):
+    assert_te_owner(id)
     supabase = get_supabase()
 
     if request.method == "POST":
@@ -117,6 +144,7 @@ def exercicio_detalhe(id):
 @app.route('/exercicio/<id>/remover', methods=['POST'])
 @login_required
 def remover_exercicio(id):
+    assert_te_owner(id)
     supabase = get_supabase()
     ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
     treino_id = ex["treino_id"]
@@ -130,6 +158,7 @@ def remover_exercicio(id):
 @app.route('/editar_treino/<treino_id>/adicionar_exercicio')
 @login_required
 def adicionar_exercicio(treino_id):
+    assert_treino_owner(treino_id)
     # Exercícios disponíveis (exemplo: todos da tabela)
     exercicios = supabase.table("exercicios").select("*").execute().data
 
@@ -141,7 +170,8 @@ def vincular_exercicio():
     treino_id = request.form['treino_id']
     exercicio_id = request.form['exercicio_id']
 
-    # Cria a relação no treinos_exercicios
+    assert_treino_owner(treino_id)  # 🔒 só vincula no que é do usuário
+
     supabase.table("treinos_exercicios").insert({
         "treino_id": treino_id,
         "exercicio_id": exercicio_id
@@ -167,16 +197,16 @@ def ver_treinos():
 @app.route('/excluir_treino/<id>', methods=['POST'])
 @login_required
 def excluir_treino(id):
-    # Exclui os registros relacionados
+    assert_treino_owner(id)  # 🔒 valida dono primeiro
     supabase.table("treinos_exercicios").delete().eq("treino_id", id).execute()
-    supabase.table("treinos").delete().eq("id", id).eq("usuario_id", session["usuario_id"]).execute()
-
-    return redirect(url_for('ver_treinos'))  # <-- identação correta
+    supabase.table("treinos").delete().eq("id", id).execute()
+    return redirect(url_for('ver_treinos'))
 
 
 @app.route('/treino/<id>')
 @login_required
 def treino_detalhado(id):
+    assert_treino_owner(id)
     supabase = get_supabase()
 
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
@@ -198,36 +228,31 @@ def treino_detalhado(id):
 @app.route('/treino/<id>/editar', methods=["GET", "POST"])
 @login_required
 def editar_treino(id):
+    # 🔒 Verifica se o treino pertence ao usuário logado
+    assert_treino_owner(id)
     supabase = get_supabase()
 
     if request.method == "POST":
-        for key, value in request.form.items():
-            if key.startswith("carga_"):
-                exercicio_id = key.replace("carga_", "")
+        for exercicio_id, value in request.form.items():
+            if exercicio_id.startswith("carga_"):
+                exercicio_id = exercicio_id.replace("carga_", "")
                 supabase.table("treinos_exercicios").update({
                     "carga": value
-                }).eq("id", exercicio_id).execute()
-            if key.startswith("comentario_"):
-                exercicio_id = key.replace("comentario_", "")
+                }).eq("id", exercicio_id).eq("treino_id", id).execute()   # <- filtro reforçado
+            elif exercicio_id.startswith("comentario_"):
+                exercicio_id = exercicio_id.replace("comentario_", "")
                 supabase.table("treinos_exercicios").update({
                     "comentario": value
-                }).eq("id", exercicio_id).execute()
+                }).eq("id", exercicio_id).eq("treino_id", id).execute()  # <- filtro reforçado
+        return redirect(url_for("editar_treino", id=id))
 
-    # Após o POST, recarrega os dados atualizados e volta à mesma página
-    treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
-    assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
+    # Pega os exercícios vinculados a esse treino
+    exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome)").eq("treino_id", id).execute().data
+    # Lista todos os exercícios cadastrados
+    exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
 
-    detalhes = []
-    for a in assoc:
-        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
-        detalhes.append({
-            "id": a["id"],
-            "exercicio": ex,
-            "carga": a["carga"],
-            "comentario": a["comentario"]
-        })
+    return render_template("editar_treino.html", exercicios=exercicios, treino_id=id, exercicios_disponiveis=exercicios_disponiveis)
 
-    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 
 
@@ -312,3 +337,4 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
