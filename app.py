@@ -246,12 +246,23 @@ def editar_treino(id):
                 }).eq("id", exercicio_id).eq("treino_id", id).execute()  # <- filtro reforçado
         return redirect(url_for("editar_treino", id=id))
 
-    # Pega os exercícios vinculados a esse treino
-    exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome)").eq("treino_id", id).execute().data
-    # Lista todos os exercícios cadastrados
-    exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
+# Pega os exercícios vinculados a esse treino
+exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome, gif)").eq("treino_id", id).execute().data
 
-    return render_template("editar_treino.html", exercicios=exercicios, treino_id=id, exercicios_disponiveis=exercicios_disponiveis)
+# Pega o treino para mostrar o nome no template
+treino_data = supabase.table("treinos").select("*").eq("id", id).execute().data
+treino = treino_data[0] if treino_data else None
+
+# Lista todos os exercícios cadastrados
+exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
+
+return render_template(
+    "editar_treino.html",
+    treino=treino,                 # <-- agora o template consegue usar treino.nome
+    associados=exercicios,         # <-- renomeei para combinar com o template ({% for a in associados %})
+    exercicios_disponiveis=exercicios_disponiveis
+)
+
 
 
 
@@ -337,4 +348,5 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
