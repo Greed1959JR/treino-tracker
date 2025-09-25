@@ -12,9 +12,9 @@
       {% for a in associados %}
         <div class="col-md-6 col-lg-4 mb-4">
           <div class="card h-100 shadow-sm">
-            <img src="{{ a.exercicio.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+            <img src="{{ a.exercicios.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
             <div class="card-body">
-              <h5 class="card-title">{{ a.exercicio.nome }}</h5>
+              <h5 class="card-title">{{ a.exercicios.nome }}</h5>
               <label>Peso usado:</label>
               <input type="text"
                      name="carga_{{ a.id }}"
@@ -76,3 +76,4 @@
   }
 </style>
 {% endblock %}
+
