@@ -225,45 +225,37 @@ def treino_detalhado(id):
     # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
-@app.route('/treino/<id>/editar', methods=["GET", "POST"])
+@app.route("/treino/<id>/editar", methods=["GET", "POST"])
 @login_required
 def editar_treino(id):
-    # 🔒 Verifica se o treino pertence ao usuário logado
-    assert_treino_owner(id)
-    supabase = get_supabase()
-
     if request.method == "POST":
         for exercicio_id, value in request.form.items():
             if exercicio_id.startswith("carga_"):
                 exercicio_id = exercicio_id.replace("carga_", "")
                 supabase.table("treinos_exercicios").update({
                     "carga": value
-                }).eq("id", exercicio_id).eq("treino_id", id).execute()   # <- filtro reforçado
+                }).eq("id", exercicio_id).eq("treino_id", id).execute()
             elif exercicio_id.startswith("comentario_"):
                 exercicio_id = exercicio_id.replace("comentario_", "")
                 supabase.table("treinos_exercicios").update({
                     "comentario": value
-                }).eq("id", exercicio_id).eq("treino_id", id).execute()  # <- filtro reforçado
+                }).eq("id", exercicio_id).eq("treino_id", id).execute()
         return redirect(url_for("editar_treino", id=id))
 
-# Pega os exercícios vinculados a esse treino
-exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome, gif)").eq("treino_id", id).execute().data
+    # 👇 Tudo isso precisa estar DENTRO da função, com a mesma indentação
+    exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome, gif)").eq("treino_id", id).execute().data
 
-# Pega o treino para mostrar o nome no template
-treino_data = supabase.table("treinos").select("*").eq("id", id).execute().data
-treino = treino_data[0] if treino_data else None
+    treino_data = supabase.table("treinos").select("*").eq("id", id).execute().data
+    treino = treino_data[0] if treino_data else None
 
-# Lista todos os exercícios cadastrados
-exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
+    exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
 
-return render_template(
-    "editar_treino.html",
-    treino=treino,                 # <-- agora o template consegue usar treino.nome
-    associados=exercicios,         # <-- renomeei para combinar com o template ({% for a in associados %})
-    exercicios_disponiveis=exercicios_disponiveis
-)
-
-
+    return render_template(
+        "editar_treino.html",
+        treino=treino,
+        associados=exercicios,
+        exercicios_disponiveis=exercicios_disponiveis
+    )
 
 
 
@@ -348,5 +340,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
