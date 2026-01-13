@@ -101,15 +101,6 @@ def grupos():
     return render_template('grupos.html', grupos=grupos_unicos)
 
 
-@app.route('/exercicio/<id>/remover', methods=['POST'])
-@login_required
-def remover_exercicio(id):
-    assert_te_owner(id)
-
-    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).single().execute().data
-    treino_id = ex["treino_id"]
-
-    supabase.table("treinos_exercicios").delete().eq("id", id).execute()
     return redirect(f"/treino/{treino_id}")
 
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
@@ -360,6 +351,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
