@@ -118,7 +118,6 @@ def exercicio_unico(id):
 @login_required
 def exercicio_detalhe(id):
     assert_te_owner(id)
-    supabase = get_supabase()
 
     if request.method == "POST":
         # Atualiza os campos
@@ -207,7 +206,6 @@ def excluir_treino(id):
 @login_required
 def treino_detalhado(id):
     assert_treino_owner(id)
-    supabase = get_supabase()
 
     treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
     assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
@@ -364,6 +362,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
