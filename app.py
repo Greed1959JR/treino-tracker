@@ -59,15 +59,15 @@ def login():
         nome = request.form.get("nome")
         senha = request.form.get("senha")
 
-        result = supabase.table("usuarios").select("*").eq("Nome", nome).eq("Senha", senha).execute()
+        result = supabase.table("usuarios").select("*").eq("nome", nome).eq("senha", senha).execute()
 
         if result.data:
             session.clear()
             session["usuario_id"] = result.data[0]["id"]
-            session["nome"] = result.data[0]["Nome"]
+            session["nome"] = result.data[0]["nome"]
             return redirect("/menu")
         else:
-            return "Nome ou senha inválidos!"
+            return "nome ou senha inválidos!"
 
     return render_template("login.html")
 
@@ -78,11 +78,11 @@ def cadastro():
         nome = request.form.get("nome")
         senha = request.form.get("senha")
 
-        result = supabase.table("usuarios").select("*").eq("Nome", nome).execute()
+        result = supabase.table("usuarios").select("*").eq("nome", nome).execute()
         if result.data:
             return "Esse nome de usuário já está em uso."
 
-        supabase.table("usuarios").insert({"Nome": nome, "Senha": senha}).execute()
+        supabase.table("usuarios").insert({"nome": nome, "senha": senha}).execute()
         return redirect("/login")
 
     return render_template("cadastro.html")
@@ -340,6 +340,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
