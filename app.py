@@ -1,7 +1,6 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort
 from supabase_client import supabase
 import os
-from supabase import create_client
 from functools import wraps
 from flask import session, redirect, url_for
 
@@ -39,10 +38,6 @@ def assert_te_owner(te_id: str):
     if not res or not res.data:
         abort(403)
 
-def get_supabase():
-    url = "https://cedfdnlcssvmacetmulc.supabase.co"
-    key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNlZGZkbmxjc3N2bWFjZXRtdWxjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI0MjYzMDksImV4cCI6MjA2ODAwMjMwOX0.NgT77E1NzffZRnzNdbVktzw9Ils8lS0RQpvpIknK9VY"
-    return create_client(url, key)
 
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
@@ -106,13 +101,16 @@ def grupos():
     return render_template('grupos.html', grupos=grupos_unicos)
 
 
-@app.route('/exercicio/<id>')
+@app.route('/exercicio/<id>/remover', methods=['POST'])
 @login_required
-def exercicio_unico(id):
-    response = supabase.table("exercicios").select("*").eq("id", id).execute()
-    if not response.data:
-        return "Exercício não encontrado"
-    return render_template('exercicio.html', ex=response.data[0])
+def remover_exercicio(id):
+    assert_te_owner(id)
+
+    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).single().execute().data
+    treino_id = ex["treino_id"]
+
+    supabase.table("treinos_exercicios").delete().eq("id", id).execute()
+    return redirect(f"/treino/{treino_id}")
 
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
 @login_required
@@ -362,6 +360,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
