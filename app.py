@@ -291,10 +291,10 @@ def criar_treino():
     return render_template('criar_treino_todos.html', grupos=grupos_unicos, Exercicio=None)
 
 
-@app.route('/criar_treino_grupos', methods=["GET", "POST"])
+@app.route('/criar_treino_grupos', methods=['GET', 'POST'])
 @login_required
 def criar_treino_grupos():
-    if request.method == "POST":
+    if request.method == 'POST':
         nome_treino = request.form.get("nome_treino")
         exercicios_ids = request.form.getlist("exercicios")
 
@@ -303,42 +303,51 @@ def criar_treino_grupos():
             "nome": nome_treino,
             "usuario_id": session["usuario_id"]
         }).execute()
-        
+
         treino_id = novo_treino.data[0]["id"]
 
-        # Inserir os exercícios vinculados ao treino
-      for ex_id in exercicios_ids:
-    # CARGA
-    carga_raw = (request.form.get(f"carga_{ex_id}", "") or "").strip()
-    carga = None
-    if carga_raw != "":
-        carga = float(carga_raw.replace(",", "."))
+        # Inserir exercícios vinculados ao treino
+        for ex_id in exercicios_ids:
+            # CARGA
+            carga_raw = (request.form.get(f"carga_{ex_id}", "") or "").strip()
+            carga = None
+            if carga_raw != "":
+                carga = float(carga_raw.replace(",", "."))
 
-    # REPS
-    reps_raw = (request.form.get(f"reps_{ex_id}", "") or "").strip()
-    repeticoes = None
-    if reps_raw != "":
-        repeticoes = int(reps_raw)
+            # REPS
+            reps_raw = (request.form.get(f"reps_{ex_id}", "") or "").strip()
+            repeticoes = None
+            if reps_raw != "":
+                repeticoes = int(reps_raw)
 
-    # COMENTÁRIO
-    comentario = (request.form.get(f"comentario_{ex_id}", "") or "").strip() or None
+            # COMENTÁRIO
+            comentario = (request.form.get(f"comentario_{ex_id}", "") or "").strip() or None
 
-    supabase.table("treinos_exercicios").insert({
-        "treino_id": treino_id,
-        "exercicio_id": ex_id,
-        "carga": carga,               # numeric ou NULL
-        "repeticoes": repeticoes,     # int ou NULL
-        "comentario": comentario      # text ou NULL
-    }).execute()
+            supabase.table("treinos_exercicios").insert({
+                "treino_id": treino_id,
+                "exercicio_id": ex_id,
+                "carga": carga,
+                "repeticoes": repeticoes,
+                "comentario": comentario
+            }).execute()
 
-        
         return redirect(url_for("ver_treinos"))
 
-    # Método GET → renderiza formulário
-    grupos = request.args.get('grupos', '').split(',')
-    exs = supabase.table("exercicios").select("*").in_("grupo", grupos).execute().data
-    return render_template('criar_treino_grupos.html', grupos=grupos, exercicios=exs)
+    # ===== GET =====
+    grupos_param = request.args.get("grupos", "")
+    grupos = [g.strip() for g in grupos_param.split(",") if g.strip()]
 
+    exercicios = supabase.table("exercicios") \
+        .select("*") \
+        .in_("grupo", grupos) \
+        .execute() \
+        .data
+
+    return render_template(
+        "criar_treino_grupos.html",
+        exercicios=exercicios,
+        grupos=grupos
+    )
 
 @app.route("/teste")
 @login_required
@@ -355,6 +364,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
