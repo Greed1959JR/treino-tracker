@@ -307,15 +307,30 @@ def criar_treino_grupos():
         treino_id = novo_treino.data[0]["id"]
 
         # Inserir os exercícios vinculados ao treino
-        for ex_id in exercicios_ids:
-            carga = request.form.get(f"carga_{ex_id}", "")
-            comentario = request.form.get(f"comentario_{ex_id}", "")
-            supabase.table("treinos_exercicios").insert({
-                "treino_id": treino_id,
-                "exercicio_id": ex_id,
-                "carga": carga,
-                "comentario": comentario
-            }).execute()
+      for ex_id in exercicios_ids:
+    # CARGA
+    carga_raw = (request.form.get(f"carga_{ex_id}", "") or "").strip()
+    carga = None
+    if carga_raw != "":
+        carga = float(carga_raw.replace(",", "."))
+
+    # REPS
+    reps_raw = (request.form.get(f"reps_{ex_id}", "") or "").strip()
+    repeticoes = None
+    if reps_raw != "":
+        repeticoes = int(reps_raw)
+
+    # COMENTÁRIO
+    comentario = (request.form.get(f"comentario_{ex_id}", "") or "").strip() or None
+
+    supabase.table("treinos_exercicios").insert({
+        "treino_id": treino_id,
+        "exercicio_id": ex_id,
+        "carga": carga,               # numeric ou NULL
+        "repeticoes": repeticoes,     # int ou NULL
+        "comentario": comentario      # text ou NULL
+    }).execute()
+
         
         return redirect(url_for("ver_treinos"))
 
@@ -340,6 +355,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
