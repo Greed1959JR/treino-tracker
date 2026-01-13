@@ -230,7 +230,10 @@ def editar_treino(id):
         return redirect(url_for("editar_treino", id=id))
 
     # 👇 Tudo isso precisa estar DENTRO da função, com a mesma indentação
-    exercicios = supabase.table("treinos_exercicios").select("*, exercicios(nome, gif)").eq("treino_id", id).execute().data
+    exercicios = supabase.table("treinos_exercicios") \
+    .select("*, exercicios!fk_exercicio(nome, gif)") \
+    .eq("treino_id", id).execute().data
+
 
     treino_data = supabase.table("treinos").select("*").eq("id", id).execute().data
     treino = treino_data[0] if treino_data else None
@@ -351,6 +354,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
