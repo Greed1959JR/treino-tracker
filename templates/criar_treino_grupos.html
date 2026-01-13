@@ -2,10 +2,9 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <title>Criar treino com grupos</title>
+    <title>Criar Treino</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Bootstrap (se já usar no projeto, pode remover um dos links) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <style>
@@ -23,14 +22,14 @@
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-dark bg-purple" style="background-color:#7e3bbd;">
+<nav class="navbar navbar-expand-lg navbar-dark" style="background-color:#7e3bbd;">
     <div class="container-fluid">
         <a class="navbar-brand fw-bold" href="/">Treino Tracker</a>
         <div class="collapse navbar-collapse">
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item"><a class="nav-link" href="/menu">Menu</a></li>
                 <li class="nav-item"><a class="nav-link" href="/grupos">Grupos</a></li>
-                <li class="nav-item"><a class="nav-link" href="/treinos">Treinos</a></li>
+                <li class="nav-item"><a class="nav-link" href="/ver_treinos">Treinos</a></li>
                 <li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
             </ul>
         </div>
@@ -39,15 +38,18 @@
 
 <div class="container my-4">
 
-    <h3 class="mb-4 text-purple">
-        Criar treino com grupos: {{ grupos | join(', ') }}
+    <h3 class="mb-4">
+        Criar treino — grupos: {{ grupos | join(', ') }}
     </h3>
 
     <form method="POST">
 
         <div class="mb-4">
             <label class="form-label fw-bold">Nome do treino</label>
-            <input type="text" name="nome_treino" class="form-control" required>
+            <input type="text"
+                   name="nome_treino"
+                   class="form-control"
+                   required>
         </div>
 
         <div class="row g-3">
@@ -55,10 +57,12 @@
             <div class="col-md-4 col-lg-3">
                 <div class="card card-exercicio shadow-sm">
 
-                    {# --- TRATAMENTO CORRETO DO GIF --- #}
+                    {# ==== GIF: funciona com Supabase URL ou static ==== #}
                     {% set gif = ex['gif'] %}
                     {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-                        <img src="{{ gif }}" alt="GIF de {{ ex['nome'] }}" class="card-img-top p-2">
+                        <img src="{{ gif }}"
+                             alt="GIF de {{ ex['nome'] }}"
+                             class="card-img-top p-2">
                     {% else %}
                         <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}"
                              alt="GIF de {{ ex['nome'] }}"
@@ -73,30 +77,34 @@
                                    name="exercicios"
                                    value="{{ ex['id'] }}"
                                    id="ex_{{ ex['id'] }}">
-                            <label class="form-check-label fw-bold" for="ex_{{ ex['id'] }}">
+                            <label class="form-check-label fw-bold"
+                                   for="ex_{{ ex['id'] }}">
                                 {{ ex['nome'] }}
                             </label>
                         </div>
 
                         <div class="mb-2">
-                            <label class="form-label small">Peso</label>
+                            <label class="form-label small">Carga (peso)</label>
                             <input type="text"
-                                   name="peso_{{ ex['id'] }}"
-                                   class="form-control form-control-sm">
+                                   name="carga_{{ ex['id'] }}"
+                                   class="form-control form-control-sm"
+                                   placeholder="Ex: 20">
                         </div>
 
                         <div class="mb-2">
                             <label class="form-label small">Repetições</label>
                             <input type="number"
                                    name="reps_{{ ex['id'] }}"
-                                   class="form-control form-control-sm">
+                                   class="form-control form-control-sm"
+                                   placeholder="Ex: 12">
                         </div>
 
                         <div>
                             <label class="form-label small">Comentário</label>
                             <input type="text"
                                    name="comentario_{{ ex['id'] }}"
-                                   class="form-control form-control-sm">
+                                   class="form-control form-control-sm"
+                                   placeholder="Opcional">
                         </div>
 
                     </div>
