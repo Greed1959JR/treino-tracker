@@ -18,21 +18,6 @@ body {
     display: flex;
     align-items: center;
 }
-@media (max-width: 576px) {
-    .navbar-custom {
-        min-height: 56px;   /* navbar mais compacta no celular */
-    }
-
-    .logo-nav {
-        width: 28px;
-        height: 28px;
-        padding: 3px;
-    }
-
-    .navbar-brand span {
-        font-size: 1rem;    /* texto menor no mobile */
-    }
-}
 
 .navbar-custom .container-fluid {
     align-items: center;
@@ -56,18 +41,38 @@ body {
     line-height: 1;
 }
 
-/* ===== LOGO NAVBAR (FIX FINAL) ===== */
+/* ===== LOGO NAVBAR (TT MAIOR, SEM BORDA BRANCA) ===== */
 .logo-nav {
-    width: 36px;          /* menor no padrão */
+    width: 36px;
     height: 36px;
     border-radius: 50%;
     background: #fff;
-    padding: 4px;         /* menos “borda branca” */
-    object-fit: contain;
-    display: block;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;          /* corta sobra interna */
 }
 
+/* força "zoom" visual do conteúdo do PNG */
+.logo-nav img {
+    width: 140%;               /* AQUI é o segredo */
+    height: 140%;
+    object-fit: contain;
 }
+@media (max-width: 576px) {
+    .logo-nav {
+        width: 30px;
+        height: 30px;
+    }
+
+    .logo-nav img {
+        width: 150%;
+        height: 150%;
+    }
+}
+
 
 /* =======================
    CARDS
