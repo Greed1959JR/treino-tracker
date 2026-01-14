@@ -84,3 +84,31 @@ body {
   display: block;
   margin: 0 auto;
 }
+/* ===== FIX LOGO NAVBAR ===== */
+.navbar-custom {
+  min-height: 72px;              /* dá altura padrão pro topo */
+  display: flex;
+  align-items: center;           /* centraliza tudo na altura */
+}
+
+.navbar-custom .container-fluid {
+  align-items: center;
+}
+
+.navbar-custom .navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;                    /* evita “empurrar” pra baixo */
+  line-height: 1;
+}
+
+.logo-nav {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;              /* círculo branco */
+  padding: 6px;                  /* “moldura” */
+  display: block;
+  object-fit: contain;           /* garante que não estica/corta */
+}
