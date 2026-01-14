@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-
 {% block content %}
 
 <div class="container mt-4">
@@ -8,15 +7,20 @@
 
   <hr>
 
-  <!-- Botão adicionar exercício -->
-  <div class="mb-4">
+  <div class="mb-4 d-flex gap-2">
     <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
        class="btn btn-outline-primary">
       ➕ Adicionar novos exercícios
     </a>
+
+    <a href="{{ url_for('ver_treinos') }}"
+       class="btn btn-secondary">
+      ← Voltar
+    </a>
   </div>
 
-  <form method="POST">
+  {# FORM PRINCIPAL: salvar alterações #}
+  <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
 
     {% if associados and associados|length > 0 %}
       <div class="row">
@@ -24,81 +28,66 @@
           <div class="col-md-4 mb-4">
             <div class="card h-100">
 
-              {# ---------- GIF ---------- #}
               {% set gif = a.exercicios.gif %}
-
               {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-                <img src="{{ gif }}"
-                     class="card-img-top"
-                     style="height:180px; object-fit:cover;">
+                <img src="{{ gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
               {% else %}
                 <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}"
-                     class="card-img-top"
-                     style="height:180px; object-fit:cover;">
+                     class="card-img-top" style="height:180px; object-fit:cover;">
               {% endif %}
 
               <div class="card-body">
                 <h5 class="card-title">{{ a.exercicios.nome }}</h5>
 
-                <!-- Carga -->
                 <div class="mb-2">
                   <label class="form-label">Carga</label>
-                  <input type="text"
-                         name="carga_{{ a.id }}"
-                         value="{{ a.carga or '' }}"
-                         class="form-control"
-                         placeholder="Ex: 20">
+                  <input type="text" name="carga_{{ a.id }}" value="{{ a.carga or '' }}"
+                         class="form-control" placeholder="Ex: 20">
                 </div>
 
-                <!-- Repetições -->
                 <div class="mb-2">
                   <label class="form-label">Repetições</label>
-                  <input type="number"
-                         name="repeticoes_{{ a.id }}"
-                         value="{{ a.repeticoes or '' }}"
-                         class="form-control"
-                         placeholder="Ex: 12">
+                  <input type="number" name="repeticoes_{{ a.id }}" value="{{ a.repeticoes or '' }}"
+                         class="form-control" placeholder="Ex: 12">
                 </div>
 
-                <!-- Comentário -->
                 <div class="mb-3">
                   <label class="form-label">Comentário</label>
-                  <textarea name="comentario_{{ a.id }}"
-                            class="form-control"
-                            rows="2">{{ a.comentario or '' }}</textarea>
+                  <textarea name="comentario_{{ a.id }}" class="form-control" rows="2">{{ a.comentario or '' }}</textarea>
                 </div>
 
-                <!-- Remover exercício -->
-                <form method="POST"
-                      action="{{ url_for('remover_exercicio', id=a.id) }}"
-                      onsubmit="return confirm('Remover este exercício?');">
-                  <button type="submit"
-                          class="btn btn-sm btn-danger">
+                {# Botão remover: FORM SEPARADO, fora do form principal #}
+                <div class="mt-2">
+                  <button type="submit" class="btn btn-success btn-sm">
+                    💾 Salvar
+                  </button>
+
+                  <button type="button"
+                          class="btn btn-danger btn-sm"
+                          onclick="if(confirm('Remover este exercício?')) { document.getElementById('rm_{{ a.id }}').submit(); }">
                     🗑 Remover
                   </button>
-                </form>
+                </div>
 
               </div>
             </div>
           </div>
+
+          {# FORM SEPARADO PARA REMOVER (fora do form principal) #}
+          </form>
+          <form id="rm_{{ a.id }}" method="POST" action="{{ url_for('remover_exercicio', id=a.id) }}"></form>
+          <form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
         {% endfor %}
       </div>
-    {% else %}
-      <p class="text-muted">Nenhum exercício neste treino.</p>
-    {% endif %}
 
-    <hr>
-
-    <div class="d-flex gap-2">
+      <hr>
       <button type="submit" class="btn btn-success">
         💾 Salvar alterações
       </button>
 
-      <a href="{{ url_for('ver_treinos') }}"
-         class="btn btn-secondary">
-        ← Voltar
-      </a>
-    </div>
+    {% else %}
+      <p class="text-muted">Nenhum exercício neste treino.</p>
+    {% endif %}
 
   </form>
 
