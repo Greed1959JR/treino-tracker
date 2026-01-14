@@ -5,8 +5,8 @@
     <title>Treino Tracker</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <!-- Google Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Fonte -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -17,22 +17,19 @@
 
 <body>
 
-<!-- NAVBAR -->
 <nav class="navbar navbar-expand-lg navbar-custom">
     <div class="container-fluid">
 
-        <!-- LOGO TT (SEM IMAGEM) -->
-        <a class="navbar-brand d-flex align-items-center" href="/">
-            <div class="logo-tt">TT</div>
+        <!-- ✅ AGORA CLICAR NO LOGO/NOME VAI PARA /menu -->
+        <a class="navbar-brand d-flex align-items-center" href="/menu">
+            <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Treino Tracker" class="logo-nav">
             <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
         </a>
 
-        <!-- BOTÃO MOBILE -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
             <span class="navbar-toggler-icon"></span>
         </button>
 
-        <!-- MENU -->
         <div class="collapse navbar-collapse" id="navbarNav">
             <div class="navbar-nav ms-auto">
                 <a class="nav-link text-white" href="/menu">Menu</a>
@@ -45,7 +42,6 @@
     </div>
 </nav>
 
-<!-- CONTEÚDO -->
 <main class="container mt-4 mb-5">
     {% block content %}{% endblock %}
 </main>
