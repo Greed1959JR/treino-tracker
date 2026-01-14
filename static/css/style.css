@@ -10,13 +10,12 @@ body {
 }
 
 /* =======================
-   NAVBAR
+   NAVBAR (AJUSTADA)
 ======================= */
 .navbar-custom {
     background: linear-gradient(90deg, #7b2cbf, #9d4edd);
-    min-height: 64px;
-    display: flex;
-    align-items: center;
+    min-height: 56px;              /* navbar mais baixa */
+    padding: 6px 16px;
 }
 
 .navbar-custom .container-fluid {
@@ -26,7 +25,6 @@ body {
 .navbar-custom .navbar-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
     padding: 0;
     line-height: 1;
 }
@@ -34,7 +32,7 @@ body {
 .navbar-custom .nav-link {
     color: #fff !important;
     font-weight: 500;
-    margin-left: 15px;
+    margin-left: 14px;
 }
 
 .navbar-custom .nav-link:hover {
@@ -42,24 +40,16 @@ body {
 }
 
 /* =======================
-   LOGO TT (FINAL)
+   LOGO (MENOR E LIMPO)
 ======================= */
-.logo-tt {
-    width: 36px;
-    height: 36px;
+.logo-nav {
+    width: 28px;          /* <<< AQUI DIMINUIU */
+    height: 28px;
     border-radius: 50%;
-    background: #ffffff;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    font-weight: 800;
-    font-size: 16px;
-    color: #7b2cbf;
-    letter-spacing: -1px;
-
-    flex: 0 0 auto;
+    background: #fff;
+    padding: 4px;
+    object-fit: contain;
+    display: block;
 }
 
 /* =======================
@@ -112,16 +102,17 @@ body {
 ======================= */
 @media (max-width: 576px) {
     .navbar-custom {
-        min-height: 56px;
+        min-height: 52px;
+        padding: 4px 12px;
     }
 
-    .logo-tt {
-        width: 30px;
-        height: 30px;
-        font-size: 14px;
+    .logo-nav {
+        width: 24px;
+        height: 24px;
+        padding: 3px;
     }
 
     .navbar-brand span {
-        font-size: 1rem;
+        font-size: 0.95rem;
     }
 }
