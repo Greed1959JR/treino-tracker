@@ -21,10 +21,11 @@
     <div class="container-fluid">
 
         <!-- ✅ Agora clicar no logo/nome vai para o MENU -->
-        <a class="navbar-brand d-flex align-items-center" href="{{ url_for('menu') }}">
+        <a class="navbar-brand d-flex align-items-center" href="{{ url_for('home') }}">
             <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Treino Tracker" class="logo-nav">
             <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
         </a>
+
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
             <span class="navbar-toggler-icon"></span>
@@ -50,3 +51,4 @@
 
 </body>
 </html>
+
