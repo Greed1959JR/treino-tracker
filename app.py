@@ -212,40 +212,62 @@ def treino_detalhado(id):
     # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
-@app.route("/treino/<id>/editar", methods=["GET", "POST"])
+@app.route('/treino/<id>/editar', methods=['GET', 'POST'])
 @login_required
 def editar_treino(id):
     if request.method == "POST":
-        for exercicio_id, value in request.form.items():
-            if exercicio_id.startswith("carga_"):
-                exercicio_id = exercicio_id.replace("carga_", "")
+        for field, value in request.form.items():
+
+            # Atualizar carga
+            if field.startswith("carga_"):
+                te_id = field.replace("carga_", "")
+
+                carga_raw = (value or "").strip()
+                carga = None
+                if carga_raw != "":
+                    carga = float(carga_raw.replace(",", "."))
+
                 supabase.table("treinos_exercicios").update({
-                    "carga": value
-                }).eq("id", exercicio_id).eq("treino_id", id).execute()
-            elif exercicio_id.startswith("comentario_"):
-                exercicio_id = exercicio_id.replace("comentario_", "")
+                    "carga": carga
+                }).eq("id", te_id).eq("treino_id", id).execute()
+
+            # Atualizar repetições (se existir no form)
+            elif field.startswith("repeticoes_"):
+                te_id = field.replace("repeticoes_", "")
+
+                reps_raw = (value or "").strip()
+                repeticoes = None
+                if reps_raw != "":
+                    repeticoes = int(reps_raw)
+
                 supabase.table("treinos_exercicios").update({
-                    "comentario": value
-                }).eq("id", exercicio_id).eq("treino_id", id).execute()
+                    "repeticoes": repeticoes
+                }).eq("id", te_id).eq("treino_id", id).execute()
+
+            # Atualizar comentário
+            elif field.startswith("comentario_"):
+                te_id = field.replace("comentario_", "")
+                comentario = (value or "").strip() or None
+
+                supabase.table("treinos_exercicios").update({
+                    "comentario": comentario
+                }).eq("id", te_id).eq("treino_id", id).execute()
+
         return redirect(url_for("editar_treino", id=id))
 
-    # 👇 Tudo isso precisa estar DENTRO da função, com a mesma indentação
+    # -------- GET --------
+    treino = supabase.table("treinos").select("*").eq("id", id).single().execute().data
+
     exercicios = supabase.table("treinos_exercicios") \
-    .select("*, exercicios!fk_exercicio(nome, gif)") \
-    .eq("treino_id", id).execute().data
-
-
-    treino_data = supabase.table("treinos").select("*").eq("id", id).execute().data
-    treino = treino_data[0] if treino_data else None
-
-    exercicios_disponiveis = supabase.table("exercicios").select("*").execute().data
+        .select("*, exercicios!fk_exercicio(nome, gif)") \
+        .eq("treino_id", id).execute().data
 
     return render_template(
         "editar_treino.html",
         treino=treino,
-        associados=exercicios,
-        exercicios_disponiveis=exercicios_disponiveis
+        exercicios=exercicios
     )
+
 
 
 
@@ -354,6 +376,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
