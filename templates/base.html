@@ -20,8 +20,8 @@
 <nav class="navbar navbar-expand-lg navbar-custom">
     <div class="container-fluid">
 
-        <!-- ✅ AGORA CLICAR NO LOGO/NOME VAI PARA /menu -->
-        <a class="navbar-brand d-flex align-items-center" href="/menu">
+        <!-- ✅ Agora clicar no logo/nome vai para o MENU -->
+        <a class="navbar-brand d-flex align-items-center" href="{{ url_for('menu') }}">
             <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Treino Tracker" class="logo-nav">
             <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
         </a>
@@ -32,10 +32,10 @@
 
         <div class="collapse navbar-collapse" id="navbarNav">
             <div class="navbar-nav ms-auto">
-                <a class="nav-link text-white" href="/menu">Menu</a>
-                <a class="nav-link text-white" href="/grupos">Grupos</a>
-                <a class="nav-link text-white" href="/treinos">Treinos</a>
-                <a class="nav-link text-danger fw-semibold" href="/logout">Logout</a>
+                <a class="nav-link text-white" href="{{ url_for('menu') }}">Menu</a>
+                <a class="nav-link text-white" href="{{ url_for('grupos') }}">Grupos</a>
+                <a class="nav-link text-white" href="{{ url_for('ver_treinos') }}">Treinos</a>
+                <a class="nav-link text-danger fw-semibold" href="{{ url_for('logout') }}">Logout</a>
             </div>
         </div>
 
