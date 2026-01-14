@@ -265,8 +265,9 @@ def editar_treino(id):
     return render_template(
         "editar_treino.html",
         treino=treino,
-        exercicios=exercicios
-    )
+        associados=exercicios
+)
+
 
 
 
@@ -376,6 +377,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
