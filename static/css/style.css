@@ -42,27 +42,24 @@ body {
 }
 
 /* =======================
-   LOGO (TT GRANDE)
+   LOGO TT (FINAL)
 ======================= */
-.logo-nav {
-    width: 40px;
-    height: 40px;
+.logo-tt {
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
-    background: #fff;
+    background: #ffffff;
 
     display: flex;
     align-items: center;
     justify-content: center;
 
-    overflow: hidden;
-    flex: 0 0 auto;
-}
+    font-weight: 800;
+    font-size: 16px;
+    color: #7b2cbf;
+    letter-spacing: -1px;
 
-.logo-nav img {
-    width: 180%;      /* AUMENTA O TT */
-    height: 180%;
-    object-fit: contain;
-    display: block;
+    flex: 0 0 auto;
 }
 
 /* =======================
@@ -118,14 +115,10 @@ body {
         min-height: 56px;
     }
 
-    .logo-nav {
-        width: 32px;
-        height: 32px;
-    }
-
-    .logo-nav img {
-        width: 190%;
-        height: 190%;
+    .logo-tt {
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
     }
 
     .navbar-brand span {
