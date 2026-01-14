@@ -18,6 +18,21 @@ body {
     display: flex;
     align-items: center;
 }
+@media (max-width: 576px) {
+    .navbar-custom {
+        min-height: 56px;   /* navbar mais compacta no celular */
+    }
+
+    .logo-nav {
+        width: 28px;
+        height: 28px;
+        padding: 3px;
+    }
+
+    .navbar-brand span {
+        font-size: 1rem;    /* texto menor no mobile */
+    }
+}
 
 .navbar-custom .container-fluid {
     align-items: center;
