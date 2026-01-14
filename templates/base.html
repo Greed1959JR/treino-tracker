@@ -8,7 +8,7 @@
     <!-- Google Font -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap 5 -->
+    <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <!-- CSS do projeto -->
@@ -17,22 +17,24 @@
 
 <body>
 
-<!-- NAVBAR -->
 <nav class="navbar navbar-expand-lg navbar-custom">
     <div class="container-fluid">
 
-        <!-- Logo -->
+        <!-- LOGO + NOME -->
         <a class="navbar-brand d-flex align-items-center" href="/">
-            <div class="logo-nav"> <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}" alt="Treino Tracker"> </div>
-
+            <div class="logo-nav">
+                <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}"
+                     alt="Treino Tracker">
+            </div>
             <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
         </a>
 
-        <!-- Menu -->
+        <!-- BOTÃO MOBILE -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
             <span class="navbar-toggler-icon"></span>
         </button>
 
+        <!-- MENU -->
         <div class="collapse navbar-collapse" id="navbarNav">
             <div class="navbar-nav ms-auto">
                 <a class="nav-link text-white" href="/menu">Menu</a>
@@ -45,15 +47,11 @@
     </div>
 </nav>
 
-<!-- CONTEÚDO -->
 <main class="container mt-4 mb-5">
-    {% block content %}
-    {% endblock %}
+    {% block content %}{% endblock %}
 </main>
 
-<!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
 </body>
 </html>
-
