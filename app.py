@@ -132,14 +132,19 @@ def exercicio_detalhe(id):
 @app.route('/exercicio/<id>/remover', methods=['POST'])
 @login_required
 def remover_exercicio(id):
-    assert_te_owner(id)
-    supabase = get_supabase()
-    ex = supabase.table("treinos_exercicios").select("*").eq("id", id).execute().data[0]
+    # id aqui é o ID da linha em treinos_exercicios
+    ex = supabase.table("treinos_exercicios") \
+        .select("treino_id") \
+        .eq("id", id) \
+        .single() \
+        .execute() \
+        .data
+
     treino_id = ex["treino_id"]
 
     supabase.table("treinos_exercicios").delete().eq("id", id).execute()
-    return redirect(f'/treino/{treino_id}')
 
+    return redirect(url_for("editar_treino", id=treino_id))
 
 
     
@@ -377,6 +382,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
