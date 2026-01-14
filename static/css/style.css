@@ -64,3 +64,23 @@ body {
 .btn-primary:hover {
     background-color: #5a189a;
 }
+/* FIX: imagens/gifs na tela de editar treino (evita estourar o card) */
+.exercise-media,
+.gif-frame {
+  background-color: #eef1f7;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.exercise-media img,
+.gif-frame img,
+.exercise-gif {
+  width: 100%;
+  max-height: 180px;     /* ajuste: 160~220 se quiser */
+  height: 180px;         /* força altura fixa pra não estourar */
+  object-fit: contain;   /* mantém proporção sem cortar */
+  display: block;
+  margin: 0 auto;
+}
