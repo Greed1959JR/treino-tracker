@@ -1,79 +1,107 @@
-{% extends 'base.html' %}
-{% block title %}Editar {{ treino.nome }}{% endblock %}
+{% extends "base.html" %}
 
 {% block content %}
-<div class="container py-4">
-  <h2 class="mb-4 text-purple">Editar treino: {{ treino.nome }}</h2>
+
+<div class="container mt-4">
+
+  <h2 class="mb-3">Editar treino: {{ treino.nome }}</h2>
+
+  <hr>
+
+  <!-- Botão adicionar exercício -->
+  <div class="mb-4">
+    <a href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}"
+       class="btn btn-outline-primary">
+      ➕ Adicionar novos exercícios
+    </a>
+  </div>
 
   <form method="POST">
 
-    <!-- Exercícios já incluídos no treino -->
-    <div class="row">
-      {% for a in associados %}
-        <div class="col-md-6 col-lg-4 mb-4">
-          <div class="card h-100 shadow-sm">
-            <img src="{{ a.exercicios.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
-            <div class="card-body">
-              <h5 class="card-title">{{ a.exercicios.nome }}</h5>
-              <label>Peso usado:</label>
-              <input type="text"
-                     name="carga_{{ a.id }}"
-                     class="form-control mb-2"
-                     value="{{ a.carga or '' }}">
-              <label>Comentário:</label>
-              <input type="text"
-                     name="comentario_{{ a.id }}"
-                     class="form-control"
-                     value="{{ a.comentario or '' }}">
-            </div>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-
-    <!-- Adicionar novos exercícios -->
-    <hr>
-    <h3 class="mt-4 text-purple">Adicionar novos exercícios</h3>
-    <div class="row">
-      {% for e in todos_exs %}
-        {% if e.id not in associados_ids %}
+    {% if associados and associados|length > 0 %}
+      <div class="row">
+        {% for a in associados %}
           <div class="col-md-4 mb-4">
-            <div class="card h-100 shadow-sm">
-              <img src="{{ e.gif }}" class="card-img-top" style="height:180px; object-fit:cover;">
+            <div class="card h-100">
+
+              {# ---------- GIF ---------- #}
+              {% set gif = a.exercicios.gif %}
+
+              {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
+                <img src="{{ gif }}"
+                     class="card-img-top"
+                     style="height:180px; object-fit:cover;">
+              {% else %}
+                <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}"
+                     class="card-img-top"
+                     style="height:180px; object-fit:cover;">
+              {% endif %}
+
               <div class="card-body">
-                <input type="checkbox" name="exercicios" value="{{ e.id }}">
-                <strong>{{ e.nome }}</strong><br>
-                <label class="mt-2">Peso:</label>
-                <input type="text"
-                       name="carga_{{ e.id }}"
-                       class="form-control mb-2"
-                       placeholder="Opcional">
-                <label>Comentário:</label>
-                <input type="text"
-                       name="comentario_{{ e.id }}"
-                       class="form-control"
-                       placeholder="Opcional">
+                <h5 class="card-title">{{ a.exercicios.nome }}</h5>
+
+                <!-- Carga -->
+                <div class="mb-2">
+                  <label class="form-label">Carga</label>
+                  <input type="text"
+                         name="carga_{{ a.id }}"
+                         value="{{ a.carga or '' }}"
+                         class="form-control"
+                         placeholder="Ex: 20">
+                </div>
+
+                <!-- Repetições -->
+                <div class="mb-2">
+                  <label class="form-label">Repetições</label>
+                  <input type="number"
+                         name="repeticoes_{{ a.id }}"
+                         value="{{ a.repeticoes or '' }}"
+                         class="form-control"
+                         placeholder="Ex: 12">
+                </div>
+
+                <!-- Comentário -->
+                <div class="mb-3">
+                  <label class="form-label">Comentário</label>
+                  <textarea name="comentario_{{ a.id }}"
+                            class="form-control"
+                            rows="2">{{ a.comentario or '' }}</textarea>
+                </div>
+
+                <!-- Remover exercício -->
+                <form method="POST"
+                      action="{{ url_for('remover_exercicio', id=a.id) }}"
+                      onsubmit="return confirm('Remover este exercício?');">
+                  <button type="submit"
+                          class="btn btn-sm btn-danger">
+                    🗑 Remover
+                  </button>
+                </form>
+
               </div>
             </div>
           </div>
-        {% endif %}
-      {% endfor %}
-    </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted">Nenhum exercício neste treino.</p>
+    {% endif %}
 
-    <!-- Botões -->
-    <div class="mt-4">
-      <button type="submit" class="btn text-white" style="background-color: #7b2cbf;">Salvar alterações</button>
-      <a href="{{ url_for('treino_detalhado', id=treino.id) }}" class="btn btn-secondary ms-2">
+    <hr>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">
+        💾 Salvar alterações
+      </button>
+
+      <a href="{{ url_for('ver_treinos') }}"
+         class="btn btn-secondary">
         ← Voltar
       </a>
     </div>
+
   </form>
+
 </div>
 
-<style>
-  .text-purple {
-    color: #7b2cbf;
-  }
-</style>
 {% endblock %}
-
