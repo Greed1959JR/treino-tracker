@@ -8,9 +8,12 @@
       <li class="list-group-item d-flex justify-content-between align-items-center">
         <strong>{{ t.nome }}</strong>
         <div class="d-flex gap-2">
-          <a href="{{ url_for('treino_detalhado', id=t.id) }}" class="btn btn-sm btn-outline-purple">
+
+          <!-- CORRIGIDO: agora vai direto para EDITAR o treino -->
+          <a href="{{ url_for('editar_treino', id=t.id) }}" class="btn btn-sm btn-outline-purple">
             Ver Detalhes
           </a>
+
           <form method="POST" action="{{ url_for('excluir_treino', id=t.id) }}"
                 onsubmit="return confirm('Tem certeza que deseja excluir este treino?')"
                 style="display: inline;">
