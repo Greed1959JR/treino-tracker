@@ -45,7 +45,9 @@ app.secret_key = 'segredo_super_secreto'
 
 @app.route('/')
 def home():
-    return redirect('/login')
+    if 'usuario_id' in session:
+        return redirect(url_for('menu'))
+    return redirect(url_for('login'))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -382,6 +384,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
