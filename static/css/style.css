@@ -1,61 +1,66 @@
-
-/* Fonte moderna */
-body {
+* {
     font-family: 'Poppins', sans-serif;
 }
 
-/* Estilo para cards de exercício */
-.card-exercicio {
+body {
+    background-color: #f4f6fa;
+}
+
+/* NAVBAR */
+.navbar-custom {
+    background: linear-gradient(90deg, #7b2cbf, #9d4edd);
+    padding: 12px 20px;
+}
+
+.navbar-custom .nav-link {
+    color: #fff !important;
+    font-weight: 500;
+    margin-left: 15px;
+}
+
+.navbar-custom .nav-link:hover {
+    opacity: 0.85;
+}
+
+.logo-nav {
+    height: 40px;
+    width: 40px;
+    border-radius: 50%;
+    background: #fff;
+    padding: 4px;
+}
+
+/* CARDS */
+.card {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    transition: transform 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+}
+
+/* GIFS / IMAGENS */
+.exercise-media {
+    background-color: #eef1f7;
     border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-    transition: transform 0.2s ease-in-out;
+    padding: 10px;
+    text-align: center;
 }
 
-.card-exercicio:hover {
-    transform: scale(1.02);
+.exercise-media img {
+    max-height: 180px;
+    object-fit: contain;
 }
 
-.card-exercicio img {
-    object-fit: cover;
-    height: 140px;
-    width: 100%;
-}
-
-.card-body {
-    padding: 12px;
-}
-
-.card-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-}
-
-/* Botões com visual moderno */
-.btn {
-    border-radius: 8px;
-}
-
+/* BOTÕES */
 .btn-primary {
-    background-color: #4f46e5;
+    background-color: #7b2cbf;
     border: none;
 }
 
 .btn-primary:hover {
-    background-color: #4338ca;
-}
-
-/* Espaçamento extra */
-.mt-4 {
-    margin-top: 1.5rem !important;
-}
-
-.container {
-    max-width: 960px;
-}
-
-/* Navbar estilizada */
-.navbar-brand {
-    font-weight: bold;
-    font-size: 1.4rem;
+    background-color: #5a189a;
 }
