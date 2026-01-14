@@ -3,23 +3,31 @@
 </a>
 
 {% extends 'base.html' %}
-{% block title %}{{ grupo|capitalize }}{% endblock %}
 {% block content %}
-<h2 class="text-capitalize">{{ grupo }}</h2>
-<div class="row">
-  {% for e in exs %}
-    <div class="col-6 col-md-3 mb-4">
-      <div class="card card-exercicio">
-        <img src="{{ e.gif }}" class="card-img-top">
-        <div class="card-body p-2 text-center">
-          <a href="{{ url_for('exercicio_unico', id=e.id) }}" class="stretched-link fw-semibold small">
-            <a href="{{ url_for('grupos') }}" class="btn btn-secondary mt-4">← Voltar aos grupos</a>
 
-            {{ e.nome }}
-          </a>
+<h3 class="mb-4">{{ grupo.nome }}</h3>
+
+<div class="row">
+{% for exercicio in exercicios %}
+    <div class="col-md-4 mb-4">
+        <div class="card p-3">
+
+            <div class="exercise-media mb-3">
+                <img src="{{ url_for('static', filename='gif/' + exercicio.gif) }}" class="img-fluid">
+            </div>
+
+            <h5>{{ exercicio.nome }}</h5>
+            <p class="mb-1">Carga: {{ exercicio.carga }}</p>
+            <p class="mb-1">Repetições: {{ exercicio.repeticoes }}</p>
+
+            <div class="mt-3 d-flex justify-content-between">
+                <a href="{{ url_for('editar_exercicio', id=exercicio.id) }}" class="btn btn-sm btn-primary">Editar</a>
+                <a href="{{ url_for('remover_exercicio', id=exercicio.id) }}" class="btn btn-sm btn-danger">Remover</a>
+            </div>
+
         </div>
-      </div>
     </div>
-  {% endfor %}
+{% endfor %}
 </div>
+
 {% endblock %}
