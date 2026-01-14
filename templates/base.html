@@ -20,17 +20,20 @@
 <nav class="navbar navbar-expand-lg navbar-custom">
     <div class="container-fluid">
 
-        <!-- ✅ Agora clicar no logo/nome vai para o MENU -->
+        <!-- LOGO + NOME (CLIQUE VAI PARA /) -->
         <a class="navbar-brand d-flex align-items-center" href="{{ url_for('home') }}">
-            <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="Treino Tracker" class="logo-nav">
+            <img src="{{ url_for('static', filename='img/logo_tt.png') }}"
+                 alt="Treino Tracker"
+                 class="logo-nav">
             <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
         </a>
 
-
+        <!-- BOTÃO MOBILE -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
             <span class="navbar-toggler-icon"></span>
         </button>
 
+        <!-- MENU -->
         <div class="collapse navbar-collapse" id="navbarNav">
             <div class="navbar-nav ms-auto">
                 <a class="nav-link text-white" href="{{ url_for('menu') }}">Menu</a>
@@ -51,4 +54,3 @@
 
 </body>
 </html>
-
