@@ -114,3 +114,6 @@ body{ background: var(--tt-bg); }
   display: block;
   margin: 0 auto;
 }
+.btn-outline-secondary {
+  border-radius: 8px;
+}
