@@ -1,39 +1,44 @@
 {% extends "base.html" %}
+{% block title %}Meus Treinos · Treino Tracker{% endblock %}
+
 {% block content %}
-<div class="container py-5">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0 text-purple">Meus Treinos</h2>
-    <small class="text-muted">Arraste para reordenar</small>
+<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="mb-0 text-purple fw-semibold">Meus Treinos</h2>
+    <small class="text-muted">Arraste o ícone para reordenar</small>
   </div>
-
-  <ul class="list-group" id="treinosList">
-    {% for t in treinos %}
-      <li class="list-group-item d-flex justify-content-between align-items-center treino-item"
-          data-id="{{ t.id }}">
-        <div class="d-flex align-items-center gap-2">
-          <span class="drag-handle" title="Arrastar">☰</span>
-          <strong class="treino-nome">{{ t.nome }}</strong>
-        </div>
-
-        <div class="d-flex gap-2">
-          <a href="{{ url_for('editar_treino', id=t.id) }}" class="btn btn-sm btn-outline-purple">
-            Ver Detalhes
-          </a>
-
-          <form method="POST" action="{{ url_for('excluir_treino', id=t.id) }}"
-                onsubmit="return confirm('Tem certeza que deseja excluir este treino?')"
-                style="display:inline;">
-            <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
-          </form>
-        </div>
-      </li>
-    {% else %}
-      <li class="list-group-item text-muted text-center">Nenhum treino cadastrado ainda.</li>
-    {% endfor %}
-  </ul>
-
-  <a href="{{ url_for('menu') }}" class="btn btn-secondary mt-4">← Voltar ao menu</a>
+  <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
+
+<ul class="list-group" id="treinosList">
+  {% for t in treinos %}
+    <li class="list-group-item d-flex justify-content-between align-items-center treino-item" data-id="{{ t.id }}">
+      <div class="d-flex align-items-center gap-2 treino-left">
+        <span class="drag-handle" title="Arrastar">☰</span>
+        <span class="treino-nome">{{ t.nome }}</span>
+      </div>
+
+      <div class="d-flex gap-2 treino-actions">
+        <!-- INICIAR TREINO (POST) -->
+        <form method="POST" action="{{ url_for('iniciar_treino', treino_id=t.id) }}">
+          <button type="submit" class="btn btn-sm btn-purple">▶ Iniciar</button>
+        </form>
+
+        <!-- VER DETALHES -->
+        <a href="{{ url_for('editar_treino', id=t.id) }}" class="btn btn-sm btn-outline-purple">Ver Detalhes</a>
+
+        <!-- EXCLUIR -->
+        <form method="POST"
+              action="{{ url_for('excluir_treino', id=t.id) }}"
+              onsubmit="return confirm('Tem certeza que deseja excluir este treino?')">
+          <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+        </form>
+      </div>
+    </li>
+  {% else %}
+    <li class="list-group-item text-muted text-center">Nenhum treino cadastrado ainda.</li>
+  {% endfor %}
+</ul>
 
 <!-- SortableJS -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -68,29 +73,4 @@
     onEnd: salvarOrdem
   });
 </script>
-
-<style>
-  .text-purple { color: #7b2cbf; }
-
-  .btn-outline-purple{
-    border-color:#7b2cbf;
-    color:#7b2cbf;
-  }
-  .btn-outline-purple:hover{
-    background:#7b2cbf;
-    color:#fff;
-  }
-
-  .drag-handle{
-    cursor: grab;
-    user-select:none;
-    font-size: 18px;
-    color:#6b7280;
-    padding:2px 6px;
-    border-radius:8px;
-  }
-  .drag-handle:hover{
-    background: rgba(0,0,0,.05);
-  }
-</style>
 {% endblock %}
