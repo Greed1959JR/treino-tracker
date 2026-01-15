@@ -1,154 +1,101 @@
-/* =======================
-   BASE
-======================= */
-:root {
+:root{
   --tt-purple: #7b2cbf;
-  --tt-purple-2: #9d4edd;
+  --tt-purple-dark: #5a189a;
   --tt-bg: #f4f6fa;
-  --tt-card: #ffffff;
-  --tt-muted: #6b7280;
 }
 
-* { font-family: 'Poppins', sans-serif; }
+*{ font-family: 'Poppins', sans-serif; }
 
-body { background-color: var(--tt-bg); }
-
-.page-container {
-  max-width: 1100px;
-}
+body{ background: var(--tt-bg); }
 
 /* =======================
-   NAVBAR
+   NAVBAR (cor sólida igual)
 ======================= */
-.navbar-custom {
-  background: linear-gradient(90deg, var(--tt-purple), var(--tt-purple-2));
+.navbar-custom{
+  background: var(--tt-purple);
   min-height: 60px;
-  padding: 8px 16px;
-  box-shadow: 0 8px 20px rgba(0,0,0,0.10);
+  padding: 10px 18px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.10);
 }
 
-.navbar-custom .container-fluid { align-items: center; }
-
-.navbar-custom .navbar-brand {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  line-height: 1;
-}
-
-.navbar-custom .nav-link {
-  color: rgba(255,255,255,0.92) !important;
+.navbar-custom .nav-link{
+  color: #fff !important;
   font-weight: 500;
   margin-left: 14px;
   padding: 8px 10px;
   border-radius: 10px;
-  transition: all 0.15s ease;
 }
 
-.navbar-custom .nav-link:hover {
-  color: #fff !important;
+.navbar-custom .nav-link:hover{
   background: rgba(255,255,255,0.12);
 }
 
-.navbar-custom .nav-link-logout {
-  color: #ffe3e3 !important;
-  border: 1px solid rgba(255,255,255,0.25);
+.nav-link-logout{
+  color: #ffd6d6 !important;
 }
 
-.navbar-custom .nav-link-logout:hover {
-  color: #fff !important;
-  background: rgba(255, 59, 48, 0.20);
-  border-color: rgba(255, 59, 48, 0.35);
+/* Toggler branco */
+.navbar-custom .navbar-toggler{
+  border-color: rgba(255,255,255,.35);
 }
-
-/* Toggler branco no fundo roxo */
-.navbar-custom .navbar-toggler {
-  border-color: rgba(255,255,255,0.35);
-}
-.navbar-custom .navbar-toggler:focus { box-shadow: 0 0 0 0.2rem rgba(255,255,255,0.20); }
-.navbar-custom .navbar-toggler-icon {
+.navbar-custom .navbar-toggler-icon{
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(255, 255, 255, 0.95)' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
 }
 
-/* Logo */
-.logo-nav{
+/* =======================
+   LOGO NAVBAR (TT NÃO MINÚSCULO)
+   -> círculo é um wrapper e a imagem “dá zoom”
+======================= */
+.logo-circle{
   width: 34px;
   height: 34px;
   border-radius: 50%;
   background: #fff;
-  padding: 4px;
-  object-fit: contain;
-  display: block;
-}
-
-
-/* =======================
-   TIPOGRAFIA E UTILITÁRIOS
-======================= */
-.text-purple { color: var(--tt-purple) !important; }
-.text-muted-tt { color: var(--tt-muted) !important; }
-
-.btn-purple {
-  background: var(--tt-purple);
-  border: none;
-  color: #fff;
-}
-.btn-purple:hover { background: #5a189a; color: #fff; }
-
-.btn-outline-purple {
-  border-color: var(--tt-purple);
-  color: var(--tt-purple);
-}
-.btn-outline-purple:hover {
-  background: var(--tt-purple);
-  border-color: var(--tt-purple);
-  color: #fff;
-}
-
-/* =======================
-   CARDS
-======================= */
-.card {
-  border: none;
-  border-radius: 16px;
-  background: var(--tt-card);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-}
-
-/* =======================
-   GIFS / IMAGENS
-======================= */
-.gif-frame {
-  background-color: #eef1f7;
-  border-radius: 12px;
-  padding: 10px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
+  flex: 0 0 auto;
 }
 
-.exercise-gif {
-  width: 100%;
-  height: 180px;
+.logo-circle img{
+  width: 175%;   /* ✅ TT fica grande */
+  height: 175%;
   object-fit: contain;
   display: block;
-  margin: 0 auto;
 }
 
 /* =======================
-   PÁGINA LOGIN
+   LOGIN (fundo bonito + logo)
 ======================= */
-.login-page {
+.login-page{
   min-height: 100vh;
   background: radial-gradient(1200px 600px at 20% 0%, rgba(157,78,221,0.18), transparent 60%),
               radial-gradient(900px 500px at 80% 10%, rgba(123,44,191,0.14), transparent 55%),
               var(--tt-bg);
 }
 
-/* =======================
-   MOBILE
-======================= */
-@media (max-width: 576px) {
-  .navbar-custom { min-height: 56px; padding: 6px 12px; }
-  .logo-nav { width: 24px; height: 24px; padding: 3px; }
-  .navbar-custom .nav-link { margin-left: 0; }
+.login-logo{
+  height: 110px;
+  width: auto;
+}
+
+/* Utilitários */
+.text-purple{ color: var(--tt-purple) !important; }
+
+.btn-purple{
+  background: var(--tt-purple);
+  border: none;
+  color: #fff;
+}
+.btn-purple:hover{
+  background: var(--tt-purple-dark);
+  color: #fff;
+}
+
+/* Mobile */
+@media (max-width: 576px){
+  .logo-circle{ width: 30px; height: 30px; }
+  .logo-circle img{ width: 190%; height: 190%; }
+  .login-logo{ height: 90px; }
 }
