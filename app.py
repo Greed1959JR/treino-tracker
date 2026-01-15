@@ -344,6 +344,193 @@ def editar_treino(id):
     )
 
 
+def assert_sessao_owner(sessao_id: str):
+    """
+    Garante que a sessao pertence ao usuário logado.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    res = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute()
+
+    if not res or not res.data:
+        abort(403)
+
+
+def assert_sessao_exercicio_owner(sxe_id: str):
+    """
+    Garante que um item de treino_sessao_exercicios pertence a uma sessao do usuário.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    sxe = supabase.table("treino_sessao_exercicios") \
+        .select("sessao_id") \
+        .eq("id", sxe_id) \
+        .single() \
+        .execute()
+
+    if not sxe or not sxe.data:
+        abort(404)
+
+    sessao_id = sxe.data["sessao_id"]
+    s = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute()
+
+    if not s or not s.data:
+        abort(403)
+
+
+@app.route("/treino/<treino_id>/iniciar", methods=["POST"])
+@login_required
+def iniciar_treino(treino_id):
+    assert_treino_owner(treino_id)
+
+    # cria sessao
+    sessao_resp = supabase.table("treino_sessoes").insert({
+        "usuario_id": session["usuario_id"],
+        "treino_id": treino_id
+    }).execute()
+
+    sessao_id = sessao_resp.data[0]["id"]
+
+    # pega exercicios do treino e copia pra sessao (ordem por criado_em)
+    itens = supabase.table("treinos_exercicios") \
+        .select("exercicio_id, carga, repeticoes, comentario, criado_em") \
+        .eq("treino_id", treino_id) \
+        .order("criado_em") \
+        .execute().data or []
+
+    inserts = []
+    for idx, it in enumerate(itens):
+        inserts.append({
+            "sessao_id": sessao_id,
+            "exercicio_id": it["exercicio_id"],
+            "carga": it.get("carga"),
+            "repeticoes": it.get("repeticoes"),
+            "comentario": it.get("comentario"),
+            "ordem": idx
+        })
+
+    if inserts:
+        supabase.table("treino_sessao_exercicios").insert(inserts).execute()
+
+    return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
+
+
+@app.route("/sessao/<sessao_id>")
+@login_required
+def treino_em_andamento(sessao_id):
+    assert_sessao_owner(sessao_id)
+
+    sessao = supabase.table("treino_sessoes").select("*").eq("id", sessao_id).single().execute().data
+    treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
+
+    itens = supabase.table("treino_sessao_exercicios") \
+        .select("*, exercicios!treino_sessao_exercicios_exercicio_id_fkey(nome, gif, grupo)") \
+        .eq("sessao_id", sessao_id) \
+        .order("ordem") \
+        .execute().data or []
+
+    return render_template("treino_sessao.html", sessao=sessao, treino=treino, itens=itens)
+
+
+@app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
+@login_required
+def atualizar_sessao_exercicio(sxe_id):
+    assert_sessao_exercicio_owner(sxe_id)
+
+    data = request.get_json(silent=True) or {}
+    carga_raw = str(data.get("carga") or "").strip()
+    reps_raw = str(data.get("repeticoes") or "").strip()
+    comentario_raw = str(data.get("comentario") or "").strip()
+
+    carga = None
+    if carga_raw != "":
+        carga = float(carga_raw.replace(",", "."))
+
+    repeticoes = None
+    if reps_raw != "":
+        repeticoes = int(reps_raw)
+
+    comentario = comentario_raw if comentario_raw != "" else None
+
+    resp = supabase.table("treino_sessao_exercicios").update({
+        "carga": carga,
+        "repeticoes": repeticoes,
+        "comentario": comentario
+    }).eq("id", sxe_id).execute()
+
+    if hasattr(resp, "error") and resp.error:
+        return jsonify({"ok": False, "error": str(resp.error)}), 400
+
+    return jsonify({"ok": True})
+
+
+@app.route("/sessao/<sessao_id>/finalizar", methods=["POST"])
+@login_required
+def finalizar_sessao(sessao_id):
+    assert_sessao_owner(sessao_id)
+
+    observacao = (request.form.get("observacao") or "").strip() or None
+
+    supabase.table("treino_sessoes").update({
+        "finalizado_em": "now()",
+        "observacao": observacao
+    }).eq("id", sessao_id).execute()
+
+    return redirect(url_for("historico"))
+
+
+@app.route("/historico")
+@login_required
+def historico():
+    sessoes = supabase.table("treino_sessoes") \
+        .select("*") \
+        .eq("usuario_id", session["usuario_id"]) \
+        .order("iniciado_em", desc=True) \
+        .execute().data or []
+
+    # pegar nomes dos treinos (map)
+    treino_ids = list({s["treino_id"] for s in sessoes})
+    treinos_map = {}
+    if treino_ids:
+        treinos = supabase.table("treinos").select("id, nome").in_("id", treino_ids).execute().data or []
+        treinos_map = {t["id"]: t["nome"] for t in treinos}
+
+    for s in sessoes:
+        s["treino_nome"] = treinos_map.get(s["treino_id"], "Treino")
+
+    return render_template("historico.html", sessoes=sessoes)
+
+
+@app.route("/historico/<sessao_id>")
+@login_required
+def historico_detalhe(sessao_id):
+    assert_sessao_owner(sessao_id)
+
+    sessao = supabase.table("treino_sessoes").select("*").eq("id", sessao_id).single().execute().data
+    treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
+
+    itens = supabase.table("treino_sessao_exercicios") \
+        .select("*, exercicios!treino_sessao_exercicios_exercicio_id_fkey(nome, gif, grupo)") \
+        .eq("sessao_id", sessao_id) \
+        .order("ordem") \
+        .execute().data or []
+
+    return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens)
+
 
 
 @app.route("/criar_treino", methods=["GET", "POST"])
@@ -472,6 +659,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
