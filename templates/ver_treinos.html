@@ -1,22 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="container py-5">
-  <h2 class="mb-4 text-purple">Meus Treinos</h2>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0 text-purple">Meus Treinos</h2>
+    <small class="text-muted">Arraste para reordenar</small>
+  </div>
 
-  <ul class="list-group">
+  <ul class="list-group" id="treinosList">
     {% for t in treinos %}
-      <li class="list-group-item d-flex justify-content-between align-items-center">
-        <strong>{{ t.nome }}</strong>
-        <div class="d-flex gap-2">
+      <li class="list-group-item d-flex justify-content-between align-items-center treino-item"
+          data-id="{{ t.id }}">
+        <div class="d-flex align-items-center gap-2">
+          <span class="drag-handle" title="Arrastar">☰</span>
+          <strong class="treino-nome">{{ t.nome }}</strong>
+        </div>
 
-          <!-- CORRIGIDO: agora vai direto para EDITAR o treino -->
+        <div class="d-flex gap-2">
           <a href="{{ url_for('editar_treino', id=t.id) }}" class="btn btn-sm btn-outline-purple">
             Ver Detalhes
           </a>
 
           <form method="POST" action="{{ url_for('excluir_treino', id=t.id) }}"
                 onsubmit="return confirm('Tem certeza que deseja excluir este treino?')"
-                style="display: inline;">
+                style="display:inline;">
             <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
           </form>
         </div>
@@ -26,24 +32,65 @@
     {% endfor %}
   </ul>
 
-  <a href="{{ url_for('menu') }}" class="btn btn-secondary mt-4">
-    ← Voltar ao menu
-  </a>
+  <a href="{{ url_for('menu') }}" class="btn btn-secondary mt-4">← Voltar ao menu</a>
 </div>
 
+<!-- SortableJS -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+  const list = document.getElementById('treinosList');
+
+  function getOrder() {
+    return Array.from(list.querySelectorAll('.treino-item')).map(li => li.dataset.id);
+  }
+
+  async function salvarOrdem() {
+    const order = getOrder();
+    try {
+      const resp = await fetch("{{ url_for('reordenar_treinos') }}", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        credentials: "same-origin",
+        body: JSON.stringify({ order })
+      });
+
+      if (!resp.ok) {
+        console.error("Erro ao salvar ordem:", await resp.text());
+      }
+    } catch (e) {
+      console.error("Erro ao salvar ordem:", e);
+    }
+  }
+
+  new Sortable(list, {
+    animation: 150,
+    handle: ".drag-handle",
+    onEnd: salvarOrdem
+  });
+</script>
+
 <style>
-  .text-purple {
-    color: #7b2cbf;
+  .text-purple { color: #7b2cbf; }
+
+  .btn-outline-purple{
+    border-color:#7b2cbf;
+    color:#7b2cbf;
+  }
+  .btn-outline-purple:hover{
+    background:#7b2cbf;
+    color:#fff;
   }
 
-  .btn-outline-purple {
-    border-color: #7b2cbf;
-    color: #7b2cbf;
+  .drag-handle{
+    cursor: grab;
+    user-select:none;
+    font-size: 18px;
+    color:#6b7280;
+    padding:2px 6px;
+    border-radius:8px;
   }
-
-  .btn-outline-purple:hover {
-    background-color: #7b2cbf;
-    color: white;
+  .drag-handle:hover{
+    background: rgba(0,0,0,.05);
   }
 </style>
 {% endblock %}
