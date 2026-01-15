@@ -71,15 +71,16 @@ body { background-color: var(--tt-bg); }
 }
 
 /* Logo */
-.logo-nav {
-  width: 28px;
-  height: 28px;
+.logo-nav{
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: #fff;
   padding: 4px;
   object-fit: contain;
   display: block;
 }
+
 
 /* =======================
    TIPOGRAFIA E UTILITÁRIOS
