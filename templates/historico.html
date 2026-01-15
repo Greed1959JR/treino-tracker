@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Histórico · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0 fw-semibold">📅 Histórico</h3>
+  <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+</div>
+
+<div class="list-group">
+  {% for s in sessoes %}
+    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+       href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
+      <div>
+        <div class="fw-semibold">{{ s.treino_nome }}</div>
+        <small class="text-muted">Início: {{ s.iniciado_em }}</small>
+      </div>
+      <span class="badge bg-secondary">
+        {% if s.finalizado_em %}Finalizado{% else %}Em andamento{% endif %}
+      </span>
+    </a>
+  {% else %}
+    <div class="text-muted text-center py-4">Nenhum treino registrado ainda.</div>
+  {% endfor %}
+</div>
+{% endblock %}

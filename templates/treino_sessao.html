@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Treino em andamento · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
+    <small class="text-muted">Sessão em andamento</small>
+  </div>
+
+  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+</div>
+
+<!-- TIMER -->
+<div class="card border-0 shadow-sm mb-3 p-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="fw-semibold">⏱️ Descanso</div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(60)">60s</button>
+      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(90)">90s</button>
+      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(120)">120s</button>
+    </div>
+  </div>
+
+  <div class="mt-2 d-flex justify-content-between align-items-center">
+    <div style="font-size: 28px; font-weight: 800;" id="timerView">01:30</div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-success btn-sm" onclick="startTimer()">Iniciar</button>
+      <button class="btn btn-outline-secondary btn-sm" onclick="resetTimer()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- LISTA DE EXERCÍCIOS -->
+<div class="row g-3">
+  {% for it in itens %}
+  <div class="col-12 col-md-6 col-lg-4">
+    <div class="card border-0 shadow-sm p-3" data-sxe="{{ it.id }}">
+      <div class="gif-frame mb-2">
+        {% set gif = it.exercicios.gif %}
+        {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
+          <img src="{{ gif }}" alt="{{ it.exercicios.nome }}" class="exercise-gif">
+        {% else %}
+          <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ it.exercicios.nome }}" class="exercise-gif">
+        {% endif %}
+      </div>
+
+      <div class="fw-semibold mb-2">{{ it.exercicios.nome }}</div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Carga</label>
+        <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Repetições</label>
+        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Comentário</label>
+        <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
+      </div>
+
+      <button class="btn btn-success btn-sm w-100 tt-save">✅ Salvar</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<form method="POST" action="{{ url_for('finalizar_sessao', sessao_id=sessao.id) }}" class="mt-4">
+  <div class="card border-0 shadow-sm p-3">
+    <label class="form-label fw-semibold">Observação do treino (opcional)</label>
+    <textarea class="form-control" name="observacao" rows="2" placeholder="Ex: Treino pesado, ombro incomodou..."></textarea>
+    <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
+  </div>
+</form>
+
+<script>
+  // Toast simples
+  function ttToast(msg, isError=false) {
+    let el = document.querySelector('.tt-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tt-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1400);
+  }
+
+  // Salvar exercicio da sessao (AJAX)
+  async function salvarCard(card) {
+    const sxe = card.dataset.sxe;
+    const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
+    const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
+    const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
+
+    const btn = card.querySelector('.tt-save');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Salvando...";
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
+        credentials: "same-origin",
+        body: JSON.stringify({ carga, repeticoes, comentario })
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao salvar", true);
+      } else {
+        ttToast("✅ Salvo!");
+      }
+    } catch(e) {
+      console.error(e);
+      ttToast("Erro ao salvar", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tt-save");
+    if (!btn) return;
+    const card = btn.closest("[data-sxe]");
+    if (!card) return;
+    salvarCard(card);
+  });
+
+  // TIMER
+  let timerSeconds = 90;
+  let timerInterval = null;
+
+  function fmt(s){
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const r = String(s%60).padStart(2,'0');
+    return `${m}:${r}`;
+  }
+  function renderTimer(){
+    document.getElementById("timerView").textContent = fmt(timerSeconds);
+  }
+  function setTimer(s){
+    timerSeconds = s;
+    renderTimer();
+  }
+  function startTimer(){
+    if (timerInterval) return;
+    timerInterval = setInterval(()=>{
+      timerSeconds--;
+      renderTimer();
+      if (timerSeconds <= 0){
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerSeconds = 0;
+        renderTimer();
+        ttToast("⏱️ Descanso acabou!");
+      }
+    }, 1000);
+  }
+  function resetTimer(){
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerSeconds = 90;
+    renderTimer();
+  }
+  renderTimer();
+</script>
+{% endblock %}
