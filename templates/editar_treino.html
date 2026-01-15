@@ -1,84 +1,125 @@
 {% extends "base.html" %}
-{% block content %}
+{% block title %}Editar treino · Treino Tracker{% endblock %}
 
+{% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h3 class="mb-0">Editar treino</h3>
-
-  <a href="{{ url_for('ver_treinos') }}"
-     class="btn btn-outline-secondary btn-sm">
-    ← Voltar
-  </a>
+  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
+{% if associados and associados|length > 0 %}
+  <div class="row">
+    {% for a in associados %}
+    <div class="col-12 col-md-4 mb-4">
+      <div class="card h-100 p-3 border-0 shadow-sm" data-te-id="{{ a.id }}">
 
-<form method="POST" action="{{ url_for('editar_treino', id=treino.id) }}">
-
-    {% if associados and associados|length > 0 %}
-    <div class="row">
-
-        {% for a in associados %}
-        <div class="col-md-4 mb-4">
-            <div class="card h-100 p-3">
-
-                {# ===== GIF DO EXERCÍCIO (FIXADO) ===== #}
-                {% set gif = a.exercicios.gif %}
-                <div class="gif-frame mb-3">
-                    {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-                        <img src="{{ gif }}"
-                             alt="{{ a.exercicios.nome }}"
-                             class="exercise-gif">
-                    {% else %}
-                        <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}"
-                             alt="{{ a.exercicios.nome }}"
-                             class="exercise-gif">
-                    {% endif %}
-                </div>
-
-                <h5 class="fw-semibold">{{ a.exercicios.nome }}</h5>
-
-                <div class="mb-2">
-                    <label class="form-label">Carga</label>
-                    <input type="number" step="0.5" name="carga_{{ a.id }}"
-                           class="form-control"
-                           value="{{ a.carga or '' }}">
-                </div>
-
-                <div class="mb-2">
-                    <label class="form-label">Repetições</label>
-                    <input type="number" name="repeticoes_{{ a.id }}"
-                           class="form-control"
-                           value="{{ a.repeticoes or '' }}">
-                </div>
-
-                <div class="mb-2">
-                    <label class="form-label">Comentário</label>
-                    <textarea name="comentario_{{ a.id }}"
-                              class="form-control"
-                              rows="2">{{ a.comentario or '' }}</textarea>
-                </div>
-
-                <div class="d-flex justify-content-between mt-3">
-                    <button type="submit" name="salvar_{{ a.id }}" class="btn btn-success btn-sm">
-                        💾 Salvar
-                    </button>
-
-                    <a href="{{ url_for('remover_exercicio', id=a.id) }}"
-                       class="btn btn-danger btn-sm">
-                        🗑 Remover
-                    </a>
-                </div>
-
-            </div>
+        {# ===== GIF DO EXERCÍCIO (FIXADO) ===== #}
+        {% set gif = a.exercicios.gif %}
+        <div class="gif-frame mb-3">
+          {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
+            <img src="{{ gif }}" alt="{{ a.exercicios.nome }}" class="exercise-gif">
+          {% else %}
+            <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ a.exercicios.nome }}" class="exercise-gif">
+          {% endif %}
         </div>
-        {% endfor %}
 
+        <h5 class="fw-semibold mb-3">{{ a.exercicios.nome }}</h5>
+
+        <div class="mb-2">
+          <label class="form-label">Carga</label>
+          <input type="number" step="0.5" name="carga_{{ a.id }}" class="form-control" value="{{ a.carga or '' }}">
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Repetições</label>
+          <input type="number" name="repeticoes_{{ a.id }}" class="form-control" value="{{ a.repeticoes or '' }}">
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Comentário</label>
+          <textarea name="comentario_{{ a.id }}" class="form-control" rows="2">{{ a.comentario or '' }}</textarea>
+        </div>
+
+        <div class="d-flex justify-content-between gap-2 mt-3">
+          <button type="button" class="btn btn-success btn-sm tt-save" data-te-id="{{ a.id }}">💾 Salvar</button>
+          <a href="{{ url_for('remover_exercicio', id=a.id) }}" class="btn btn-danger btn-sm">🗑 Remover</a>
+        </div>
+
+      </div>
     </div>
-    {% else %}
-        <p>Nenhum exercício associado.</p>
-    {% endif %}
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="text-muted">Nenhum exercício associado.</p>
+{% endif %}
 
-</form>
+<script>
+  // Toast simples (sem biblioteca)
+  function ttToast(msg) {
+    let el = document.querySelector('.tt-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tt-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1600);
+  }
 
+  async function salvarCard(card) {
+    const teId = card.dataset.teId;
+    const formData = new FormData();
+
+    // Pega só os campos desse exercício
+    const carga = card.querySelector(`[name="carga_${teId}"]`);
+    const reps  = card.querySelector(`[name="repeticoes_${teId}"]`);
+    const coment = card.querySelector(`[name="comentario_${teId}"]`);
+
+    if (carga) formData.append(`carga_${teId}`, carga.value);
+    if (reps)  formData.append(`repeticoes_${teId}`, reps.value);
+    if (coment) formData.append(`comentario_${teId}`, coment.value);
+
+    const btn = card.querySelector('.tt-save');
+    const oldText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+    }
+
+    try {
+      const resp = await fetch("{{ url_for('editar_treino', id=treino.id) }}", {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      });
+
+      if (!resp.ok) {
+        const t = await resp.text();
+        console.error('Erro ao salvar:', t);
+        ttToast('Erro ao salvar');
+        return;
+      }
+
+      ttToast('✅ Salvo!');
+    } catch (e) {
+      console.error(e);
+      ttToast('Erro ao salvar');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tt-save');
+    if (!btn) return;
+    const card = btn.closest('[data-te-id]');
+    if (!card) return;
+    salvarCard(card);
+  });
+</script>
 {% endblock %}
-
-
