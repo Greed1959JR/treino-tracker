@@ -301,47 +301,57 @@ def editar_treino(id):
 
 
 
-@app.route('/criar_treino', methods=['GET', 'POST'])
+@app.route("/criar_treino", methods=["GET", "POST"])
 @login_required
 def criar_treino():
-    if request.method == 'POST':
-        nome_treino = request.form.get('nome_treino')
-        exercicios_ids = request.form.getlist('exercicios')
+    if request.method == "POST":
+        nome_treino = request.form.get("nome_treino")
+        exercicios_ids = request.form.getlist("exercicios")
 
         if not nome_treino or not exercicios_ids:
-            return 'Preencha o nome e selecione pelo menos um exercício'
+            flash("Preencha o nome e selecione pelo menos um exercício.", "danger")
+            return redirect(url_for("criar_treino"))
+
+        # 🔢 calcula a próxima ordem
         last = supabase.table("treinos") \
             .select("ordem") \
             .eq("usuario_id", session["usuario_id"]) \
             .order("ordem", desc=True) \
             .limit(1) \
             .execute()
-        
+
         last_ordem = last.data[0].get("ordem") if last.data else None
         next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 0
 
-        treino = supabase.table("treinos").insert({
-            "ordem": next_ordem
-
+        # ➕ cria o treino
+        treino_resp = supabase.table("treinos").insert({
             "nome": nome_treino,
-            "usuario_id": session["usuario_id"]
-        }).execute().data[0]
+            "usuario_id": session["usuario_id"],
+            "ordem": next_ordem
+        }).execute()
 
-        for ex_id in exercicios_ids:
-            comentario = request.form.get(f"comentario_{ex_id}")
-            carga = request.form.get(f"carga_{ex_id}")
+        treino = treino_resp.data[0]
+
+        # 🔗 associa exercícios ao treino
+        for exercicio_id in exercicios_ids:
             supabase.table("treinos_exercicios").insert({
                 "treino_id": treino["id"],
-                "exercicio_id": ex_id,
-                "comentario": comentario,
-                "carga": carga
+                "exercicio_id": exercicio_id
             }).execute()
 
-        return redirect('/ver_treinos')
+        flash("Treino criado com sucesso!", "success")
+        return redirect(url_for("ver_treinos"))
 
-    grupos = supabase.table("exercicios").select("grupo").execute().data
-    grupos_unicos = list(set([g['grupo'] for g in grupos]))
-    return render_template('criar_treino_todos.html', grupos=grupos_unicos, Exercicio=None)
+    # ===== GET =====
+    exercicios = supabase.table("exercicios") \
+        .select("*") \
+        .order("nome") \
+        .execute().data
+
+    return render_template(
+        "criar_treino.html",
+        exercicios=exercicios
+    )
 
 
 @app.route('/criar_treino_grupos', methods=['GET', 'POST'])
@@ -417,6 +427,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
