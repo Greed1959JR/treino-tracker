@@ -1,130 +1,65 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <title>Criar Treino</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+{% extends "base.html" %}
+{% block title %}Criar treino · Treino Tracker{% endblock %}
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <style>
-        body {
-            background-color: #f8f9fa;
-        }
-        .card-exercicio {
-            height: 100%;
-        }
-        .card-exercicio img {
-            max-height: 180px;
-            object-fit: contain;
-        }
-    </style>
-</head>
-<body>
-
-<nav class="navbar navbar-expand-lg navbar-dark" style="background-color:#7e3bbd;">
-    <div class="container-fluid">
-        <a class="navbar-brand fw-bold" href="/">Treino Tracker</a>
-        <div class="collapse navbar-collapse">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" href="/menu">Menu</a></li>
-                <li class="nav-item"><a class="nav-link" href="/grupos">Grupos</a></li>
-                <li class="nav-item"><a class="nav-link" href="/ver_treinos">Treinos</a></li>
-                <li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
-            </ul>
-        </div>
-    </div>
-</nav>
-
-<div class="container my-4">
-
-    <h3 class="mb-4">
-        Criar treino — grupos: {{ grupos | join(', ') }}
-    </h3>
-
-    <form method="POST">
-
-        <div class="mb-4">
-            <label class="form-label fw-bold">Nome do treino</label>
-            <input type="text"
-                   name="nome_treino"
-                   class="form-control"
-                   required>
-        </div>
-
-        <div class="row g-3">
-            {% for ex in exercicios %}
-            <div class="col-md-4 col-lg-3">
-                <div class="card card-exercicio shadow-sm">
-
-                    {# ==== GIF: funciona com Supabase URL ou static ==== #}
-                    {% set gif = ex['gif'] %}
-                    {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-                        <img src="{{ gif }}"
-                             alt="GIF de {{ ex['nome'] }}"
-                             class="card-img-top p-2">
-                    {% else %}
-                        <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}"
-                             alt="GIF de {{ ex['nome'] }}"
-                             class="card-img-top p-2">
-                    {% endif %}
-
-                    <div class="card-body">
-
-                        <div class="form-check mb-2">
-                            <input class="form-check-input"
-                                   type="checkbox"
-                                   name="exercicios"
-                                   value="{{ ex['id'] }}"
-                                   id="ex_{{ ex['id'] }}">
-                            <label class="form-check-label fw-bold"
-                                   for="ex_{{ ex['id'] }}">
-                                {{ ex['nome'] }}
-                            </label>
-                        </div>
-
-                        <div class="mb-2">
-                            <label class="form-label small">Carga (peso)</label>
-                            <input type="text"
-                                   name="carga_{{ ex['id'] }}"
-                                   class="form-control form-control-sm"
-                                   placeholder="Ex: 20">
-                        </div>
-
-                        <div class="mb-2">
-                            <label class="form-label small">Repetições</label>
-                            <input type="number"
-                                   name="reps_{{ ex['id'] }}"
-                                   class="form-control form-control-sm"
-                                   placeholder="Ex: 12">
-                        </div>
-
-                        <div>
-                            <label class="form-label small">Comentário</label>
-                            <input type="text"
-                                   name="comentario_{{ ex['id'] }}"
-                                   class="form-control form-control-sm"
-                                   placeholder="Opcional">
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-
-        <div class="mt-4 d-flex gap-2">
-            <button type="submit" class="btn btn-success">
-                Salvar Treino
-            </button>
-            <a href="/grupos" class="btn btn-secondary">
-                Voltar
-            </a>
-        </div>
-
-    </form>
-
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+  <div>
+    <h3 class="mb-1 fw-semibold">Criar treino</h3>
+    <div class="text-muted">Grupos: {{ grupos | join(', ') }}</div>
+  </div>
+  <a href="{{ url_for('grupos') }}" class="btn btn-outline-secondary">← Voltar</a>
 </div>
 
-</body>
-</html>
+<form method="POST">
+  <div class="mb-4">
+    <label class="form-label fw-semibold">Nome do treino</label>
+    <input type="text" name="nome_treino" class="form-control" required placeholder="Ex: SEG - Peito + Tríceps">
+  </div>
+
+  <div class="row g-3">
+    {% for ex in exercicios %}
+      <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+        <div class="card h-100 border-0 shadow-sm">
+
+          {# ==== GIF: aceita URL do Supabase ou arquivo local ==== #}
+          {% set gif = ex['gif'] %}
+          <div class="gif-frame m-3">
+            {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
+              <img src="{{ gif }}" alt="GIF de {{ ex['nome'] }}" class="exercise-gif">
+            {% else %}
+              <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}" alt="GIF de {{ ex['nome'] }}" class="exercise-gif">
+            {% endif %}
+          </div>
+
+          <div class="card-body pt-0">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="exercicios" value="{{ ex['id'] }}" id="ex_{{ ex['id'] }}">
+              <label class="form-check-label fw-semibold" for="ex_{{ ex['id'] }}">{{ ex['nome'] }}</label>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small mb-1">Carga (peso)</label>
+              <input type="text" name="carga_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Ex: 20">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small mb-1">Repetições</label>
+              <input type="number" name="reps_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Ex: 12">
+            </div>
+
+            <div>
+              <label class="form-label small mb-1">Comentário</label>
+              <input type="text" name="comentario_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Opcional">
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="mt-4 d-flex gap-2 flex-wrap">
+    <button type="submit" class="btn btn-success">Salvar Treino</button>
+    <a href="{{ url_for('grupos') }}" class="btn btn-outline-secondary">Voltar</a>
+  </div>
+</form>
+{% endblock %}
