@@ -1,36 +1,38 @@
 {% extends "base.html" %}
 {% block body_class %}login-page{% endblock %}
+{% block title %}Login · Treino Tracker{% endblock %}
+
 {% block content %}
 <div class="text-center my-4">
-  <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TreinoTracker" height="100">
+  <img src="{{ url_for('static', filename='img/logo_tt_transparent.png') }}"
+       alt="Treino Tracker"
+       class="login-logo">
 </div>
 
 <div class="d-flex align-items-center justify-content-center" style="min-height: 60vh;">
-  <div class="card shadow p-4 border-0" style="width: 100%; max-width: 400px;">
-    <h2 class="text-center mb-4 text-purple">Bem-vindo 👋</h2>
+  <div class="card shadow p-4 border-0" style="width: 100%; max-width: 420px;">
+    <h2 class="text-center mb-4 text-purple fw-semibold">Bem-vindo 👋</h2>
+
     <form method="POST">
       <div class="mb-3">
         <label for="nome" class="form-label">Nome</label>
         <input type="text" class="form-control" id="nome" name="nome" required>
       </div>
+
+ichts
+
       <div class="mb-3">
         <label for="senha" class="form-label">Senha</label>
         <input type="password" class="form-control" id="senha" name="senha" required>
       </div>
-      <button type="submit" class="btn w-100 text-white" style="background-color: #7b2cbf;">Entrar</button>
+
+      <button type="submit" class="btn btn-purple w-100">Entrar</button>
     </form>
-    <p class="text-center mt-3">
-      Não tem conta? <a href="/cadastro" class="text-decoration-none text-purple fw-semibold">Cadastre-se</a>
+
+    <p class="text-center mt-3 mb-0">
+      Não tem conta?
+      <a href="/cadastro" class="text-decoration-none text-purple fw-semibold">Cadastre-se</a>
     </p>
   </div>
 </div>
-
-<style>
-  .text-purple {
-    color: #7b2cbf;
-  }
-  .text-purple:hover {
-    color: #9d4edd;
-  }
-</style>
 {% endblock %}
