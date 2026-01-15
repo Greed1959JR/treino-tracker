@@ -438,7 +438,7 @@ def treino_em_andamento(sessao_id):
     treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
 
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("*, exercicios!treino_sessao_exercicios_exercicio_id_fkey(nome, gif, grupo)") \
+        .select("*, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
@@ -524,7 +524,7 @@ def historico_detalhe(sessao_id):
     treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
 
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("*, exercicios!treino_sessao_exercicios_exercicio_id_fkey(nome, gif, grupo)") \
+        .select("*, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
@@ -659,6 +659,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
