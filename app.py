@@ -69,6 +69,47 @@ def login():
 
     return render_template("login.html")
 
+@app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
+@login_required
+def atualizar_treino_exercicio(te_id):
+    # Segurança: garante que esse te_id pertence ao usuário logado
+    assert_te_owner(te_id)
+
+    # Aceita JSON ou FormData
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        carga_raw = str(data.get("carga") or "").strip()
+        reps_raw = str(data.get("repeticoes") or "").strip()
+        comentario_raw = str(data.get("comentario") or "").strip()
+    else:
+        carga_raw = (request.form.get("carga") or "").strip()
+        reps_raw = (request.form.get("repeticoes") or "").strip()
+        comentario_raw = (request.form.get("comentario") or "").strip()
+
+    # Normalizações
+    carga = None
+    if carga_raw != "":
+        carga = float(carga_raw.replace(",", "."))
+
+    repeticoes = None
+    if reps_raw != "":
+        repeticoes = int(reps_raw)
+
+    comentario = comentario_raw if comentario_raw != "" else None
+
+    # Update
+    resp = supabase.table("treinos_exercicios").update({
+        "carga": carga,
+        "repeticoes": repeticoes,
+        "comentario": comentario
+    }).eq("id", te_id).execute()
+
+    # Se o Supabase retornar erro/sem data, avisamos
+    if hasattr(resp, "error") and resp.error:
+        return jsonify({"ok": False, "error": str(resp.error)}), 400
+
+    return jsonify({"ok": True})
+
 
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
@@ -431,6 +472,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
