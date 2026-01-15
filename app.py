@@ -186,8 +186,30 @@ def exercicios_por_grupo(grupo):
 @app.route('/ver_treinos')
 @login_required
 def ver_treinos():
-    response = supabase.table("treinos").select("*").eq("usuario_id", session['usuario_id']).execute()
-    return render_template('ver_treinos.html', treinos=response.data)
+    response = supabase.table("treinos") \
+        .select("*") \
+        .eq("usuario_id", session["usuario_id"]) \
+        .execute()
+
+    treinos = response.data or []
+
+    # Ordena pelo campo ordem (None vai pro final)
+    treinos.sort(key=lambda t: (t.get("ordem") is None, t.get("ordem") if t.get("ordem") is not None else 10**9))
+
+    return render_template('ver_treinos.html', treinos=treinos)
+
+@app.route('/reordenar_treinos', methods=['POST'])
+@login_required
+def reordenar_treinos():
+    data = request.get_json(silent=True) or {}
+    order = data.get("order") or []
+
+    for idx, treino_id in enumerate(order):
+        assert_treino_owner(treino_id)  # garante que é do usuário
+        supabase.table("treinos").update({"ordem": idx}).eq("id", treino_id).execute()
+
+    return jsonify({"ok": True})
+
 
 @app.route('/excluir_treino/<id>', methods=['POST'])
 @login_required
@@ -288,8 +310,19 @@ def criar_treino():
 
         if not nome_treino or not exercicios_ids:
             return 'Preencha o nome e selecione pelo menos um exercício'
+        last = supabase.table("treinos") \
+            .select("ordem") \
+            .eq("usuario_id", session["usuario_id"]) \
+            .order("ordem", desc=True) \
+            .limit(1) \
+            .execute()
+        
+        last_ordem = last.data[0].get("ordem") if last.data else None
+        next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 0
 
         treino = supabase.table("treinos").insert({
+            "ordem": next_ordem
+
             "nome": nome_treino,
             "usuario_id": session["usuario_id"]
         }).execute().data[0]
@@ -384,6 +417,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
