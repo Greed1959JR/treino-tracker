@@ -99,6 +99,7 @@ body{ background: var(--tt-bg); }
   .logo-circle img{ width: 190%; height: 190%; }
   .login-logo{ height: 90px; }
 }
+
 .gif-frame{
   background-color: #eef1f7;
   border-radius: 12px;
@@ -114,6 +115,133 @@ body{ background: var(--tt-bg); }
   display: block;
   margin: 0 auto;
 }
+
 .btn-outline-secondary {
   border-radius: 8px;
+}
+
+/* =======================
+   BOTAO OUTLINE ROXO (global)
+======================= */
+.btn-outline-purple{
+  border: 1px solid var(--tt-purple);
+  color: var(--tt-purple);
+  background: transparent;
+}
+.btn-outline-purple:hover,
+.btn-outline-purple:focus{
+  background: var(--tt-purple);
+  border-color: var(--tt-purple);
+  color: #fff;
+}
+
+/* =======================
+   MENU (padronizar altura dos botoes)
+======================= */
+.menu-actions{
+  max-width: 420px;
+  margin: 0 auto;
+}
+.menu-actions .menu-btn{
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 16px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* =======================
+   GRUPOS (tiles alinhados)
+======================= */
+.group-grid{
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 992px){
+  .group-grid{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 576px){
+  .group-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.group-tile{
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 16px !important;
+  font-weight: 600;
+  padding: 12px;
+  line-height: 1.1;
+}
+
+/* =======================
+   VER TREINOS (mobile bonito)
+======================= */
+.treino-item{
+  border-radius: 16px;
+  padding: 14px 14px;
+}
+.treino-left{
+  min-width: 0;
+}
+.treino-nome{
+  display: block;
+  font-weight: 700;
+  line-height: 1.15;
+  word-break: break-word;
+}
+.treino-actions .btn{
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+/* Mobile: empilha e deixa botao alinhado */
+@media (max-width: 576px){
+  .treino-item{
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 12px;
+  }
+  .treino-actions{
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .treino-actions .btn,
+  .treino-actions form button{
+    width: 100%;
+    min-height: 44px;
+  }
+  .drag-handle{
+    font-size: 20px;
+    padding: 6px 10px;
+  }
+}
+
+/* =======================
+   FEEDBACK (toast simples)
+======================= */
+.tt-toast{
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  background: rgba(20,20,20,.92);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.tt-toast.show{
+  opacity: 1;
+  transform: translateX(-50%) translateY(-6px);
 }
