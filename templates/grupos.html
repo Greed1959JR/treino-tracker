@@ -1,45 +1,22 @@
 {% extends 'base.html' %}
+{% block title %}Grupos · Treino Tracker{% endblock %}
+
 {% block content %}
-<h2 class="mb-4 text-purple">O que você deseja treinar?</h2>
+<h2 class="mb-3 text-purple fw-semibold">O que você deseja treinar?</h2>
+<p class="text-muted mb-4">Selecione um ou mais grupos para montar seu treino.</p>
+
 <form method="POST">
-  <div class="row">
+  <div class="group-grid">
     {% for g in grupos %}
-      <div class="col-md-3 col-sm-6 mb-3">
-        <label class="btn btn-outline-purple w-100 rounded-3">
-          <input type="checkbox" name="grupos" value="{{ g }}" autocomplete="off" class="me-2"> {{ g }}
-        </label>
-      </div>
+      {# bootstrap pattern: input escondido + label como botao #}
+      <input type="checkbox" class="btn-check" name="grupos" value="{{ g }}" id="g_{{ loop.index }}" autocomplete="off">
+      <label class="btn btn-outline-purple group-tile" for="g_{{ loop.index }}">{{ g }}</label>
     {% endfor %}
   </div>
-  <div class="d-flex gap-3 mt-4">
+
+  <div class="d-flex gap-2 mt-4 flex-wrap">
     <button type="submit" class="btn btn-purple">Salvar Treino</button>
-    <a href="{{ url_for('menu') }}" class="btn btn-secondary">← Voltar</a>
+    <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary">← Voltar</a>
   </div>
 </form>
-
-<style>
-  .text-purple {
-    color: #7b2cbf;
-  }
-
-  .btn-purple {
-    background-color: #7b2cbf;
-    color: white;
-  }
-
-  .btn-purple:hover {
-    background-color: #9d4edd;
-    color: white;
-  }
-
-  .btn-outline-purple {
-    border-color: #7b2cbf;
-    color: #7b2cbf;
-  }
-
-  .btn-outline-purple:hover {
-    background-color: #7b2cbf;
-    color: white;
-  }
-</style>
 {% endblock %}
