@@ -1,29 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Menu{% endblock %}
+{% block title %}Menu · Treino Tracker{% endblock %}
 
 {% block content %}
-<div class="text-center py-5">
-  <h2 class="mb-4 text-purple">Bem-vindo ao seu painel de treino, {{ session['nome'] }}!</h2>
-  <div class="d-grid gap-3 col-6 col-md-4 mx-auto">
-    <a class="btn btn-outline-purple btn-lg" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
-    <a class="btn btn-outline-purple btn-lg" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
-    <a class="btn btn-outline-danger btn-lg" href="{{ url_for('logout') }}">Sair</a>
+<div class="py-4">
+  <div class="text-center mb-4">
+    <h2 class="mb-0 text-purple fw-semibold">Bem-vindo ao seu painel de treino, {{ session['nome'] }}!</h2>
+  </div>
+
+  <div class="menu-actions d-grid gap-3">
+    <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('grupos') }}">Treinar por Grupo</a>
+    <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
+    <a class="btn btn-outline-danger btn-lg menu-btn" href="{{ url_for('logout') }}">Sair</a>
   </div>
 </div>
-
-<style>
-  .text-purple {
-    color: #7b2cbf;
-  }
-
-  .btn-outline-purple {
-    border-color: #7b2cbf;
-    color: #7b2cbf;
-  }
-
-  .btn-outline-purple:hover {
-    background-color: #7b2cbf;
-    color: #fff;
-  }
-</style>
 {% endblock %}
