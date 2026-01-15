@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request, redirect, session, url_for, abort
+from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify
+
 from supabase_client import supabase
 import os
 from functools import wraps
@@ -282,6 +283,10 @@ def editar_treino(id):
                     "comentario": comentario
                 }).eq("id", te_id).eq("treino_id", id).execute()
 
+        # Se for requisição AJAX, não recarrega a página
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+            return jsonify({"ok": True})
+
         return redirect(url_for("editar_treino", id=id))
 
     # -------- GET --------
@@ -295,8 +300,7 @@ def editar_treino(id):
         "editar_treino.html",
         treino=treino,
         associados=exercicios
-)
-
+    )
 
 
 
@@ -427,6 +431,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
