@@ -376,7 +376,6 @@ def editar_treino(id):
         .eq("treino_id", id) \
         .execute().data or []
 
-    # normaliza join
     for a in associados:
         ex = a.get("exercicios")
         if isinstance(ex, list):
@@ -384,58 +383,7 @@ def editar_treino(id):
         elif ex is None:
             a["exercicios"] = {}
 
-    return render_template(
-        "editar_treino.html",
-        treino=treino,
-        associados=associados
-    )
-
-def assert_sessao_owner(sessao_id: str):
-    """
-    Garante que a sessao pertence ao usuário logado.
-    """
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
-
-    res = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute()
-
-    if not res or not res.data:
-        abort(403)
-
-
-def assert_sessao_exercicio_owner(sxe_id: str):
-    """
-    Garante que um item de treino_sessao_exercicios pertence a uma sessao do usuário.
-    """
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
-
-    sxe = supabase.table("treino_sessao_exercicios") \
-        .select("sessao_id") \
-        .eq("id", sxe_id) \
-        .single() \
-        .execute()
-
-    if not sxe or not sxe.data:
-        abort(404)
-
-    sessao_id = sxe.data["sessao_id"]
-    s = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute()
-
-    if not s or not s.data:
-        abort(403)
+    return render_template("editar_treino.html", treino=treino, associados=associados)
 
 
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
@@ -725,29 +673,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
