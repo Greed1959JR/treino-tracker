@@ -199,30 +199,13 @@ def adicionar_exercicios_treino(treino_id):
 
     if request.method == "POST":
         selecionados = request.form.getlist("exercicios")
+
         if selecionados:
-            # pega maior ordem atual do treino
-            atual = supabase.table("treinos_exercicios") \
-                .select("ordem") \
-                .eq("treino_id", treino_id) \
-                .order("ordem", desc=True) \
-                .limit(1) \
-                .execute().data
-
-            start = (atual[0]["ordem"] + 1) if atual else 0
-
-            inserts = []
-            for i, ex_id in enumerate(selecionados):
-                inserts.append({
-                    "treino_id": treino_id,
-                    "exercicio_id": ex_id,
-                    "ordem": start + i
-                })
-
+            inserts = [{"treino_id": treino_id, "exercicio_id": ex_id} for ex_id in selecionados]
             supabase.table("treinos_exercicios").insert(inserts).execute()
 
         return redirect(url_for("editar_treino", id=treino_id))
 
-    # GET: lista exercicios (pode filtrar por grupo via querystring)
     grupo = (request.args.get("grupo") or "").strip()
 
     q = supabase.table("exercicios").select("*").order("nome")
@@ -235,7 +218,13 @@ def adicionar_exercicios_treino(treino_id):
 
     treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
 
-    return render_template("adicionar_exercicios_treino.html", treino=treino, exercicios=exercicios, grupos=grupos, grupo_atual=grupo)
+    return render_template(
+        "adicionar_exercicios_treino.html",
+        treino=treino,
+        exercicios=exercicios,
+        grupos=grupos,
+        grupo_atual=grupo
+    )
 
 
 @app.route('/vincular_exercicio', methods=['POST'])
@@ -565,8 +554,8 @@ def historico():
 @app.route("/historico/<sessao_id>")
 @login_required
 def historico_detalhe(sessao_id):
-    # garante que a sessão é do usuário
     usuario_id = session["usuario_id"]
+
     sessao = supabase.table("treino_sessoes") \
         .select("*") \
         .eq("id", sessao_id) \
@@ -583,15 +572,21 @@ def historico_detalhe(sessao_id):
         .single() \
         .execute().data
 
-    # ✅ join SEM depender do nome da FK
     itens = supabase.table("treino_sessao_exercicios") \
         .select("id, carga, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
 
-    return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens)
+    # ✅ Normaliza "exercicios" pra sempre ser um dict
+    for it in itens:
+        ex = it.get("exercicios")
+        if isinstance(ex, list):
+            it["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            it["exercicios"] = {}
 
+    return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens)
 
 
 @app.route("/criar_treino", methods=["GET", "POST"])
@@ -720,6 +715,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
