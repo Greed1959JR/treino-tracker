@@ -39,6 +39,53 @@ def assert_te_owner(te_id: str):
     if not res or not res.data:
         abort(403)
 
+def assert_sessao_owner(sessao_id: str):
+    """
+    Garante que a sessão pertence ao usuário logado.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    s = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute()
+
+    if not s or not s.data:
+        abort(403)
+
+
+def assert_sessao_exercicio_owner(sxe_id: str):
+    """
+    Garante que um item de treino_sessao_exercicios pertence a uma sessão do usuário.
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    sxe = supabase.table("treino_sessao_exercicios") \
+        .select("sessao_id") \
+        .eq("id", sxe_id) \
+        .single() \
+        .execute()
+
+    if not sxe or not sxe.data:
+        abort(404)
+
+    sessao_id = sxe.data["sessao_id"]
+
+    s = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute()
+
+    if not s or not s.data:
+        abort(403)
 
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
@@ -110,7 +157,31 @@ def atualizar_treino_exercicio(te_id):
 
     return jsonify({"ok": True})
 
+@app.route("/treino_exercicio/<id>/remover", methods=["POST"])
+@login_required
+def remover_exercicio(id):
+    # garante que esse treinos_exercicios pertence a um treino do usuario
+    assert_te_owner(id)
 
+    te = supabase.table("treinos_exercicios") \
+        .select("treino_id") \
+        .eq("id", id) \
+        .single() \
+        .execute().data
+
+    if not te:
+        abort(404)
+
+    treino_id = te["treino_id"]
+
+    supabase.table("treinos_exercicios") \
+        .delete() \
+        .eq("id", id) \
+        .execute()
+
+    return redirect(url_for("editar_treino", id=treino_id))
+
+    
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
     if request.method == "POST":
@@ -673,6 +744,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
