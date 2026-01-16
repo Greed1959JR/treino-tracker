@@ -6,6 +6,12 @@
   <h3 class="mb-0">Editar treino</h3>
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
+<div class="d-flex gap-2 flex-wrap mb-3">
+  <a href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="btn btn-purple btn-sm">
+    ➕ Adicionar Exercício
+  </a>
+</div>
+
 
 {% if associados and associados|length > 0 %}
   <div class="row">
@@ -116,3 +122,4 @@
   });
 </script>
 {% endblock %}
+
