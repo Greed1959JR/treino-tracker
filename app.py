@@ -90,6 +90,39 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
 
+def _get_last_carga_for_exercicio(usuario_id: str, exercicio_id: str):
+    """
+    Busca a última carga registrada pelo usuário para um exercício (via histórico de sessões).
+    Retorna string/float ou None.
+    """
+    # Pega a sessão_exercicio mais recente daquele exercicio_id do usuario
+    # (join com treino_sessoes pra filtrar por usuario_id)
+    # OBS: se seu PostgREST reclamar de relacionamento ambíguo aqui também,
+    # eu ajusto com o !nome_da_fk, mas normalmente isso é 1 FK só.
+    resp = supabase.table("treino_sessao_exercicios") \
+        .select("carga, sessao_id") \
+        .eq("exercicio_id", exercicio_id) \
+        .order("id", desc=True) \
+        .limit(30) \
+        .execute().data or []
+
+    if not resp:
+        return None
+
+    # filtra apenas sessões do usuário (2º passo: garante ownership)
+    for row in resp:
+        sessao = supabase.table("treino_sessoes") \
+            .select("usuario_id") \
+            .eq("id", row["sessao_id"]) \
+            .single() \
+            .execute().data
+
+        if sessao and sessao.get("usuario_id") == usuario_id:
+            carga = row.get("carga")
+            if carga is not None and str(carga).strip() != "":
+                return carga
+
+    return None
 
 @app.route("/")
 def home():
@@ -180,6 +213,60 @@ def remover_exercicio(id):
         .execute()
 
     return redirect(url_for("editar_treino", id=treino_id))
+
+@app.route("/treino/<treino_id>/iniciar", methods=["POST"])
+@login_required
+def iniciar_treino(treino_id):
+    usuario_id = session["usuario_id"]
+    assert_treino_owner(treino_id)
+
+    # 1) Se já existe sessão em aberto desse treino, continua
+    aberta = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("usuario_id", usuario_id) \
+        .eq("treino_id", treino_id) \
+        .is_("finalizado_em", None) \
+        .order("iniciado_em", desc=True) \
+        .limit(1) \
+        .execute().data
+
+    if aberta:
+        return redirect(url_for("treino_em_andamento", sessao_id=aberta[0]["id"]))
+
+    # 2) Cria nova sessão
+    iniciado_em = datetime.now(timezone.utc).isoformat()
+
+    sessao = supabase.table("treino_sessoes").insert({
+        "usuario_id": usuario_id,
+        "treino_id": treino_id,
+        "iniciado_em": iniciado_em
+    }).execute().data[0]
+
+    sessao_id = sessao["id"]
+
+    # 3) Busca exercícios do treino
+    associados = supabase.table("treinos_exercicios") \
+        .select("id, exercicio_id") \
+        .eq("treino_id", treino_id) \
+        .execute().data or []
+
+    # 4) Cria itens da sessão com a última carga
+    inserts = []
+    for idx, a in enumerate(associados):
+        ex_id = a["exercicio_id"]
+        ultima_carga = _get_last_carga_for_exercicio(usuario_id, ex_id)
+
+        inserts.append({
+            "sessao_id": sessao_id,
+            "exercicio_id": ex_id,
+            "ordem": idx,
+            "carga": ultima_carga  # ✅ puxa último peso
+        })
+
+    if inserts:
+        supabase.table("treino_sessao_exercicios").insert(inserts).execute()
+
+    return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
     
 @app.route("/cadastro", methods=["GET", "POST"])
@@ -765,6 +852,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
