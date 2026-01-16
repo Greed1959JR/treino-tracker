@@ -44,6 +44,10 @@
         </div>
       </div>
     </div>
+<a href="{{ url_for('exportar_treino_pdf', treino_id=treino.id) }}"
+   class="btn btn-outline-danger btn-sm">
+  📄 Exportar PDF
+</a>
 
   </li>
   {% else %}
@@ -221,3 +225,4 @@
   .tt-menu-item.danger:hover{ background: rgba(180,35,24,.08); }
 </style>
 {% endblock %}
+
