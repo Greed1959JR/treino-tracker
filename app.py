@@ -473,17 +473,33 @@ def ver_treinos():
 
     return render_template('ver_treinos.html', treinos=treinos)
 
-@app.route('/reordenar_treinos', methods=['POST'])
+@app.route("/treinos/reordenar", methods=["POST"])
 @login_required
 def reordenar_treinos():
-    data = request.get_json(silent=True) or {}
-    order = data.get("order") or []
+    usuario_id = session["usuario_id"]
 
-    for idx, treino_id in enumerate(order):
-        assert_treino_owner(treino_id)  # garante que é do usuário
-        supabase.table("treinos").update({"ordem": idx}).eq("id", treino_id).execute()
+    data = request.get_json(silent=True) or {}
+    ordem_ids = data.get("ordem_ids") or []
+
+    if not isinstance(ordem_ids, list) or not ordem_ids:
+        return jsonify({"ok": False, "error": "Lista vazia"}), 400
+
+    # garante que todos os treinos pertencem ao usuário
+    treinos_usuario = supabase.table("treinos") \
+        .select("id") \
+        .eq("usuario_id", usuario_id) \
+        .execute().data or []
+
+    ids_usuario = {t["id"] for t in treinos_usuario}
+    if any(tid not in ids_usuario for tid in ordem_ids):
+        return jsonify({"ok": False, "error": "Treino não pertence ao usuário"}), 403
+
+    # atualiza ordem (0..n-1)
+    for idx, tid in enumerate(ordem_ids):
+        supabase.table("treinos").update({"ordem": idx}).eq("id", tid).execute()
 
     return jsonify({"ok": True})
+
 
 
 @app.route('/excluir_treino/<id>', methods=['POST'])
@@ -818,6 +834,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
