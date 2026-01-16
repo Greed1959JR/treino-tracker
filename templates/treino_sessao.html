@@ -231,6 +231,82 @@
   // Inicial
   renderTimer();
 </script>
+<script>
+  // ===== FAB DRAGGABLE (salva posição no localStorage) =====
+  (function () {
+    const fab = document.getElementById("ttTimerFab");
+    if (!fab) return;
+
+    // restaura posição
+    const saved = localStorage.getItem("tt_fab_pos");
+    if (saved) {
+      try {
+        const { x, y } = JSON.parse(saved);
+        fab.style.left = x + "px";
+        fab.style.top = y + "px";
+        fab.style.right = "auto";
+        fab.style.bottom = "auto";
+      } catch {}
+    }
+
+    let dragging = false;
+    let offsetX = 0, offsetY = 0;
+    let moved = false;
+
+    function start(e) {
+      dragging = true;
+      moved = false;
+      const rect = fab.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+
+      offsetX = p.clientX - rect.left;
+      offsetY = p.clientY - rect.top;
+
+      fab.style.left = rect.left + "px";
+      fab.style.top = rect.top + "px";
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+      fab.style.position = "fixed";
+    }
+
+    function move(e) {
+      if (!dragging) return;
+      moved = true;
+      const p = e.touches ? e.touches[0] : e;
+
+      const x = Math.min(window.innerWidth - 56, Math.max(0, p.clientX - offsetX));
+      const y = Math.min(window.innerHeight - 56, Math.max(0, p.clientY - offsetY));
+
+      fab.style.left = x + "px";
+      fab.style.top = y + "px";
+    }
+
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+
+      const rect = fab.getBoundingClientRect();
+      localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
+    }
+
+    // Evita abrir o timer se foi arrasto
+    fab.addEventListener("click", (e) => {
+      if (moved) {
+        e.preventDefault();
+        e.stopPropagation();
+        moved = false;
+      }
+    }, true);
+
+    fab.addEventListener("mousedown", start);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+
+    fab.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
+    window.addEventListener("touchend", end);
+  })();
+</script>
 
 <style>
   /* Timer floating UI (pode depois mover pro style.css se quiser) */
@@ -295,3 +371,4 @@
   }
 </style>
 {% endblock %}
+
