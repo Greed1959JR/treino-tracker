@@ -244,15 +244,25 @@ def vincular_exercicio():
     treino_id = request.form['treino_id']
     exercicio_id = request.form['exercicio_id']
 
-    assert_treino_owner(treino_id)  # 🔒 só vincula no que é do usuário
+    assert_treino_owner(treino_id)
+
+    # pega maior ordem atual do treino
+    atual = supabase.table("treinos_exercicios") \
+        .select("ordem") \
+        .eq("treino_id", treino_id) \
+        .order("ordem", desc=True) \
+        .limit(1) \
+        .execute().data
+
+    nova_ordem = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
 
     supabase.table("treinos_exercicios").insert({
         "treino_id": treino_id,
-        "exercicio_id": exercicio_id
+        "exercicio_id": exercicio_id,
+        "ordem": nova_ordem
     }).execute()
 
     return redirect(url_for('editar_treino', id=treino_id))
-
 
 @app.route('/exercicios/<grupo>')
 @login_required
@@ -555,13 +565,27 @@ def historico():
 @app.route("/historico/<sessao_id>")
 @login_required
 def historico_detalhe(sessao_id):
-    assert_sessao_owner(sessao_id)
+    # garante que a sessão é do usuário
+    usuario_id = session["usuario_id"]
+    sessao = supabase.table("treino_sessoes") \
+        .select("*") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute().data
 
-    sessao = supabase.table("treino_sessoes").select("*").eq("id", sessao_id).single().execute().data
-    treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
+    if not sessao:
+        abort(404)
 
+    treino = supabase.table("treinos") \
+        .select("*") \
+        .eq("id", sessao["treino_id"]) \
+        .single() \
+        .execute().data
+
+    # ✅ join SEM depender do nome da FK
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("*, exercicios(nome, gif, grupo)") \
+        .select("id, carga, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
@@ -696,6 +720,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
