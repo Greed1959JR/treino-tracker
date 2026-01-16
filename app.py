@@ -173,22 +173,59 @@ def exercicio_detalhe(id):
 
     return render_template("exercicio_detalhe.html", ex=ex)
 
-@app.route('/exercicio/<id>/remover', methods=['POST'])
+@app.route("/sessao_exercicio/<sxe_id>/remover", methods=["POST"])
 @login_required
-def remover_exercicio(id):
-    # id aqui é o ID da linha em treinos_exercicios
-    ex = supabase.table("treinos_exercicios") \
-        .select("treino_id") \
-        .eq("id", id) \
+def remover_sessao_exercicio(sxe_id):
+    usuario_id = session["usuario_id"]
+
+    # garante que o exercicio pertence a uma sessao do usuario
+    sxe = supabase.table("treino_sessao_exercicios") \
+        .select("sessao_id") \
+        .eq("id", sxe_id) \
         .single() \
-        .execute() \
-        .data
+        .execute().data
 
-    treino_id = ex["treino_id"]
+    if not sxe:
+        abort(404)
 
-    supabase.table("treinos_exercicios").delete().eq("id", id).execute()
+    sessao = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sxe["sessao_id"]) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute().data
 
-    return redirect(url_for("editar_treino", id=treino_id))
+    if not sessao:
+        abort(403)
+
+    supabase.table("treino_sessao_exercicios") \
+        .delete() \
+        .eq("id", sxe_id) \
+        .execute()
+
+    return jsonify({"ok": True})
+
+@app.route("/historico/<sessao_id>/remover", methods=["POST"])
+@login_required
+def remover_historico(sessao_id):
+    usuario_id = session["usuario_id"]
+
+    sessao = supabase.table("treino_sessoes") \
+        .select("id") \
+        .eq("id", sessao_id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute().data
+
+    if not sessao:
+        abort(403)
+
+    supabase.table("treino_sessoes") \
+        .delete() \
+        .eq("id", sessao_id) \
+        .execute()
+
+    return redirect(url_for("historico"))
 
 
     
@@ -715,6 +752,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
