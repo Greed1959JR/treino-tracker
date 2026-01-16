@@ -260,15 +260,14 @@ def iniciar_treino(treino_id):
             "sessao_id": sessao_id,
             "exercicio_id": ex_id,
             "ordem": idx,
-            "carga": ultima_carga  # ✅ puxa último peso
+            "carga": ultima_carga
         })
 
     if inserts:
         supabase.table("treino_sessao_exercicios").insert(inserts).execute()
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
-
-    
+ 
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
     if request.method == "POST":
@@ -545,42 +544,6 @@ def editar_treino(id):
 
     return render_template("editar_treino.html", treino=treino, associados=associados)
 
-@app.route("/treino/<treino_id>/iniciar", methods=["POST"])
-@login_required
-def iniciar_treino(treino_id):
-    assert_treino_owner(treino_id)
-
-    # cria sessao
-    sessao_resp = supabase.table("treino_sessoes").insert({
-        "usuario_id": session["usuario_id"],
-        "treino_id": treino_id
-    }).execute()
-
-    sessao_id = sessao_resp.data[0]["id"]
-
-    # pega exercicios do treino e copia pra sessao (ordem por criado_em)
-    itens = supabase.table("treinos_exercicios") \
-        .select("exercicio_id, carga, repeticoes, comentario, criado_em") \
-        .eq("treino_id", treino_id) \
-        .order("criado_em") \
-        .execute().data or []
-
-    inserts = []
-    for idx, it in enumerate(itens):
-        inserts.append({
-            "sessao_id": sessao_id,
-            "exercicio_id": it["exercicio_id"],
-            "carga": it.get("carga"),
-            "repeticoes": it.get("repeticoes"),
-            "comentario": it.get("comentario"),
-            "ordem": idx
-        })
-
-    if inserts:
-        supabase.table("treino_sessao_exercicios").insert(inserts).execute()
-
-    return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
-
 
 @app.route("/sessao/<sessao_id>")
 @login_required
@@ -852,6 +815,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
