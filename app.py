@@ -192,14 +192,51 @@ def remover_exercicio(id):
 
 
     
-@app.route('/editar_treino/<treino_id>/adicionar_exercicio')
+@app.route("/treino/<treino_id>/adicionar_exercicios", methods=["GET", "POST"])
 @login_required
-def adicionar_exercicio(treino_id):
+def adicionar_exercicios_treino(treino_id):
     assert_treino_owner(treino_id)
-    # Exercícios disponíveis (exemplo: todos da tabela)
-    exercicios = supabase.table("exercicios").select("*").execute().data
 
-    return render_template('adicionar_exercicio.html', treino_id=treino_id, exercicios=exercicios)
+    if request.method == "POST":
+        selecionados = request.form.getlist("exercicios")
+        if selecionados:
+            # pega maior ordem atual do treino
+            atual = supabase.table("treinos_exercicios") \
+                .select("ordem") \
+                .eq("treino_id", treino_id) \
+                .order("ordem", desc=True) \
+                .limit(1) \
+                .execute().data
+
+            start = (atual[0]["ordem"] + 1) if atual else 0
+
+            inserts = []
+            for i, ex_id in enumerate(selecionados):
+                inserts.append({
+                    "treino_id": treino_id,
+                    "exercicio_id": ex_id,
+                    "ordem": start + i
+                })
+
+            supabase.table("treinos_exercicios").insert(inserts).execute()
+
+        return redirect(url_for("editar_treino", id=treino_id))
+
+    # GET: lista exercicios (pode filtrar por grupo via querystring)
+    grupo = (request.args.get("grupo") or "").strip()
+
+    q = supabase.table("exercicios").select("*").order("nome")
+    if grupo:
+        q = q.eq("grupo", grupo)
+
+    exercicios = q.execute().data or []
+    grupos = supabase.table("exercicios").select("grupo").execute().data or []
+    grupos = sorted(list({g["grupo"] for g in grupos if g.get("grupo")}))
+
+    treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
+
+    return render_template("adicionar_exercicios_treino.html", treino=treino, exercicios=exercicios, grupos=grupos, grupo_atual=grupo)
+
 
 @app.route('/vincular_exercicio', methods=['POST'])
 @login_required
@@ -659,6 +696,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
