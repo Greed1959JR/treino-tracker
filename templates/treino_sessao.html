@@ -13,12 +13,25 @@
 <div class="row g-3">
   {% for it in itens %}
   <div class="col-12 col-md-6 col-lg-4">
-    <div class="card border-0 shadow-sm p-3" data-sxe="{{ it.id }}">
+    <div class="card border-0 shadow-sm p-3 h-100" data-sxe="{{ it.id }}">
+
+      {% set gif = it.exercicios.get('gif') %}
+      {% if gif %}
+        <div class="gif-frame mb-2">
+          {% if gif.startswith('http://') or gif.startswith('https://') %}
+            <img src="{{ gif }}" alt="{{ it.exercicios.get('nome','') }}" class="exercise-gif">
+          {% else %}
+            <img src="{{ url_for('static', filename=gif.replace('static/', '')) }}" alt="{{ it.exercicios.get('nome','') }}" class="exercise-gif">
+          {% endif %}
+        </div>
+      {% endif %}
+
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
+      <div class="text-muted small mb-2">{{ it.exercicios.get('grupo','') }}</div>
 
       <div class="mb-2">
         <label class="form-label small mb-1">Carga</label>
-        <input class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
+        <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
       </div>
 
       <div class="mb-2">
@@ -28,11 +41,14 @@
 
       <div class="mb-2">
         <label class="form-label small mb-1">Comentário</label>
-        <input class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
+        <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
       </div>
 
-      <button class="btn btn-success btn-sm w-100 tt-save">💾 Salvar</button>
-      <button class="btn btn-outline-danger btn-sm w-100 mt-2 tt-remove">🗑 Remover</button>
+      <div class="d-flex gap-2 mt-2">
+        <button class="btn btn-success btn-sm flex-fill tt-save" type="button">💾 Salvar</button>
+        <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">🗑 Remover</button>
+      </div>
+
     </div>
   </div>
   {% endfor %}
@@ -46,7 +62,10 @@
   </div>
 </form>
 
-<!-- FAB TIMER -->
+<!-- =========================
+     TIMER FLOAT (FAB + MODAL)
+========================= -->
+
 <button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">⏱️</button>
 <div class="tt-backdrop" id="ttTimerBackdrop"></div>
 
@@ -70,11 +89,11 @@
     <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttReset">Reset</button>
   </div>
 
-  <div class="text-muted small mt-2">Arraste o botão ⏱️ pra onde você quiser.</div>
+  <div class="text-muted small mt-2">Arraste o botão ⏱️ para reposicionar.</div>
 </div>
 
 <script>
-  // Toast simples
+  // Toast simples (bonitinho e rápido)
   function ttToast(msg, isError=false) {
     let el = document.querySelector('.tt-toast');
     if (!el) {
@@ -88,7 +107,9 @@
     setTimeout(() => el.classList.remove('show'), 1400);
   }
 
-  // salvar (AJAX)
+  // =========================
+  // SALVAR/REMOVER (AJAX)
+  // =========================
   async function salvarCard(card) {
     const sxe = card.dataset.sxe;
     const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
@@ -115,7 +136,7 @@
       } else {
         ttToast("✅ Salvo!");
       }
-    } catch(e) {
+    } catch (e) {
       console.error(e);
       ttToast("Erro ao salvar", true);
     } finally {
@@ -124,10 +145,14 @@
     }
   }
 
-  // remover (AJAX)
   async function removerCard(card) {
     const sxe = card.dataset.sxe;
     if (!confirm("Remover este exercício da sessão?")) return;
+
+    const btn = card.querySelector('.tt-remove');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Removendo...";
 
     try {
       const resp = await fetch(`/sessao_exercicio/${sxe}/remover`, {
@@ -138,14 +163,21 @@
 
       const data = await resp.json().catch(()=>({}));
       if (!resp.ok || !data.ok) {
+        console.error(data);
         ttToast("Erro ao remover", true);
+        btn.disabled = false;
+        btn.textContent = old;
         return;
       }
+
       card.remove();
       ttToast("🗑 Removido");
-    } catch(e) {
+    } catch (e) {
       console.error(e);
       ttToast("Erro ao remover", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
     }
   }
 
@@ -157,7 +189,9 @@
     if (rem) return removerCard(rem.closest("[data-sxe]"));
   });
 
+  // =========================
   // TIMER
+  // =========================
   let timerSeconds = 90;
   let timerInterval = null;
 
@@ -206,7 +240,7 @@
   function openPanel(){ panel.classList.add("open"); backdrop.classList.add("show"); }
   function closePanel(){ panel.classList.remove("open"); backdrop.classList.remove("show"); }
 
-  fab.addEventListener("click", (e) => {
+  fab.addEventListener("click", () => {
     if (moved) { moved = false; return; }
     openPanel();
   });
@@ -261,7 +295,6 @@
     function end() {
       if (!dragging) return;
       dragging = false;
-
       const rect = fab.getBoundingClientRect();
       localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
     }
@@ -279,6 +312,15 @@
 </script>
 
 <style>
+  .gif-frame{ width:100%; }
+  .exercise-gif{
+    width:100%;
+    height:180px;
+    object-fit:contain;
+    background:#f3f4f6;
+    border-radius:12px;
+  }
+
   .tt-fab{
     position: fixed;
     right: 16px;
@@ -332,5 +374,21 @@
     text-align: center;
     letter-spacing: 1px;
   }
+
+  .tt-toast{
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: 10px 14px;
+    border-radius: 12px;
+    color: #fff;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    z-index: 10000;
+  }
+  .tt-toast.show{ opacity: 1; }
 </style>
 {% endblock %}
