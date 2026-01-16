@@ -356,66 +356,39 @@ def treino_detalhado(id):
     # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
-@app.route('/treino/<id>/editar', methods=['GET', 'POST'])
+@app.route("/treino/<id>/editar", methods=["GET"])
 @login_required
 def editar_treino(id):
-    if request.method == "POST":
-        for field, value in request.form.items():
+    usuario_id = session["usuario_id"]
 
-            # Atualizar carga
-            if field.startswith("carga_"):
-                te_id = field.replace("carga_", "")
+    treino = supabase.table("treinos") \
+        .select("*") \
+        .eq("id", id) \
+        .eq("usuario_id", usuario_id) \
+        .single() \
+        .execute().data
 
-                carga_raw = (value or "").strip()
-                carga = None
-                if carga_raw != "":
-                    carga = float(carga_raw.replace(",", "."))
+    if not treino:
+        abort(404)
 
-                supabase.table("treinos_exercicios").update({
-                    "carga": carga
-                }).eq("id", te_id).eq("treino_id", id).execute()
+    associados = supabase.table("treinos_exercicios") \
+        .select("id, carga, repeticoes, comentario, exercicios(nome, gif, grupo)") \
+        .eq("treino_id", id) \
+        .execute().data or []
 
-            # Atualizar repetições (se existir no form)
-            elif field.startswith("repeticoes_"):
-                te_id = field.replace("repeticoes_", "")
-
-                reps_raw = (value or "").strip()
-                repeticoes = None
-                if reps_raw != "":
-                    repeticoes = int(reps_raw)
-
-                supabase.table("treinos_exercicios").update({
-                    "repeticoes": repeticoes
-                }).eq("id", te_id).eq("treino_id", id).execute()
-
-            # Atualizar comentário
-            elif field.startswith("comentario_"):
-                te_id = field.replace("comentario_", "")
-                comentario = (value or "").strip() or None
-
-                supabase.table("treinos_exercicios").update({
-                    "comentario": comentario
-                }).eq("id", te_id).eq("treino_id", id).execute()
-
-        # Se for requisição AJAX, não recarrega a página
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
-            return jsonify({"ok": True})
-
-        return redirect(url_for("editar_treino", id=id))
-
-    # -------- GET --------
-    treino = supabase.table("treinos").select("*").eq("id", id).single().execute().data
-
-    exercicios = supabase.table("treinos_exercicios") \
-        .select("*, exercicios!fk_exercicio(nome, gif)") \
-        .eq("treino_id", id).execute().data
+    # normaliza join
+    for a in associados:
+        ex = a.get("exercicios")
+        if isinstance(ex, list):
+            a["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            a["exercicios"] = {}
 
     return render_template(
         "editar_treino.html",
         treino=treino,
-        associados=exercicios
+        associados=associados
     )
-
 
 def assert_sessao_owner(sessao_id: str):
     """
@@ -752,6 +725,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
