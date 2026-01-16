@@ -6,12 +6,12 @@
   <h3 class="mb-0">Editar treino</h3>
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
+
 <div class="d-flex gap-2 flex-wrap mb-3">
   <a href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="btn btn-purple btn-sm">
     ➕ Adicionar Exercício
   </a>
 </div>
-
 
 {% if associados and associados|length > 0 %}
   <div class="row">
@@ -45,9 +45,15 @@
           <textarea class="form-control" rows="2" data-field="comentario" placeholder="Opcional">{{ a.comentario or '' }}</textarea>
         </div>
 
-        <div class="d-flex justify-content-between gap-2 mt-3">
-          <button type="button" class="btn btn-success btn-sm tt-save">💾 Salvar</button>
-          <a href="{{ url_for('remover_exercicio', id=a.id) }}" class="btn btn-danger btn-sm">🗑 Remover</a>
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-success btn-sm flex-fill tt-save">💾 Salvar</button>
+
+          <form method="POST"
+                action="{{ url_for('remover_exercicio', id=a.id) }}"
+                onsubmit="return confirm('Remover este exercício do treino?')"
+                class="flex-fill">
+            <button type="submit" class="btn btn-danger btn-sm w-100">🗑 Remover</button>
+          </form>
         </div>
 
       </div>
@@ -122,4 +128,3 @@
   });
 </script>
 {% endblock %}
-
