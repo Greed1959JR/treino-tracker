@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Detalhe do Treino · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
+    <small class="text-muted">
+      Treino realizado em {{ sessao.iniciado_em }}
+    </small>
+  </div>
+
+  <a href="{{ url_for('historico') }}" class="btn btn-outline-secondary btn-sm">
+    ← Voltar
+  </a>
+</div>
+
+{% if sessao.observacao %}
+  <div class="alert alert-secondary">
+    <strong>Observação:</strong> {{ sessao.observacao }}
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  {% for it in itens %}
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card border-0 shadow-sm p-3 h-100">
+        <div class="fw-semibold mb-1">
+          {{ it.exercicios.get('nome', '-') }}
+        </div>
+
+        <div class="text-muted small mb-2">
+          {{ it.exercicios.get('grupo', '-') }}
+        </div>
+
+        <div><strong>Carga:</strong> {{ it.carga or '-' }}</div>
+        <div><strong>Repetições:</strong> {{ it.repeticoes or '-' }}</div>
+        <div><strong>Comentário:</strong> {{ it.comentario or '-' }}</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
