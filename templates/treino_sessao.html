@@ -2,34 +2,17 @@
 {% block title %}Treino em andamento · Treino Tracker{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <div>
-    <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
-    <small class="text-muted">Sessão em andamento</small>
-  </div>
-  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
-</div>
+<h3 class="fw-semibold mb-3">{{ treino.nome }}</h3>
 
 <div class="row g-3">
   {% for it in itens %}
   <div class="col-12 col-md-6 col-lg-4">
     <div class="card border-0 shadow-sm p-3" data-sxe="{{ it.id }}">
-      <div class="fw-semibold mb-2">{{ it.exercicios.get('nome', '-') }}</div>
+      <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
 
-      <div class="mb-2">
-        <label class="form-label small">Carga</label>
-        <input class="form-control" data-field="carga" value="{{ it.carga or '' }}">
-      </div>
-
-      <div class="mb-2">
-        <label class="form-label small">Repetições</label>
-        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}">
-      </div>
-
-      <div class="mb-2">
-        <label class="form-label small">Comentário</label>
-        <input class="form-control" data-field="comentario" value="{{ it.comentario or '' }}">
-      </div>
+      <input class="form-control mb-2" data-field="carga" placeholder="Carga" value="{{ it.carga or '' }}">
+      <input class="form-control mb-2" type="number" data-field="repeticoes" placeholder="Reps" value="{{ it.repeticoes or '' }}">
+      <input class="form-control mb-2" data-field="comentario" placeholder="Comentário" value="{{ it.comentario or '' }}">
 
       <button class="btn btn-success btn-sm w-100 tt-save">💾 Salvar</button>
       <button class="btn btn-outline-danger btn-sm w-100 mt-2 tt-remove">🗑 Remover</button>
@@ -38,45 +21,26 @@
   {% endfor %}
 </div>
 
-<form method="POST" action="{{ url_for('finalizar_sessao', sessao_id=sessao.id) }}" class="mt-4">
-  <div class="card border-0 shadow-sm p-3">
-    <label class="form-label fw-semibold">Observação do treino</label>
-    <textarea class="form-control" name="observacao" rows="2"></textarea>
-    <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
-  </div>
-</form>
+<!-- BOTÃO TIMER SEMPRE VISÍVEL -->
+<button id="ttTimerFab"
+        style="
+          position:fixed;
+          right:20px;
+          bottom:20px;
+          width:56px;
+          height:56px;
+          border-radius:50%;
+          background:#6f42c1;
+          color:#fff;
+          font-size:22px;
+          border:none;
+          z-index:9999;">
+  ⏱️
+</button>
 
 <script>
-function ttToast(msg, error=false){
-  alert(msg);
-}
-
-async function salvar(card){
-  const id = card.dataset.sxe;
-  const data = {
-    carga: card.querySelector('[data-field="carga"]').value,
-    repeticoes: card.querySelector('[data-field="repeticoes"]').value,
-    comentario: card.querySelector('[data-field="comentario"]').value
-  };
-
-  await fetch(`/sessao_exercicio/${id}/atualizar`, {
-    method: "POST",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify(data)
-  });
-}
-
-async function remover(card){
-  const id = card.dataset.sxe;
-  if (!confirm("Remover exercício?")) return;
-
-  const r = await fetch(`/sessao_exercicio/${id}/remover`, { method: "POST" });
-  if (r.ok) card.remove();
-}
-
-document.addEventListener("click", e=>{
-  if (e.target.classList.contains("tt-save")) salvar(e.target.closest("[data-sxe]"));
-  if (e.target.classList.contains("tt-remove")) remover(e.target.closest("[data-sxe]"));
-});
+document.getElementById("ttTimerFab").onclick = () => {
+  alert("Timer OK (próximo passo: painel)");
+};
 </script>
 {% endblock %}
