@@ -442,11 +442,13 @@ def editar_treino(id):
     if not treino:
         abort(404)
 
+    # ✅ força o relacionamento certo (evita PGRST201)
     associados = supabase.table("treinos_exercicios") \
-        .select("id, carga, repeticoes, comentario, exercicios(nome, gif, grupo)") \
+        .select("id, carga, repeticoes, comentario, exercicios!fk_exercicio(nome, gif, grupo)") \
         .eq("treino_id", id) \
         .execute().data or []
 
+    # normaliza o join pra sempre virar dict
     for a in associados:
         ex = a.get("exercicios")
         if isinstance(ex, list):
@@ -455,7 +457,6 @@ def editar_treino(id):
             a["exercicios"] = {}
 
     return render_template("editar_treino.html", treino=treino, associados=associados)
-
 
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
@@ -499,17 +500,37 @@ def iniciar_treino(treino_id):
 def treino_em_andamento(sessao_id):
     assert_sessao_owner(sessao_id)
 
-    sessao = supabase.table("treino_sessoes").select("*").eq("id", sessao_id).single().execute().data
-    treino = supabase.table("treinos").select("*").eq("id", sessao["treino_id"]).single().execute().data
+    sessao = supabase.table("treino_sessoes") \
+        .select("*") \
+        .eq("id", sessao_id) \
+        .single() \
+        .execute().data
 
+    if not sessao:
+        abort(404)
+
+    treino = supabase.table("treinos") \
+        .select("*") \
+        .eq("id", sessao["treino_id"]) \
+        .single() \
+        .execute().data
+
+    # ✅ força FK certa aqui também
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("*, exercicios(nome, gif, grupo)") \
+        .select("id, carga, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
 
-    return render_template("treino_sessao.html", sessao=sessao, treino=treino, itens=itens)
+    # normaliza o join
+    for it in itens:
+        ex = it.get("exercicios")
+        if isinstance(ex, list):
+            it["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            it["exercicios"] = {}
 
+    return render_template("treino_sessao.html", sessao=sessao, treino=treino, itens=itens)
 
 @app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
 @login_required
@@ -744,6 +765,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
