@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify
+from datetime import datetime, timezone
 
 from supabase_client import supabase
 import os
@@ -225,10 +226,10 @@ def iniciar_treino(treino_id):
         .select("id") \
         .eq("usuario_id", usuario_id) \
         .eq("treino_id", treino_id) \
-        .is_("finalizado_em", None) \
+        .is_("finalizado_em", "null") \
         .order("iniciado_em", desc=True) \
         .limit(1) \
-        .execute().data
+        .execute().data or []
 
     if aberta:
         return redirect(url_for("treino_em_andamento", sessao_id=aberta[0]["id"]))
@@ -267,7 +268,9 @@ def iniciar_treino(treino_id):
         supabase.table("treino_sessao_exercicios").insert(inserts).execute()
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
- 
+
+
+
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
     if request.method == "POST":
@@ -815,6 +818,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
