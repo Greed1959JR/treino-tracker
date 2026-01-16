@@ -6,6 +6,15 @@ import os
 from functools import wraps
 from flask import session, redirect, url_for
 
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from reportlab.lib.units import cm
+from reportlab.lib.utils import ImageReader
+from io import BytesIO
+from PIL import Image
+import requests
+import datetime
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -214,6 +223,100 @@ def remover_exercicio(id):
         .execute()
 
     return redirect(url_for("editar_treino", id=treino_id))
+
+@app.route("/treino/<treino_id>/exportar_pdf")
+@login_required
+def exportar_treino_pdf(treino_id):
+    treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
+
+    itens = (
+        supabase
+        .table("treinos_exercicios")
+        .select("carga,repeticoes,comentario, exercicios(nome,grupo,gif)")
+        .eq("treino_id", treino_id)
+        .execute()
+        .data
+    )
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    width, height = A4
+
+    y = height - 2*cm
+
+    # ===== CABEÇALHO =====
+    pdf.setFont("Helvetica-Bold", 18)
+    pdf.drawString(2*cm, y, treino["nome"])
+    y -= 0.8*cm
+
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(2*cm, y, f"Exportado em {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}")
+    y -= 1.2*cm
+
+    # ===== EXERCÍCIOS =====
+    for item in itens:
+        if y < 5*cm:
+            pdf.showPage()
+            y = height - 2*cm
+
+        ex = item["exercicios"]
+
+        # Nome
+        pdf.setFont("Helvetica-Bold", 14)
+        pdf.drawString(2*cm, y, ex["nome"])
+        y -= 0.5*cm
+
+        pdf.setFont("Helvetica", 10)
+        pdf.drawString(2*cm, y, f"Grupo: {ex.get('grupo','-')}")
+        y -= 0.4*cm
+
+        # ===== IMAGEM =====
+        if ex.get("gif"):
+            try:
+                img_data = requests.get(ex["gif"], timeout=5).content
+                img = Image.open(BytesIO(img_data))
+
+                # se for GIF, pega só o primeiro frame
+                if getattr(img, "is_animated", False):
+                    img.seek(0)
+
+                img = img.convert("RGB")
+                img.thumbnail((8*cm, 8*cm))
+                pdf.drawImage(
+                    ImageReader(img),
+                    2*cm,
+                    y - img.height*0.75,
+                    width=img.width*0.75,
+                    height=img.height*0.75
+                )
+                y -= img.height*0.75 + 0.5*cm
+            except Exception:
+                y -= 0.3*cm
+
+        # ===== DADOS =====
+        pdf.setFont("Helvetica", 11)
+        pdf.drawString(2*cm, y, f"Carga: {item.get('carga') or '-'}")
+        y -= 0.4*cm
+
+        pdf.drawString(2*cm, y, f"Repetições: {item.get('repeticoes') or '-'}")
+        y -= 0.4*cm
+
+        if item.get("comentario"):
+            pdf.drawString(2*cm, y, f"Obs: {item['comentario']}")
+            y -= 0.4*cm
+
+        y -= 0.8*cm
+
+    pdf.save()
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name=f"{treino['nome']}.pdf",
+        mimetype="application/pdf"
+    )
+
 
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
@@ -834,6 +937,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
