@@ -11,26 +11,6 @@
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
-<!-- TIMER -->
-<div class="card border-0 shadow-sm mb-3 p-3">
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div class="fw-semibold">⏱️ Descanso</div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(60)">60s</button>
-      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(90)">90s</button>
-      <button class="btn btn-outline-purple btn-sm" onclick="setTimer(120)">120s</button>
-    </div>
-  </div>
-
-  <div class="mt-2 d-flex justify-content-between align-items-center">
-    <div style="font-size: 28px; font-weight: 800;" id="timerView">01:30</div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-success btn-sm" onclick="startTimer()">Iniciar</button>
-      <button class="btn btn-outline-secondary btn-sm" onclick="resetTimer()">Reset</button>
-    </div>
-  </div>
-</div>
-
 <!-- LISTA DE EXERCÍCIOS -->
 <div class="row g-3">
   {% for it in itens %}
@@ -75,6 +55,44 @@
     <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
   </div>
 </form>
+
+<!-- =========================
+     TIMER FLOAT (FAB + MODAL)
+========================= -->
+
+<!-- Botão flutuante -->
+<button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">
+  ⏱️
+</button>
+
+<!-- Backdrop -->
+<div class="tt-backdrop" id="ttTimerBackdrop"></div>
+
+<!-- Painel/Modal -->
+<div class="tt-timer-panel" id="ttTimerPanel" role="dialog" aria-modal="true" aria-label="Timer de descanso">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="fw-semibold">⏱️ Descanso</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="ttTimerClose">✕</button>
+  </div>
+
+  <div class="tt-timer-time" id="timerView">01:30</div>
+
+  <div class="d-flex gap-2 mt-2">
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn60">60s</button>
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn90">90s</button>
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn120">120s</button>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    <button class="btn btn-success btn-sm flex-fill" type="button" id="ttStart">Iniciar</button>
+    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttPause">Pausar</button>
+    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttReset">Reset</button>
+  </div>
+
+  <div class="text-muted small mt-2">
+    Dica: deixa o timer no canto pra não atrapalhar os exercícios.
+  </div>
+</div>
 
 <script>
   // Toast simples
@@ -135,7 +153,9 @@
     salvarCard(card);
   });
 
-  // TIMER
+  // =========================
+  // TIMER (no painel)
+  // =========================
   let timerSeconds = 90;
   let timerInterval = null;
 
@@ -145,7 +165,8 @@
     return `${m}:${r}`;
   }
   function renderTimer(){
-    document.getElementById("timerView").textContent = fmt(timerSeconds);
+    const el = document.getElementById("timerView");
+    if (el) el.textContent = fmt(timerSeconds);
   }
   function setTimer(s){
     timerSeconds = s;
@@ -165,12 +186,112 @@
       }
     }, 1000);
   }
-  function resetTimer(){
+  function pauseTimer(){
     clearInterval(timerInterval);
     timerInterval = null;
+  }
+  function resetTimer(){
+    pauseTimer();
     timerSeconds = 90;
     renderTimer();
   }
+
+  // Botões do painel
+  document.getElementById("btn60").addEventListener("click", ()=>setTimer(60));
+  document.getElementById("btn90").addEventListener("click", ()=>setTimer(90));
+  document.getElementById("btn120").addEventListener("click", ()=>setTimer(120));
+  document.getElementById("ttStart").addEventListener("click", startTimer);
+  document.getElementById("ttPause").addEventListener("click", pauseTimer);
+  document.getElementById("ttReset").addEventListener("click", resetTimer);
+
+  // =========================
+  // ABRIR/FECHAR PAINEL
+  // =========================
+  const fab = document.getElementById("ttTimerFab");
+  const panel = document.getElementById("ttTimerPanel");
+  const backdrop = document.getElementById("ttTimerBackdrop");
+  const closeBtn = document.getElementById("ttTimerClose");
+
+  function openPanel(){
+    panel.classList.add("open");
+    backdrop.classList.add("show");
+  }
+  function closePanel(){
+    panel.classList.remove("open");
+    backdrop.classList.remove("show");
+  }
+
+  fab.addEventListener("click", openPanel);
+  closeBtn.addEventListener("click", closePanel);
+  backdrop.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e)=> {
+    if (e.key === "Escape") closePanel();
+  });
+
+  // Inicial
   renderTimer();
 </script>
+
+<style>
+  /* Timer floating UI (pode depois mover pro style.css se quiser) */
+  .tt-fab{
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 999px;
+    border: none;
+    background: var(--tt-purple);
+    color: #fff;
+    font-size: 22px;
+    box-shadow: 0 16px 30px rgba(0,0,0,.18);
+    z-index: 9998;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tt-fab:active{ transform: translateY(1px); }
+
+  .tt-backdrop{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    z-index: 9997;
+  }
+  .tt-backdrop.show{
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .tt-timer-panel{
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(18px);
+    width: min(420px, calc(100% - 24px));
+    background: #fff;
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 20px 40px rgba(0,0,0,.22);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 9999;
+  }
+  .tt-timer-panel.open{
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .tt-timer-time{
+    font-size: 34px;
+    font-weight: 900;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+</style>
 {% endblock %}
