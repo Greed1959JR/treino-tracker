@@ -1,65 +1,90 @@
 {% extends "base.html" %}
-{% block title %}Criar treino · Treino Tracker{% endblock %}
+{% block title %}Criar treino por grupos · Treino Tracker{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <div>
-    <h3 class="mb-1 fw-semibold">Criar treino</h3>
-    <div class="text-muted">Grupos: {{ grupos | join(', ') }}</div>
+    <h3 class="mb-0 fw-semibold">Criar treino por grupos</h3>
+    <small class="text-muted">Toque nos cards para selecionar</small>
   </div>
-  <a href="{{ url_for('grupos') }}" class="btn btn-outline-secondary">← Voltar</a>
+  <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
-<form method="POST">
-  <div class="mb-4">
+<form method="POST" action="{{ url_for('criar_treino_grupos') }}">
+  <div class="mb-3">
     <label class="form-label fw-semibold">Nome do treino</label>
-    <input type="text" name="nome_treino" class="form-control" required placeholder="Ex: SEG - Peito + Tríceps">
+    <input class="form-control" name="nome_treino" placeholder="Ex: Sexta — Full body" required>
   </div>
 
   <div class="row g-3">
-    {% for ex in exercicios %}
-      <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
-        <div class="card h-100 border-0 shadow-sm">
-
-          {# ==== GIF: aceita URL do Supabase ou arquivo local ==== #}
-          {% set gif = ex['gif'] %}
-          <div class="gif-frame m-3">
-            {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-              <img src="{{ gif }}" alt="GIF de {{ ex['nome'] }}" class="exercise-gif">
-            {% else %}
-              <img src="{{ url_for('static', filename=gif.replace('static/', '') if gif else '') }}" alt="GIF de {{ ex['nome'] }}" class="exercise-gif">
-            {% endif %}
-          </div>
-
-          <div class="card-body pt-0">
-            <div class="form-check mb-2">
-              <input class="form-check-input" type="checkbox" name="exercicios" value="{{ ex['id'] }}" id="ex_{{ ex['id'] }}">
-              <label class="form-check-label fw-semibold" for="ex_{{ ex['id'] }}">{{ ex['nome'] }}</label>
-            </div>
-
-            <div class="mb-2">
-              <label class="form-label small mb-1">Carga (peso)</label>
-              <input type="text" name="carga_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Ex: 20">
-            </div>
-
-            <div class="mb-2">
-              <label class="form-label small mb-1">Repetições</label>
-              <input type="number" name="reps_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Ex: 12">
-            </div>
-
-            <div>
-              <label class="form-label small mb-1">Comentário</label>
-              <input type="text" name="comentario_{{ ex['id'] }}" class="form-control form-control-sm" placeholder="Opcional">
-            </div>
-          </div>
-        </div>
+    {% for g in grupos %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <input class="tt-check" type="checkbox" id="grp_{{ loop.index }}" name="grupos" value="{{ g }}">
+        <label class="tt-card" for="grp_{{ loop.index }}">
+          <span class="tt-title">{{ g }}</span>
+          <span class="tt-mark">✓</span>
+        </label>
       </div>
     {% endfor %}
   </div>
 
-  <div class="mt-4 d-flex gap-2 flex-wrap">
-    <button type="submit" class="btn btn-success">Salvar Treino</button>
-    <a href="{{ url_for('grupos') }}" class="btn btn-outline-secondary">Voltar</a>
-  </div>
+  <button class="btn btn-purple w-100 mt-4">Criar treino</button>
 </form>
+
+<style>
+  .tt-check{
+    position:absolute;
+    opacity:0;
+    pointer-events:none;
+  }
+  .tt-card{
+    width:100%;
+    min-height:86px;
+    border-radius:16px;
+    border: 1px solid rgba(0,0,0,.10);
+    background:#fff;
+    box-shadow: 0 14px 26px rgba(0,0,0,.06);
+    padding: 14px 12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    font-weight:800;
+    cursor:pointer;
+    user-select:none;
+    position:relative;
+    transition: transform .08s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .tt-card:active{ transform: scale(.985); }
+  .tt-title{ font-size: 14px; }
+
+  .tt-mark{
+    position:absolute;
+    top:10px;
+    right:10px;
+    width:26px;
+    height:26px;
+    border-radius:999px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:900;
+    background: rgba(111,66,193,.12);
+    color:#6f42c1;
+    opacity:0;
+    transform: scale(.9);
+    transition: opacity .12s ease, transform .12s ease;
+  }
+
+  /* quando checkbox está marcado, estiliza o label (card) */
+  .tt-check:checked + .tt-card{
+    border-color: #6f42c1;
+    box-shadow: 0 18px 35px rgba(111,66,193,.20);
+    background: linear-gradient(0deg, rgba(111,66,193,.08), rgba(111,66,193,.08)), #fff;
+  }
+  .tt-check:checked + .tt-card .tt-mark{
+    opacity: 1;
+    transform: scale(1);
+  }
+</style>
 {% endblock %}
