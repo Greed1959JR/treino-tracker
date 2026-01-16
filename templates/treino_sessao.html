@@ -7,42 +7,32 @@
     <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
     <small class="text-muted">Sessão em andamento</small>
   </div>
-
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
-<!-- LISTA DE EXERCÍCIOS -->
 <div class="row g-3">
   {% for it in itens %}
   <div class="col-12 col-md-6 col-lg-4">
     <div class="card border-0 shadow-sm p-3" data-sxe="{{ it.id }}">
-      <div class="gif-frame mb-2">
-        {% set gif = it.exercicios.gif %}
-        {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-          <img src="{{ gif }}" alt="{{ it.exercicios.nome }}" class="exercise-gif">
-        {% else %}
-          <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ it.exercicios.nome }}" class="exercise-gif">
-        {% endif %}
-      </div>
-
-      <div class="fw-semibold mb-2">{{ it.exercicios.nome }}</div>
+      <div class="fw-semibold mb-2">{{ it.exercicios.get('nome', '-') }}</div>
 
       <div class="mb-2">
-        <label class="form-label small mb-1">Carga</label>
-        <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
+        <label class="form-label small">Carga</label>
+        <input class="form-control" data-field="carga" value="{{ it.carga or '' }}">
       </div>
 
       <div class="mb-2">
-        <label class="form-label small mb-1">Repetições</label>
-        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
+        <label class="form-label small">Repetições</label>
+        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}">
       </div>
 
       <div class="mb-2">
-        <label class="form-label small mb-1">Comentário</label>
-        <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
+        <label class="form-label small">Comentário</label>
+        <input class="form-control" data-field="comentario" value="{{ it.comentario or '' }}">
       </div>
 
-      <button class="btn btn-success btn-sm w-100 tt-save">✅ Salvar</button>
+      <button class="btn btn-success btn-sm w-100 tt-save">💾 Salvar</button>
+      <button class="btn btn-outline-danger btn-sm w-100 mt-2 tt-remove">🗑 Remover</button>
     </div>
   </div>
   {% endfor %}
@@ -50,325 +40,43 @@
 
 <form method="POST" action="{{ url_for('finalizar_sessao', sessao_id=sessao.id) }}" class="mt-4">
   <div class="card border-0 shadow-sm p-3">
-    <label class="form-label fw-semibold">Observação do treino (opcional)</label>
-    <textarea class="form-control" name="observacao" rows="2" placeholder="Ex: Treino pesado, ombro incomodou..."></textarea>
+    <label class="form-label fw-semibold">Observação do treino</label>
+    <textarea class="form-control" name="observacao" rows="2"></textarea>
     <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
   </div>
 </form>
 
-<!-- =========================
-     TIMER FLOAT (FAB + MODAL)
-========================= -->
-
-<!-- Botão flutuante -->
-<button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">
-  ⏱️
-</button>
-
-<!-- Backdrop -->
-<div class="tt-backdrop" id="ttTimerBackdrop"></div>
-
-<!-- Painel/Modal -->
-<div class="tt-timer-panel" id="ttTimerPanel" role="dialog" aria-modal="true" aria-label="Timer de descanso">
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="fw-semibold">⏱️ Descanso</div>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="ttTimerClose">✕</button>
-  </div>
-
-  <div class="tt-timer-time" id="timerView">01:30</div>
-
-  <div class="d-flex gap-2 mt-2">
-    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn60">60s</button>
-    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn90">90s</button>
-    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn120">120s</button>
-  </div>
-
-  <div class="d-flex gap-2 mt-3">
-    <button class="btn btn-success btn-sm flex-fill" type="button" id="ttStart">Iniciar</button>
-    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttPause">Pausar</button>
-    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttReset">Reset</button>
-  </div>
-
-  <div class="text-muted small mt-2">
-    Dica: deixa o timer no canto pra não atrapalhar os exercícios.
-  </div>
-</div>
-
 <script>
-  // Toast simples
-  function ttToast(msg, isError=false) {
-    let el = document.querySelector('.tt-toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'tt-toast';
-      document.body.appendChild(el);
-    }
-    el.textContent = msg;
-    el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
-    el.classList.add('show');
-    setTimeout(() => el.classList.remove('show'), 1400);
-  }
+function ttToast(msg, error=false){
+  alert(msg);
+}
 
-  // Salvar exercicio da sessao (AJAX)
-  async function salvarCard(card) {
-    const sxe = card.dataset.sxe;
-    const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
-    const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
-    const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
+async function salvar(card){
+  const id = card.dataset.sxe;
+  const data = {
+    carga: card.querySelector('[data-field="carga"]').value,
+    repeticoes: card.querySelector('[data-field="repeticoes"]').value,
+    comentario: card.querySelector('[data-field="comentario"]').value
+  };
 
-    const btn = card.querySelector('.tt-save');
-    const old = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "Salvando...";
-
-    try {
-      const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
-        method: "POST",
-        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
-        credentials: "same-origin",
-        body: JSON.stringify({ carga, repeticoes, comentario })
-      });
-
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) {
-        console.error(data);
-        ttToast("Erro ao salvar", true);
-      } else {
-        ttToast("✅ Salvo!");
-      }
-    } catch(e) {
-      console.error(e);
-      ttToast("Erro ao salvar", true);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old;
-    }
-  }
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".tt-save");
-    if (!btn) return;
-    const card = btn.closest("[data-sxe]");
-    if (!card) return;
-    salvarCard(card);
+  await fetch(`/sessao_exercicio/${id}/atualizar`, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(data)
   });
+}
 
-  // =========================
-  // TIMER (no painel)
-  // =========================
-  let timerSeconds = 90;
-  let timerInterval = null;
+async function remover(card){
+  const id = card.dataset.sxe;
+  if (!confirm("Remover exercício?")) return;
 
-  function fmt(s){
-    const m = String(Math.floor(s/60)).padStart(2,'0');
-    const r = String(s%60).padStart(2,'0');
-    return `${m}:${r}`;
-  }
-  function renderTimer(){
-    const el = document.getElementById("timerView");
-    if (el) el.textContent = fmt(timerSeconds);
-  }
-  function setTimer(s){
-    timerSeconds = s;
-    renderTimer();
-  }
-  function startTimer(){
-    if (timerInterval) return;
-    timerInterval = setInterval(()=>{
-      timerSeconds--;
-      renderTimer();
-      if (timerSeconds <= 0){
-        clearInterval(timerInterval);
-        timerInterval = null;
-        timerSeconds = 0;
-        renderTimer();
-        ttToast("⏱️ Descanso acabou!");
-      }
-    }, 1000);
-  }
-  function pauseTimer(){
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
-  function resetTimer(){
-    pauseTimer();
-    timerSeconds = 90;
-    renderTimer();
-  }
+  const r = await fetch(`/sessao_exercicio/${id}/remover`, { method: "POST" });
+  if (r.ok) card.remove();
+}
 
-  // Botões do painel
-  document.getElementById("btn60").addEventListener("click", ()=>setTimer(60));
-  document.getElementById("btn90").addEventListener("click", ()=>setTimer(90));
-  document.getElementById("btn120").addEventListener("click", ()=>setTimer(120));
-  document.getElementById("ttStart").addEventListener("click", startTimer);
-  document.getElementById("ttPause").addEventListener("click", pauseTimer);
-  document.getElementById("ttReset").addEventListener("click", resetTimer);
-
-  // =========================
-  // ABRIR/FECHAR PAINEL
-  // =========================
-  const fab = document.getElementById("ttTimerFab");
-  const panel = document.getElementById("ttTimerPanel");
-  const backdrop = document.getElementById("ttTimerBackdrop");
-  const closeBtn = document.getElementById("ttTimerClose");
-
-  function openPanel(){
-    panel.classList.add("open");
-    backdrop.classList.add("show");
-  }
-  function closePanel(){
-    panel.classList.remove("open");
-    backdrop.classList.remove("show");
-  }
-
-  fab.addEventListener("click", openPanel);
-  closeBtn.addEventListener("click", closePanel);
-  backdrop.addEventListener("click", closePanel);
-  document.addEventListener("keydown", (e)=> {
-    if (e.key === "Escape") closePanel();
-  });
-
-  // Inicial
-  renderTimer();
+document.addEventListener("click", e=>{
+  if (e.target.classList.contains("tt-save")) salvar(e.target.closest("[data-sxe]"));
+  if (e.target.classList.contains("tt-remove")) remover(e.target.closest("[data-sxe]"));
+});
 </script>
-<script>
-  // ===== FAB DRAGGABLE (salva posição no localStorage) =====
-  (function () {
-    const fab = document.getElementById("ttTimerFab");
-    if (!fab) return;
-
-    // restaura posição
-    const saved = localStorage.getItem("tt_fab_pos");
-    if (saved) {
-      try {
-        const { x, y } = JSON.parse(saved);
-        fab.style.left = x + "px";
-        fab.style.top = y + "px";
-        fab.style.right = "auto";
-        fab.style.bottom = "auto";
-      } catch {}
-    }
-
-    let dragging = false;
-    let offsetX = 0, offsetY = 0;
-    let moved = false;
-
-    function start(e) {
-      dragging = true;
-      moved = false;
-      const rect = fab.getBoundingClientRect();
-      const p = e.touches ? e.touches[0] : e;
-
-      offsetX = p.clientX - rect.left;
-      offsetY = p.clientY - rect.top;
-
-      fab.style.left = rect.left + "px";
-      fab.style.top = rect.top + "px";
-      fab.style.right = "auto";
-      fab.style.bottom = "auto";
-      fab.style.position = "fixed";
-    }
-
-    function move(e) {
-      if (!dragging) return;
-      moved = true;
-      const p = e.touches ? e.touches[0] : e;
-
-      const x = Math.min(window.innerWidth - 56, Math.max(0, p.clientX - offsetX));
-      const y = Math.min(window.innerHeight - 56, Math.max(0, p.clientY - offsetY));
-
-      fab.style.left = x + "px";
-      fab.style.top = y + "px";
-    }
-
-    function end() {
-      if (!dragging) return;
-      dragging = false;
-
-      const rect = fab.getBoundingClientRect();
-      localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
-    }
-
-    // Evita abrir o timer se foi arrasto
-    fab.addEventListener("click", (e) => {
-      if (moved) {
-        e.preventDefault();
-        e.stopPropagation();
-        moved = false;
-      }
-    }, true);
-
-    fab.addEventListener("mousedown", start);
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", end);
-
-    fab.addEventListener("touchstart", start, { passive: true });
-    window.addEventListener("touchmove", move, { passive: true });
-    window.addEventListener("touchend", end);
-  })();
-</script>
-
-<style>
-  /* Timer floating UI (pode depois mover pro style.css se quiser) */
-  .tt-fab{
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    width: 56px;
-    height: 56px;
-    border-radius: 999px;
-    border: none;
-    background: var(--tt-purple);
-    color: #fff;
-    font-size: 22px;
-    box-shadow: 0 16px 30px rgba(0,0,0,.18);
-    z-index: 9998;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .tt-fab:active{ transform: translateY(1px); }
-
-  .tt-backdrop{
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.25);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .18s ease;
-    z-index: 9997;
-  }
-  .tt-backdrop.show{
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .tt-timer-panel{
-    position: fixed;
-    left: 50%;
-    bottom: 84px;
-    transform: translateX(-50%) translateY(18px);
-    width: min(420px, calc(100% - 24px));
-    background: #fff;
-    border-radius: 18px;
-    padding: 14px;
-    box-shadow: 0 20px 40px rgba(0,0,0,.22);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease;
-    z-index: 9999;
-  }
-  .tt-timer-panel.open{
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(-50%) translateY(0);
-  }
-  .tt-timer-time{
-    font-size: 34px;
-    font-weight: 900;
-    text-align: center;
-    letter-spacing: 1px;
-  }
-</style>
 {% endblock %}
-
