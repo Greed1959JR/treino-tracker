@@ -2,7 +2,13 @@
 {% block title %}Treino em andamento · Treino Tracker{% endblock %}
 
 {% block content %}
-<h3 class="fw-semibold mb-3">{{ treino.nome }}</h3>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
+    <small class="text-muted">Sessão em andamento</small>
+  </div>
+  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+</div>
 
 <div class="row g-3">
   {% for it in itens %}
@@ -10,9 +16,20 @@
     <div class="card border-0 shadow-sm p-3" data-sxe="{{ it.id }}">
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
 
-      <input class="form-control mb-2" data-field="carga" placeholder="Carga" value="{{ it.carga or '' }}">
-      <input class="form-control mb-2" type="number" data-field="repeticoes" placeholder="Reps" value="{{ it.repeticoes or '' }}">
-      <input class="form-control mb-2" data-field="comentario" placeholder="Comentário" value="{{ it.comentario or '' }}">
+      <div class="mb-2">
+        <label class="form-label small mb-1">Carga</label>
+        <input class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Repetições</label>
+        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small mb-1">Comentário</label>
+        <input class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
+      </div>
 
       <button class="btn btn-success btn-sm w-100 tt-save">💾 Salvar</button>
       <button class="btn btn-outline-danger btn-sm w-100 mt-2 tt-remove">🗑 Remover</button>
@@ -21,26 +38,299 @@
   {% endfor %}
 </div>
 
-<!-- BOTÃO TIMER SEMPRE VISÍVEL -->
-<button id="ttTimerFab"
-        style="
-          position:fixed;
-          right:20px;
-          bottom:20px;
-          width:56px;
-          height:56px;
-          border-radius:50%;
-          background:#6f42c1;
-          color:#fff;
-          font-size:22px;
-          border:none;
-          z-index:9999;">
-  ⏱️
-</button>
+<form method="POST" action="{{ url_for('finalizar_sessao', sessao_id=sessao.id) }}" class="mt-4">
+  <div class="card border-0 shadow-sm p-3">
+    <label class="form-label fw-semibold">Observação do treino (opcional)</label>
+    <textarea class="form-control" name="observacao" rows="2" placeholder="Ex: Treino pesado, ombro incomodou..."></textarea>
+    <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
+  </div>
+</form>
+
+<!-- FAB TIMER -->
+<button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">⏱️</button>
+<div class="tt-backdrop" id="ttTimerBackdrop"></div>
+
+<div class="tt-timer-panel" id="ttTimerPanel" role="dialog" aria-modal="true" aria-label="Timer de descanso">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="fw-semibold">⏱️ Descanso</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="ttTimerClose">✕</button>
+  </div>
+
+  <div class="tt-timer-time" id="timerView">01:30</div>
+
+  <div class="d-flex gap-2 mt-2">
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn60">60s</button>
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn90">90s</button>
+    <button class="btn btn-outline-purple btn-sm flex-fill" type="button" id="btn120">120s</button>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    <button class="btn btn-success btn-sm flex-fill" type="button" id="ttStart">Iniciar</button>
+    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttPause">Pausar</button>
+    <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttReset">Reset</button>
+  </div>
+
+  <div class="text-muted small mt-2">Arraste o botão ⏱️ pra onde você quiser.</div>
+</div>
 
 <script>
-document.getElementById("ttTimerFab").onclick = () => {
-  alert("Timer OK (próximo passo: painel)");
-};
+  // Toast simples
+  function ttToast(msg, isError=false) {
+    let el = document.querySelector('.tt-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tt-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1400);
+  }
+
+  // salvar (AJAX)
+  async function salvarCard(card) {
+    const sxe = card.dataset.sxe;
+    const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
+    const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
+    const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
+
+    const btn = card.querySelector('.tt-save');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Salvando...";
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
+        credentials: "same-origin",
+        body: JSON.stringify({ carga, repeticoes, comentario })
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao salvar", true);
+      } else {
+        ttToast("✅ Salvo!");
+      }
+    } catch(e) {
+      console.error(e);
+      ttToast("Erro ao salvar", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  // remover (AJAX)
+  async function removerCard(card) {
+    const sxe = card.dataset.sxe;
+    if (!confirm("Remover este exercício da sessão?")) return;
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/remover`, {
+        method: "POST",
+        headers: {"X-Requested-With":"XMLHttpRequest"},
+        credentials: "same-origin"
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        ttToast("Erro ao remover", true);
+        return;
+      }
+      card.remove();
+      ttToast("🗑 Removido");
+    } catch(e) {
+      console.error(e);
+      ttToast("Erro ao remover", true);
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const save = e.target.closest(".tt-save");
+    if (save) return salvarCard(save.closest("[data-sxe]"));
+
+    const rem = e.target.closest(".tt-remove");
+    if (rem) return removerCard(rem.closest("[data-sxe]"));
+  });
+
+  // TIMER
+  let timerSeconds = 90;
+  let timerInterval = null;
+
+  function fmt(s){
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const r = String(s%60).padStart(2,'0');
+    return `${m}:${r}`;
+  }
+  function renderTimer(){
+    const el = document.getElementById("timerView");
+    if (el) el.textContent = fmt(timerSeconds);
+  }
+  function setTimer(s){ timerSeconds = s; renderTimer(); }
+  function startTimer(){
+    if (timerInterval) return;
+    timerInterval = setInterval(()=>{
+      timerSeconds--;
+      renderTimer();
+      if (timerSeconds <= 0){
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerSeconds = 0;
+        renderTimer();
+        ttToast("⏱️ Descanso acabou!");
+      }
+    }, 1000);
+  }
+  function pauseTimer(){ clearInterval(timerInterval); timerInterval = null; }
+  function resetTimer(){ pauseTimer(); timerSeconds = 90; renderTimer(); }
+
+  document.getElementById("btn60").addEventListener("click", ()=>setTimer(60));
+  document.getElementById("btn90").addEventListener("click", ()=>setTimer(90));
+  document.getElementById("btn120").addEventListener("click", ()=>setTimer(120));
+  document.getElementById("ttStart").addEventListener("click", startTimer);
+  document.getElementById("ttPause").addEventListener("click", pauseTimer);
+  document.getElementById("ttReset").addEventListener("click", resetTimer);
+
+  // abrir/fechar painel
+  const fab = document.getElementById("ttTimerFab");
+  const panel = document.getElementById("ttTimerPanel");
+  const backdrop = document.getElementById("ttTimerBackdrop");
+  const closeBtn = document.getElementById("ttTimerClose");
+
+  let moved = false;
+
+  function openPanel(){ panel.classList.add("open"); backdrop.classList.add("show"); }
+  function closePanel(){ panel.classList.remove("open"); backdrop.classList.remove("show"); }
+
+  fab.addEventListener("click", (e) => {
+    if (moved) { moved = false; return; }
+    openPanel();
+  });
+  closeBtn.addEventListener("click", closePanel);
+  backdrop.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e)=> { if (e.key === "Escape") closePanel(); });
+
+  // FAB draggable + salvar posição
+  (function () {
+    const saved = localStorage.getItem("tt_fab_pos");
+    if (saved) {
+      try {
+        const { x, y } = JSON.parse(saved);
+        fab.style.left = x + "px";
+        fab.style.top = y + "px";
+        fab.style.right = "auto";
+        fab.style.bottom = "auto";
+      } catch {}
+    }
+
+    let dragging = false, offsetX = 0, offsetY = 0;
+
+    function start(e) {
+      dragging = true;
+      moved = false;
+
+      const rect = fab.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+
+      offsetX = p.clientX - rect.left;
+      offsetY = p.clientY - rect.top;
+
+      fab.style.left = rect.left + "px";
+      fab.style.top = rect.top + "px";
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+      fab.style.position = "fixed";
+    }
+
+    function move(e) {
+      if (!dragging) return;
+      moved = true;
+
+      const p = e.touches ? e.touches[0] : e;
+      const x = Math.min(window.innerWidth - 56, Math.max(0, p.clientX - offsetX));
+      const y = Math.min(window.innerHeight - 56, Math.max(0, p.clientY - offsetY));
+
+      fab.style.left = x + "px";
+      fab.style.top = y + "px";
+    }
+
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+
+      const rect = fab.getBoundingClientRect();
+      localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
+    }
+
+    fab.addEventListener("mousedown", start);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+
+    fab.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
+    window.addEventListener("touchend", end);
+  })();
+
+  renderTimer();
 </script>
+
+<style>
+  .tt-fab{
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 999px;
+    border: none;
+    background: #6f42c1;
+    color: #fff;
+    font-size: 22px;
+    box-shadow: 0 16px 30px rgba(0,0,0,.18);
+    z-index: 9998;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tt-backdrop{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    z-index: 9997;
+  }
+  .tt-backdrop.show{ opacity: 1; pointer-events: auto; }
+  .tt-timer-panel{
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(18px);
+    width: min(420px, calc(100% - 24px));
+    background: #fff;
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 20px 40px rgba(0,0,0,.22);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 9999;
+  }
+  .tt-timer-panel.open{
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .tt-timer-time{
+    font-size: 34px;
+    font-weight: 900;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+</style>
 {% endblock %}
