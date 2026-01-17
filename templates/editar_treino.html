@@ -14,28 +14,15 @@
 </div>
 
 <div class="alert alert-light border shadow-sm">
-  <div class="fw-semibold">Como ordenar</div>
-  <div class="text-muted small">Segure no ícone ☰ e arraste para cima/baixo. Você também pode usar ↑ ↓.</div>
+  <div class="fw-semibold">Ordenar exercícios</div>
+  <div class="text-muted small">Arraste os cards para reorganizar a ordem.</div>
 </div>
 
 {% if associados and associados|length > 0 %}
-  <!-- Container ordenável -->
   <div id="ttList" class="row" data-treino-id="{{ treino.id }}">
     {% for a in associados %}
     <div class="col-12 col-md-4 mb-4 tt-item" data-te-id="{{ a.id }}" draggable="true">
       <div class="card h-100 p-3 border-0 shadow-sm">
-
-        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-          <div class="d-flex align-items-center gap-2">
-            <span class="tt-handle" title="Arrastar">☰</span>
-            <div class="small text-muted">Ordem: <span class="tt-ordem">{{ loop.index }}</span></div>
-          </div>
-
-          <div class="d-flex gap-1">
-            <button type="button" class="btn btn-outline-secondary btn-sm tt-up" title="Subir">↑</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm tt-down" title="Descer">↓</button>
-          </div>
-        </div>
 
         {% set gif = a.exercicios.gif %}
         <div class="gif-frame mb-3">
@@ -88,7 +75,6 @@
 {% endif %}
 
 <script>
-  // Toast simples
   function ttToast(msg, isError=false) {
     let el = document.querySelector('.tt-toast');
     if (!el) {
@@ -100,13 +86,6 @@
     el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
     el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 1400);
-  }
-
-  function atualizarNumerosOrdem() {
-    document.querySelectorAll('#ttList .tt-item').forEach((item, idx) => {
-      const span = item.querySelector('.tt-ordem');
-      if (span) span.textContent = String(idx + 1);
-    });
   }
 
   async function salvarOrdem() {
@@ -137,7 +116,6 @@
     }
   }
 
-  // Salvar do card (carga/series/reps/comentario)
   async function salvarCard(card) {
     const teId = card.dataset.teId;
 
@@ -175,54 +153,20 @@
     }
   }
 
-  // Clicks
-  document.addEventListener('click', async (e) => {
+  document.addEventListener('click', (e) => {
     const btnSave = e.target.closest('.tt-save');
     if (btnSave) {
       const card = btnSave.closest('.tt-item');
       if (card) salvarCard(card);
-      return;
-    }
-
-    const up = e.target.closest('.tt-up');
-    if (up) {
-      const item = up.closest('.tt-item');
-      const prev = item?.previousElementSibling;
-      if (item && prev) {
-        item.parentNode.insertBefore(item, prev);
-        atualizarNumerosOrdem();
-        await salvarOrdem();
-      }
-      return;
-    }
-
-    const down = e.target.closest('.tt-down');
-    if (down) {
-      const item = down.closest('.tt-item');
-      const next = item?.nextElementSibling;
-      if (item && next) {
-        item.parentNode.insertBefore(next, item);
-        atualizarNumerosOrdem();
-        await salvarOrdem();
-      }
-      return;
     }
   });
 
-  // Drag and drop nativo
+  // Drag and drop no card inteiro
   let draggingEl = null;
 
   document.addEventListener('dragstart', (e) => {
     const item = e.target.closest('.tt-item');
     if (!item) return;
-
-    // só deixa arrastar se começou no handle
-    const onHandle = e.target.closest('.tt-handle');
-    if (!onHandle) {
-      e.preventDefault();
-      return;
-    }
-
     draggingEl = item;
     item.classList.add('tt-dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -233,7 +177,6 @@
     if (!item) return;
     item.classList.remove('tt-dragging');
     draggingEl = null;
-    atualizarNumerosOrdem();
     await salvarOrdem();
   });
 
@@ -255,8 +198,6 @@
       over.parentNode.insertBefore(draggingEl, over);
     }
   });
-
-  atualizarNumerosOrdem();
 </script>
 
 <style>
@@ -269,19 +210,8 @@
     border-radius:12px;
   }
 
-  .tt-handle{
-    cursor: grab;
-    user-select:none;
-    font-size: 18px;
-    line-height: 1;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: rgba(0,0,0,.06);
-  }
-
-  .tt-item.tt-dragging{
-    opacity: .55;
-  }
+  .tt-item{ cursor: grab; }
+  .tt-item.tt-dragging{ opacity: .6; }
 
   .tt-toast{
     position: fixed;
