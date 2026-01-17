@@ -297,6 +297,20 @@ def exportar_treino_pdf(treino_id):
         mimetype="application/pdf"
     )
 
+@app.route("/treino/<treino_id>/reordenar_exercicios", methods=["POST"])
+def reordenar_exercicios_treino(treino_id):
+    data = request.get_json(silent=True) or {}
+    ids = data.get("ids", [])
+
+    if not isinstance(ids, list) or len(ids) == 0:
+        return jsonify({"ok": False, "error": "Lista de ids inválida"}), 400
+
+    # Atualiza ordem 1..N
+    for i, te_id in enumerate(ids, start=1):
+        supabase.table("treinos_exercicios").update({"ordem": i}).eq("id", te_id).eq("treino_id", treino_id).execute()
+
+    return jsonify({"ok": True})
+
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
 def iniciar_treino(treino_id):
@@ -947,6 +961,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
