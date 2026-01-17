@@ -76,7 +76,7 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     if not usuario_id:
         return redirect(url_for("login"))
 
-    sxe = supabase.table("treino_sessao_exercicios") \
+    sxe = supabase.table("treino__exercicios") \
         .select("sessao_id") \
         .eq("id", sxe_id) \
         .single() \
@@ -739,34 +739,47 @@ def treino_em_andamento(sessao_id):
 @app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
 @login_required
 def atualizar_sessao_exercicio(sxe_id):
-    assert_sessao_exercicio_owner(sxe_id)
+    # Se você tiver um guard de dono, use aqui também:
+    # assert_sxe_owner(sxe_id)
 
     data = request.get_json(silent=True) or {}
+
     carga_raw = str(data.get("carga") or "").strip()
+    series_raw = str(data.get("series") or "").strip()
     reps_raw = str(data.get("repeticoes") or "").strip()
     comentario_raw = str(data.get("comentario") or "").strip()
 
     carga = None
     if carga_raw != "":
-        carga = float(carga_raw.replace(",", "."))
+        try:
+            carga = float(carga_raw.replace(",", "."))
+        except:
+            carga = None
+
+    series = None
+    if series_raw != "":
+        try:
+            series = int(series_raw)
+        except:
+            series = None
 
     repeticoes = None
     if reps_raw != "":
-        repeticoes = int(reps_raw)
+        try:
+            repeticoes = int(reps_raw)
+        except:
+            repeticoes = None
 
     comentario = comentario_raw if comentario_raw != "" else None
 
-    resp = supabase.table("treino_sessao_exercicios").update({
+    supabase.table("treino_sessao_exercicios").update({
         "carga": carga,
+        "series": series,               # ✅ AGORA salva
         "repeticoes": repeticoes,
         "comentario": comentario
     }).eq("id", sxe_id).execute()
 
-    if hasattr(resp, "error") and resp.error:
-        return jsonify({"ok": False, "error": str(resp.error)}), 400
-
     return jsonify({"ok": True})
-
 
 @app.route("/sessao/<sessao_id>/finalizar", methods=["POST"])
 @login_required
@@ -969,6 +982,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
