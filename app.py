@@ -236,8 +236,8 @@ def exportar_treino_pdf(treino_id):
         .eq("treino_id", treino_id)
         .execute()
         .data
-    )
-    for item in itens:
+)
+for item in itens:
     ex = item.get("exercicios")
 
     if isinstance(ex, list):
@@ -946,6 +946,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
