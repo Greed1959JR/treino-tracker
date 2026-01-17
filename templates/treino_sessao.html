@@ -35,6 +35,11 @@
       </div>
 
       <div class="mb-2">
+        <label class="form-label small mb-1">Séries</label>
+        <input type="number" min="1" class="form-control" data-field="series" value="{{ it.series or '' }}" placeholder="Ex: 4">
+      </div>
+
+      <div class="mb-2">
         <label class="form-label small mb-1">Repetições</label>
         <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
       </div>
@@ -113,6 +118,7 @@
   async function salvarCard(card) {
     const sxe = card.dataset.sxe;
     const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
+    const series = (card.querySelector('[data-field="series"]').value || '').trim();
     const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
     const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
 
@@ -126,7 +132,7 @@
         method: "POST",
         headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
         credentials: "same-origin",
-        body: JSON.stringify({ carga, repeticoes, comentario })
+        body: JSON.stringify({ carga, series, repeticoes, comentario })
       });
 
       const data = await resp.json().catch(()=>({}));
