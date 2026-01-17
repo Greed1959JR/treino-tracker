@@ -15,14 +15,14 @@
 
 <div class="alert alert-light border shadow-sm">
   <div class="fw-semibold">Ordenar exercícios</div>
-  <div class="text-muted small">Arraste os cards para reorganizar a ordem.</div>
+  <div class="text-muted small">No celular: toque e segure em qualquer parte do card para arrastar.</div>
 </div>
 
 {% if associados and associados|length > 0 %}
   <div id="ttList" class="row" data-treino-id="{{ treino.id }}">
     {% for a in associados %}
-    <div class="col-12 col-md-4 mb-4 tt-item" data-te-id="{{ a.id }}" draggable="true">
-      <div class="card h-100 p-3 border-0 shadow-sm">
+    <div class="col-12 col-md-4 mb-4 tt-item" data-te-id="{{ a.id }}">
+      <div class="card h-100 p-3 border-0 shadow-sm tt-card">
 
         {% set gif = a.exercicios.gif %}
         <div class="gif-frame mb-3">
@@ -33,7 +33,7 @@
           {% endif %}
         </div>
 
-        <h5 class="fw-semibold mb-3">{{ a.exercicios.nome }}</h5>
+        <h5 class="fw-semibold mb-3 tt-title">{{ a.exercicios.nome }}</h5>
 
         <div class="mb-2">
           <label class="form-label">Carga</label>
@@ -73,6 +73,9 @@
 {% else %}
   <p class="text-muted">Nenhum exercício associado.</p>
 {% endif %}
+
+<!-- SortableJS (touch-friendly) -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 
 <script>
   function ttToast(msg, isError=false) {
@@ -161,43 +164,39 @@
     }
   });
 
-  // Drag and drop no card inteiro
-  let draggingEl = null;
+  // Sortable no celular + evita abrir botões durante drag
+  (function initSortable() {
+    const el = document.getElementById("ttList");
+    if (!el) return;
 
-  document.addEventListener('dragstart', (e) => {
-    const item = e.target.closest('.tt-item');
-    if (!item) return;
-    draggingEl = item;
-    item.classList.add('tt-dragging');
-    e.dataTransfer.effectAllowed = 'move';
-  });
+    let isDragging = false;
 
-  document.addEventListener('dragend', async (e) => {
-    const item = e.target.closest('.tt-item');
-    if (!item) return;
-    item.classList.remove('tt-dragging');
-    draggingEl = null;
-    await salvarOrdem();
-  });
+    Sortable.create(el, {
+      animation: 150,
+      draggable: ".tt-item",
 
-  document.addEventListener('dragover', (e) => {
-    const list = document.getElementById('ttList');
-    if (!list || !draggingEl) return;
+      // mobile-friendly:
+      delay: 180,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 8,
 
-    const over = e.target.closest('.tt-item');
-    if (!over || over === draggingEl) return;
+      onStart: function () { isDragging = true; },
+      onEnd: async function () {
+        isDragging = false;
+        await salvarOrdem();
+      }
+    });
 
-    e.preventDefault();
-
-    const rect = over.getBoundingClientRect();
-    const after = (e.clientY - rect.top) > (rect.height / 2);
-
-    if (after) {
-      over.parentNode.insertBefore(draggingEl, over.nextSibling);
-    } else {
-      over.parentNode.insertBefore(draggingEl, over);
-    }
-  });
+    // se estava arrastando, não deixa clicar em botões/links
+    document.addEventListener("click", function(e){
+      if (!isDragging) return;
+      const btn = e.target.closest("button, a");
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  })();
 </script>
 
 <style>
@@ -210,9 +209,15 @@
     border-radius:12px;
   }
 
-  .tt-item{ cursor: grab; }
-  .tt-item.tt-dragging{ opacity: .6; }
+  /* Evita seleção e menu chato no mobile */
+  #ttList, .tt-card, .tt-title {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
 
+  .sortable-chosen { opacity: .85; }
   .tt-toast{
     position: fixed;
     left: 50%;
