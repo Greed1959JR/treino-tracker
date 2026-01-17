@@ -27,9 +27,9 @@
         {% set gif = a.exercicios.gif %}
         <div class="gif-frame mb-3">
           {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-            <img src="{{ gif }}" alt="{{ a.exercicios.nome }}" class="exercise-gif">
+            <img src="{{ gif }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
           {% else %}
-            <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ a.exercicios.nome }}" class="exercise-gif">
+            <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
           {% endif %}
         </div>
 
@@ -164,7 +164,6 @@
     }
   });
 
-  // Sortable no celular + evita abrir botões durante drag
   (function initSortable() {
     const el = document.getElementById("ttList");
     if (!el) return;
@@ -175,7 +174,7 @@
       animation: 150,
       draggable: ".tt-item",
 
-      // mobile-friendly:
+      // touch-friendly:
       delay: 180,
       delayOnTouchOnly: true,
       touchStartThreshold: 8,
@@ -187,7 +186,7 @@
       }
     });
 
-    // se estava arrastando, não deixa clicar em botões/links
+    // bloqueia clique em botões/links durante drag
     document.addEventListener("click", function(e){
       if (!isDragging) return;
       const btn = e.target.closest("button, a");
@@ -196,17 +195,30 @@
         e.stopPropagation();
       }
     }, true);
+
+    // bloqueia menu de contexto (segurar) DENTRO da lista
+    el.addEventListener("contextmenu", function(e){
+      e.preventDefault();
+    });
   })();
 </script>
 
 <style>
   .gif-frame{ width:100%; }
+
   .exercise-gif{
     width:100%;
     height:180px;
     object-fit:contain;
     background:#f3f4f6;
     border-radius:12px;
+
+    /* ✅ ESSENCIAL: o toque NÃO fica na imagem */
+    pointer-events: none;
+
+    /* evita seleção/drag padrão */
+    -webkit-user-drag: none;
+    user-drag: none;
   }
 
   /* Evita seleção e menu chato no mobile */
@@ -218,6 +230,7 @@
   }
 
   .sortable-chosen { opacity: .85; }
+
   .tt-toast{
     position: fixed;
     left: 50%;
