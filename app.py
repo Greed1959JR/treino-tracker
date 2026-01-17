@@ -227,7 +227,15 @@ def remover_exercicio(id):
 @app.route("/treino/<treino_id>/exportar_pdf")
 @login_required
 def exportar_treino_pdf(treino_id):
-    treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
+    treino = (
+        supabase
+        .table("treinos")
+        .select("*")
+        .eq("id", treino_id)
+        .single()
+        .execute()
+        .data
+    )
 
     itens = (
         supabase
@@ -236,85 +244,48 @@ def exportar_treino_pdf(treino_id):
         .eq("treino_id", treino_id)
         .execute()
         .data
-)
-for item in itens:
-    ex = item.get("exercicios")
+    )
 
-    if isinstance(ex, list):
-        item["exercicios"] = ex[0] if ex else {}
+    # normaliza o join
+    for item in itens:
+        ex = item.get("exercicios")
 
-    elif ex is None:
-        item["exercicios"] = {}
+        if isinstance(ex, list):
+            item["exercicios"] = ex[0] if ex else {}
 
+        elif ex is None:
+            item["exercicios"] = {}
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
+
     width, height = A4
+    y = height - 40
 
-    y = height - 2*cm
+    pdf.setFont("Helvetica-Bold", 16)
+    pdf.drawString(40, y, treino["nome"])
+    y -= 30
 
-    # ===== CABEÇALHO =====
-    pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(2*cm, y, treino["nome"])
-    y -= 0.8*cm
+    pdf.setFont("Helvetica", 11)
 
-    pdf.setFont("Helvetica", 10)
-    pdf.drawString(2*cm, y, f"Exportado em {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}")
-    y -= 1.2*cm
-
-    # ===== EXERCÍCIOS =====
     for item in itens:
-        if y < 5*cm:
-            pdf.showPage()
-            y = height - 2*cm
-
         ex = item["exercicios"]
 
-        # Nome
-        pdf.setFont("Helvetica-Bold", 14)
-        pdf.drawString(2*cm, y, ex["nome"])
-        y -= 0.5*cm
+        nome = ex.get("nome", "Exercício")
+        grupo = ex.get("grupo", "")
+        carga = item.get("carga") or "-"
+        reps = item.get("repeticoes") or "-"
+        comentario = item.get("comentario") or ""
 
-        pdf.setFont("Helvetica", 10)
-        pdf.drawString(2*cm, y, f"Grupo: {ex.get('grupo','-')}")
-        y -= 0.4*cm
+        pdf.drawString(40, y, f"{nome} ({grupo})")
+        y -= 14
+        pdf.drawString(60, y, f"Carga: {carga} | Reps: {reps} | {comentario}")
+        y -= 22
 
-        # ===== IMAGEM =====
-        if ex.get("gif"):
-            try:
-                img_data = requests.get(ex["gif"], timeout=5).content
-                img = Image.open(BytesIO(img_data))
-
-                # se for GIF, pega só o primeiro frame
-                if getattr(img, "is_animated", False):
-                    img.seek(0)
-
-                img = img.convert("RGB")
-                img.thumbnail((8*cm, 8*cm))
-                pdf.drawImage(
-                    ImageReader(img),
-                    2*cm,
-                    y - img.height*0.75,
-                    width=img.width*0.75,
-                    height=img.height*0.75
-                )
-                y -= img.height*0.75 + 0.5*cm
-            except Exception:
-                y -= 0.3*cm
-
-        # ===== DADOS =====
-        pdf.setFont("Helvetica", 11)
-        pdf.drawString(2*cm, y, f"Carga: {item.get('carga') or '-'}")
-        y -= 0.4*cm
-
-        pdf.drawString(2*cm, y, f"Repetições: {item.get('repeticoes') or '-'}")
-        y -= 0.4*cm
-
-        if item.get("comentario"):
-            pdf.drawString(2*cm, y, f"Obs: {item['comentario']}")
-            y -= 0.4*cm
-
-        y -= 0.8*cm
+        if y < 60:
+            pdf.showPage()
+            pdf.setFont("Helvetica", 11)
+            y = height - 40
 
     pdf.save()
     buffer.seek(0)
@@ -325,7 +296,6 @@ for item in itens:
         download_name=f"{treino['nome']}.pdf",
         mimetype="application/pdf"
     )
-
 
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
@@ -946,6 +916,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
