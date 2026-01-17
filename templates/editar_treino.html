@@ -13,11 +13,29 @@
   </a>
 </div>
 
+<div class="alert alert-light border shadow-sm">
+  <div class="fw-semibold">Como ordenar</div>
+  <div class="text-muted small">Segure no ícone ☰ e arraste para cima/baixo. Você também pode usar ↑ ↓.</div>
+</div>
+
 {% if associados and associados|length > 0 %}
-  <div class="row">
+  <!-- Container ordenável -->
+  <div id="ttList" class="row" data-treino-id="{{ treino.id }}">
     {% for a in associados %}
-    <div class="col-12 col-md-4 mb-4">
-      <div class="card h-100 p-3 border-0 shadow-sm" data-te-id="{{ a.id }}">
+    <div class="col-12 col-md-4 mb-4 tt-item" data-te-id="{{ a.id }}" draggable="true">
+      <div class="card h-100 p-3 border-0 shadow-sm">
+
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="tt-handle" title="Arrastar">☰</span>
+            <div class="small text-muted">Ordem: <span class="tt-ordem">{{ loop.index }}</span></div>
+          </div>
+
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-outline-secondary btn-sm tt-up" title="Subir">↑</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm tt-down" title="Descer">↓</button>
+          </div>
+        </div>
 
         {% set gif = a.exercicios.gif %}
         <div class="gif-frame mb-3">
@@ -70,6 +88,7 @@
 {% endif %}
 
 <script>
+  // Toast simples
   function ttToast(msg, isError=false) {
     let el = document.querySelector('.tt-toast');
     if (!el) {
@@ -80,9 +99,45 @@
     el.textContent = msg;
     el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
     el.classList.add('show');
-    setTimeout(() => el.classList.remove('show'), 1600);
+    setTimeout(() => el.classList.remove('show'), 1400);
   }
 
+  function atualizarNumerosOrdem() {
+    document.querySelectorAll('#ttList .tt-item').forEach((item, idx) => {
+      const span = item.querySelector('.tt-ordem');
+      if (span) span.textContent = String(idx + 1);
+    });
+  }
+
+  async function salvarOrdem() {
+    const list = document.getElementById('ttList');
+    if (!list) return;
+
+    const treinoId = list.dataset.treinoId;
+    const ids = Array.from(list.querySelectorAll('.tt-item')).map(el => el.dataset.teId);
+
+    try {
+      const resp = await fetch(`/treino/${treinoId}/reordenar_exercicios`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ ids })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast('Erro ao salvar ordem', true);
+        return;
+      }
+      ttToast('✅ Ordem salva');
+    } catch (e) {
+      console.error(e);
+      ttToast('Erro ao salvar ordem', true);
+    }
+  }
+
+  // Salvar do card (carga/series/reps/comentario)
   async function salvarCard(card) {
     const teId = card.dataset.teId;
 
@@ -99,22 +154,17 @@
     try {
       const resp = await fetch(`/treino_exercicio/${teId}/atualizar`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest'
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         credentials: 'same-origin',
         body: JSON.stringify({ carga, series, repeticoes, comentario })
       });
 
       const data = await resp.json().catch(() => ({}));
-
       if (!resp.ok || !data.ok) {
         console.error('Falha ao salvar:', data);
         ttToast('Erro ao salvar', true);
         return;
       }
-
       ttToast('✅ Salvo!');
     } catch (e) {
       console.error(e);
@@ -125,12 +175,128 @@
     }
   }
 
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.tt-save');
-    if (!btn) return;
-    const card = btn.closest('[data-te-id]');
-    if (!card) return;
-    salvarCard(card);
+  // Clicks
+  document.addEventListener('click', async (e) => {
+    const btnSave = e.target.closest('.tt-save');
+    if (btnSave) {
+      const card = btnSave.closest('.tt-item');
+      if (card) salvarCard(card);
+      return;
+    }
+
+    const up = e.target.closest('.tt-up');
+    if (up) {
+      const item = up.closest('.tt-item');
+      const prev = item?.previousElementSibling;
+      if (item && prev) {
+        item.parentNode.insertBefore(item, prev);
+        atualizarNumerosOrdem();
+        await salvarOrdem();
+      }
+      return;
+    }
+
+    const down = e.target.closest('.tt-down');
+    if (down) {
+      const item = down.closest('.tt-item');
+      const next = item?.nextElementSibling;
+      if (item && next) {
+        item.parentNode.insertBefore(next, item);
+        atualizarNumerosOrdem();
+        await salvarOrdem();
+      }
+      return;
+    }
   });
+
+  // Drag and drop nativo
+  let draggingEl = null;
+
+  document.addEventListener('dragstart', (e) => {
+    const item = e.target.closest('.tt-item');
+    if (!item) return;
+
+    // só deixa arrastar se começou no handle
+    const onHandle = e.target.closest('.tt-handle');
+    if (!onHandle) {
+      e.preventDefault();
+      return;
+    }
+
+    draggingEl = item;
+    item.classList.add('tt-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+
+  document.addEventListener('dragend', async (e) => {
+    const item = e.target.closest('.tt-item');
+    if (!item) return;
+    item.classList.remove('tt-dragging');
+    draggingEl = null;
+    atualizarNumerosOrdem();
+    await salvarOrdem();
+  });
+
+  document.addEventListener('dragover', (e) => {
+    const list = document.getElementById('ttList');
+    if (!list || !draggingEl) return;
+
+    const over = e.target.closest('.tt-item');
+    if (!over || over === draggingEl) return;
+
+    e.preventDefault();
+
+    const rect = over.getBoundingClientRect();
+    const after = (e.clientY - rect.top) > (rect.height / 2);
+
+    if (after) {
+      over.parentNode.insertBefore(draggingEl, over.nextSibling);
+    } else {
+      over.parentNode.insertBefore(draggingEl, over);
+    }
+  });
+
+  atualizarNumerosOrdem();
 </script>
+
+<style>
+  .gif-frame{ width:100%; }
+  .exercise-gif{
+    width:100%;
+    height:180px;
+    object-fit:contain;
+    background:#f3f4f6;
+    border-radius:12px;
+  }
+
+  .tt-handle{
+    cursor: grab;
+    user-select:none;
+    font-size: 18px;
+    line-height: 1;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(0,0,0,.06);
+  }
+
+  .tt-item.tt-dragging{
+    opacity: .55;
+  }
+
+  .tt-toast{
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: 10px 14px;
+    border-radius: 12px;
+    color: #fff;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    z-index: 10000;
+  }
+  .tt-toast.show{ opacity: 1; }
+</style>
 {% endblock %}
