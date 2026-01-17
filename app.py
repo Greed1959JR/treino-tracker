@@ -169,10 +169,12 @@ def atualizar_treino_exercicio(te_id):
     if request.is_json:
         data = request.get_json(silent=True) or {}
         carga_raw = str(data.get("carga") or "").strip()
+        series_raw = str(data.get("series") or "").strip()
         reps_raw = str(data.get("repeticoes") or "").strip()
         comentario_raw = str(data.get("comentario") or "").strip()
     else:
         carga_raw = (request.form.get("carga") or "").strip()
+        series_raw = (request.form.get("series") or "").strip()
         reps_raw = (request.form.get("repeticoes") or "").strip()
         comentario_raw = (request.form.get("comentario") or "").strip()
 
@@ -181,24 +183,29 @@ def atualizar_treino_exercicio(te_id):
     if carga_raw != "":
         carga = float(carga_raw.replace(",", "."))
 
+    series = None
+    if series_raw != "":
+        series = int(series_raw)
+
     repeticoes = None
     if reps_raw != "":
         repeticoes = int(reps_raw)
 
     comentario = comentario_raw if comentario_raw != "" else None
 
-    # Update
+    # Update (AGORA com series)
     resp = supabase.table("treinos_exercicios").update({
         "carga": carga,
+        "series": series,
         "repeticoes": repeticoes,
         "comentario": comentario
     }).eq("id", te_id).execute()
 
-    # Se o Supabase retornar erro/sem data, avisamos
     if hasattr(resp, "error") and resp.error:
         return jsonify({"ok": False, "error": str(resp.error)}), 400
 
     return jsonify({"ok": True})
+
 
 @app.route("/treino_exercicio/<id>/remover", methods=["POST"])
 @login_required
@@ -645,10 +652,11 @@ def editar_treino(id):
 
     # ✅ força o relacionamento certo (evita PGRST201)
     associados = supabase.table("treinos_exercicios") \
-        .select("id, carga, repeticoes, comentario, exercicios!fk_exercicio(nome, gif, grupo)") \
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(nome, gif, grupo)") \
         .eq("treino_id", id) \
+        .order("ordem") \
         .execute().data or []
-
+    
     # normaliza o join pra sempre virar dict
     for a in associados:
         ex = a.get("exercicios")
@@ -961,6 +969,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
