@@ -372,6 +372,157 @@ def iniciar_treino(treino_id):
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
+from datetime import datetime, timezone
+from flask import render_template, request, redirect, session, abort, jsonify
+
+@app.route("/sessao/<sessao_id>/finalizar", methods=["POST"])
+@login_required
+def finalizar_sessao(sessao_id):
+    usuario_id = session["usuario_id"]
+
+    sessao = (
+        supabase
+        .table("treino_sessoes")
+        .select("id, usuario_id, treino_id, iniciado_em, finalizado_em, observacao")
+        .eq("id", sessao_id)
+        .single()
+        .execute()
+        .data
+    )
+
+    if not sessao or sessao.get("usuario_id") != usuario_id:
+        abort(403)
+
+    observacao = (request.form.get("observacao") or "").strip() or None
+    finalizado_em = datetime.now(timezone.utc).isoformat()
+
+    supabase.table("treino_sessoes").update({
+        "finalizado_em": finalizado_em,
+        "observacao": observacao
+    }).eq("id", sessao_id).execute()
+
+    return redirect(f"/sessao/{sessao_id}/finalizado")
+
+
+@app.route("/sessao/<sessao_id>/finalizado", methods=["GET"])
+@login_required
+def sessao_finalizada(sessao_id):
+    usuario_id = session["usuario_id"]
+
+    sessao = (
+        supabase
+        .table("treino_sessoes")
+        .select("id, usuario_id, treino_id, iniciado_em, finalizado_em, observacao")
+        .eq("id", sessao_id)
+        .single()
+        .execute()
+        .data
+    )
+
+    if not sessao or sessao.get("usuario_id") != usuario_id:
+        abort(403)
+
+    treino_id = sessao.get("treino_id")
+
+    itens_sessao = (
+        supabase
+        .table("treino_sessao_exercicios")
+        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem")
+        .eq("sessao_id", sessao_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+
+    itens_base = (
+        supabase
+        .table("treinos_exercicios")
+        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem")
+        .eq("treino_id", treino_id)
+        .execute()
+        .data
+        or []
+    )
+
+    base_por_exercicio = {x["exercicio_id"]: x for x in itens_base}
+
+    # compara carga/series/reps (comentario é opcional, mas aqui também compara)
+    mudancas = []
+    for s in itens_sessao:
+        b = base_por_exercicio.get(s["exercicio_id"])
+        if not b:
+            continue
+
+        def norm(v):
+            return None if v in ("",) else v
+
+        if (norm(s.get("carga")) != norm(b.get("carga"))
+            or norm(s.get("series")) != norm(b.get("series"))
+            or norm(s.get("repeticoes")) != norm(b.get("repeticoes"))):
+            mudancas.append({
+                "exercicio_id": s["exercicio_id"],
+                "antes": {
+                    "carga": b.get("carga"),
+                    "series": b.get("series"),
+                    "repeticoes": b.get("repeticoes"),
+                },
+                "depois": {
+                    "carga": s.get("carga"),
+                    "series": s.get("series"),
+                    "repeticoes": s.get("repeticoes"),
+                }
+            })
+
+    return render_template(
+        "sessao_finalizada.html",
+        sessao=sessao,
+        total_itens=len(itens_sessao),
+        total_mudancas=len(mudancas),
+        mudancas=mudancas
+    )
+
+
+@app.route("/sessao/<sessao_id>/aplicar_ao_treino", methods=["POST"])
+@login_required
+def aplicar_sessao_ao_treino(sessao_id):
+    usuario_id = session["usuario_id"]
+
+    sessao = (
+        supabase
+        .table("treino_sessoes")
+        .select("id, usuario_id, treino_id")
+        .eq("id", sessao_id)
+        .single()
+        .execute()
+        .data
+    )
+
+    if not sessao or sessao.get("usuario_id") != usuario_id:
+        abort(403)
+
+    treino_id = sessao.get("treino_id")
+
+    itens_sessao = (
+        supabase
+        .table("treino_sessao_exercicios")
+        .select("exercicio_id, carga, series, repeticoes")
+        .eq("sessao_id", sessao_id)
+        .execute()
+        .data
+        or []
+    )
+
+    # atualiza treino base com os dados da sessão
+    for s in itens_sessao:
+        supabase.table("treinos_exercicios").update({
+            "carga": s.get("carga"),
+            "series": s.get("series"),
+            "repeticoes": s.get("repeticoes")
+        }).eq("treino_id", treino_id).eq("exercicio_id", s["exercicio_id"]).execute()
+
+    # depois de aplicar, volta pro menu (ou histórico, se você preferir)
+    return redirect("/menu")
 
 
 @app.route("/cadastro", methods=["GET", "POST"])
@@ -980,6 +1131,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
