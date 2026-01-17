@@ -691,7 +691,7 @@ def treino_em_andamento(sessao_id):
     itens = (
         supabase
         .table("treino_sessao_exercicios")
-        .select("id, exercicio_id, carga, repeticoes, comentario, ordem")
+        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem")
         .eq("sessao_id", sessao_id)
         .order("ordem")
         .execute()
@@ -739,9 +739,6 @@ def treino_em_andamento(sessao_id):
 @app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
 @login_required
 def atualizar_sessao_exercicio(sxe_id):
-    # Se você tiver um guard de dono, use aqui também:
-    # assert_sxe_owner(sxe_id)
-
     data = request.get_json(silent=True) or {}
 
     carga_raw = str(data.get("carga") or "").strip()
@@ -774,12 +771,13 @@ def atualizar_sessao_exercicio(sxe_id):
 
     supabase.table("treino_sessao_exercicios").update({
         "carga": carga,
-        "series": series,               # ✅ AGORA salva
+        "series": series,          # ✅ AQUI estava faltando
         "repeticoes": repeticoes,
         "comentario": comentario
     }).eq("id", sxe_id).execute()
 
     return jsonify({"ok": True})
+
 
 @app.route("/sessao/<sessao_id>/finalizar", methods=["POST"])
 @login_required
@@ -982,6 +980,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
