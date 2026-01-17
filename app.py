@@ -693,7 +693,7 @@ def treino_em_andamento(sessao_id):
 
     # 4) Junta tudo pra renderizar no template
     for i in itens:
-        i["exercicio"] = ex_map.get(i.get("exercicio_id"), {})
+       i["exercicios"] = ex_map.get(i.get("exercicio_id"), {})
 
     # 5) Nome do treino (opcional)
     treino = (
@@ -947,6 +947,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
