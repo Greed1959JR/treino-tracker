@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from supabase_client import supabase
 import os
 from functools import wraps
-from flask import session, redirect, url_for
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -13,7 +12,8 @@ from reportlab.lib.utils import ImageReader
 from io import BytesIO
 from PIL import Image
 import requests
-import datetime
+
+
 
 def login_required(f):
     @wraps(f)
