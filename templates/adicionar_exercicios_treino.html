@@ -7,14 +7,33 @@
     <h3 class="mb-0 fw-semibold">Adicionar exercícios</h3>
     <small class="text-muted">Toque nos cards para selecionar</small>
   </div>
-  <a href="{{ url_for('editar_treino', id=treino_id) }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+  <a href="{{ url_for('editar_treino', id=treino.id) }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
-<form method="POST" action="{{ url_for('adicionar_exercicios_treino', treino_id=treino_id) }}">
+<!-- Filtro por grupo (opcional) -->
+<div class="card border-0 shadow-sm p-3 mb-3">
+  <form method="GET" action="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="row g-2 align-items-end">
+    <div class="col-12 col-md-8">
+      <label class="form-label mb-1">Filtrar por grupo</label>
+      <select name="grupo" class="form-select">
+        <option value="">Todos</option>
+        {% for g in grupos %}
+          <option value="{{ g }}" {% if grupo_atual == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-4">
+      <button class="btn btn-outline-purple w-100" type="submit">Filtrar</button>
+    </div>
+  </form>
+</div>
+
+<form method="POST" action="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}">
   <div class="row g-3">
     {% for ex in exercicios %}
       <div class="col-12 col-md-6 col-lg-4">
-        <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios_ids" value="{{ ex.id }}">
+        <!-- IMPORTANTE: name="exercicios" (igual ao app.py) -->
+        <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
         <label class="tt-ex-card" for="ex_{{ ex.id }}">
           <div class="tt-media">
             {% if ex.gif %}
@@ -42,7 +61,7 @@
     {% endfor %}
   </div>
 
-  <button class="btn btn-purple w-100 mt-4">Adicionar selecionados</button>
+  <button class="btn btn-purple w-100 mt-4" type="submit">Adicionar selecionados</button>
 </form>
 
 <style>
