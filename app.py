@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify
+from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file
 from datetime import datetime, timezone
 
 from supabase_client import supabase
@@ -232,11 +232,20 @@ def exportar_treino_pdf(treino_id):
     itens = (
         supabase
         .table("treinos_exercicios")
-        .select("carga,repeticoes,comentario, exercicios(nome,grupo,gif)")
+        .select("carga,repeticoes,comentario, exercicios!fk_exercicio(nome,grupo,gif)")
         .eq("treino_id", treino_id)
         .execute()
         .data
     )
+    for item in itens:
+    ex = item.get("exercicios")
+
+    if isinstance(ex, list):
+        item["exercicios"] = ex[0] if ex else {}
+
+    elif ex is None:
+        item["exercicios"] = {}
+
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -689,7 +698,7 @@ def treino_em_andamento(sessao_id):
 
     # ✅ força FK certa aqui também
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("id, carga, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
+        .select("id, carga, repeticoes, comentario, ordem, exercicios!fk_exercicio(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
@@ -937,6 +946,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
