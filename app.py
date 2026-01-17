@@ -649,39 +649,70 @@ def editar_treino(id):
 @app.route("/sessao/<sessao_id>")
 @login_required
 def treino_em_andamento(sessao_id):
-    assert_sessao_owner(sessao_id)
+    usuario_id = session["usuario_id"]
 
-    sessao = supabase.table("treino_sessoes") \
-        .select("*") \
-        .eq("id", sessao_id) \
-        .single() \
-        .execute().data
+    # 1) Confere se a sessão é do usuário
+    sessao = (
+        supabase
+        .table("treino_sessoes")
+        .select("id, treino_id, usuario_id, iniciado_em, finalizado_em")
+        .eq("id", sessao_id)
+        .single()
+        .execute()
+        .data
+    )
 
-    if not sessao:
-        abort(404)
+    if not sessao or sessao.get("usuario_id") != usuario_id:
+        abort(403)
 
-    treino = supabase.table("treinos") \
-        .select("*") \
-        .eq("id", sessao["treino_id"]) \
-        .single() \
-        .execute().data
+    # 2) Busca itens da sessão (sem embed)
+    itens = (
+        supabase
+        .table("treino_sessao_exercicios")
+        .select("id, exercicio_id, carga, repeticoes, comentario, ordem")
+        .eq("sessao_id", sessao_id)
+        .order("ordem")
+        .execute()
+        .data
+    ) or []
 
-    # ✅ força FK certa aqui também
-    itens = supabase.table("treino_sessao_exercicios") \
-        .select("id, carga, repeticoes, comentario, ordem, exercicios!fk_exercicio(nome, gif, grupo)") \
-        .eq("sessao_id", sessao_id) \
-        .order("ordem") \
-        .execute().data or []
+    # 3) Busca detalhes dos exercícios em uma tacada só
+    exercicio_ids = [i["exercicio_id"] for i in itens if i.get("exercicio_id")]
+    ex_map = {}
 
-    # normaliza o join
-    for it in itens:
-        ex = it.get("exercicios")
-        if isinstance(ex, list):
-            it["exercicios"] = ex[0] if ex else {}
-        elif ex is None:
-            it["exercicios"] = {}
+    if exercicio_ids:
+        exercicios = (
+            supabase
+            .table("exercicios")
+            .select("id, nome, gif, grupo")
+            .in_("id", exercicio_ids)
+            .execute()
+            .data
+        ) or []
+        ex_map = {e["id"]: e for e in exercicios}
 
-    return render_template("treino_sessao.html", sessao=sessao, treino=treino, itens=itens)
+    # 4) Junta tudo pra renderizar no template
+    for i in itens:
+        i["exercicio"] = ex_map.get(i.get("exercicio_id"), {})
+
+    # 5) Nome do treino (opcional)
+    treino = (
+        supabase
+        .table("treinos")
+        .select("id, nome")
+        .eq("id", sessao["treino_id"])
+        .single()
+        .execute()
+        .data
+    )
+
+    return render_template(
+        "treino_sessao.html",
+        sessao=sessao,
+        treino=treino,
+        itens=itens
+    )
+
 
 @app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
 @login_required
@@ -916,6 +947,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
