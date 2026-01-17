@@ -36,6 +36,11 @@
         </div>
 
         <div class="mb-2">
+          <label class="form-label">Séries</label>
+          <input type="number" min="1" class="form-control" data-field="series" value="{{ a.series or '' }}" placeholder="Ex: 4">
+        </div>
+
+        <div class="mb-2">
           <label class="form-label">Repetições</label>
           <input type="number" class="form-control" data-field="repeticoes" value="{{ a.repeticoes or '' }}" placeholder="Ex: 12">
         </div>
@@ -82,6 +87,7 @@
     const teId = card.dataset.teId;
 
     const carga = (card.querySelector('[data-field="carga"]')?.value || '').trim();
+    const series = (card.querySelector('[data-field="series"]')?.value || '').trim();
     const repeticoes = (card.querySelector('[data-field="repeticoes"]')?.value || '').trim();
     const comentario = (card.querySelector('[data-field="comentario"]')?.value || '').trim();
 
@@ -98,7 +104,7 @@
           'X-Requested-With': 'XMLHttpRequest'
         },
         credentials: 'same-origin',
-        body: JSON.stringify({ carga, repeticoes, comentario })
+        body: JSON.stringify({ carga, series, repeticoes, comentario })
       });
 
       const data = await resp.json().catch(() => ({}));
