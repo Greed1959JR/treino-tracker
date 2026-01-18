@@ -266,6 +266,11 @@ body{
   color: var(--tt-purple);
   background: transparent;
 }
+
+/* Dark mode: texto branco nos botões/tiles outline roxos (evita “texto roxo” no fundo escuro) */
+:root[data-theme="dark"] .btn-outline-purple{
+  color: var(--tt-text) !important;
+}
 .btn-outline-purple:hover,
 .btn-outline-purple:focus{
   background: var(--tt-purple);
