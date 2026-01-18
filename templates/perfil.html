@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Perfil · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card shadow-sm border-0 p-4">
+      <h2 class="mb-1 text-purple fw-semibold">Perfil</h2>
+      <p class="text-muted mb-4">Defina um email para recuperar sua senha, caso esqueça.</p>
+
+      <div class="mb-3">
+        <label class="form-label">Nome</label>
+        <input type="text" class="form-control" value="{{ perfil.get('nome','') }}" disabled>
+      </div>
+
+      <form method="POST">
+        <div class="mb-3">
+          <label for="email_recuperacao" class="form-label">Email de recuperação</label>
+          <input type="email" class="form-control" id="email_recuperacao" name="email_recuperacao"
+                 value="{{ perfil.get('email_recuperacao','') }}" placeholder="seuemail@exemplo.com">
+          <div class="form-text">Use um email que você realmente acessa.</div>
+        </div>
+        <button type="submit" class="btn btn-purple w-100">Salvar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
