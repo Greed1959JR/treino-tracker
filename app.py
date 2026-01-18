@@ -97,6 +97,17 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     if not s or not s.data:
         abort(403)
 
+def assert_sessao_exercicio_owner(sxe_id):
+    user_id = session["user_id"]
+
+    resp = supabase.table("treino_sessao_exercicios") \
+        .select("treino_sessoes!inner(usuario_id)") \
+        .eq("id", str(sxe_id)) \
+        .single() \
+        .execute()
+
+    if not resp.data or resp.data["treino_sessoes"]["usuario_id"] != user_id:
+        abort(403)
 
 
 app = Flask(__name__)
@@ -396,7 +407,7 @@ def iniciar_treino(treino_id):
 
     # 3) Busca exercícios do treino
     associados = supabase.table("treinos_exercicios") \
-        .select("id, exercicio_id") \
+        .select("id, exercicio_id, series, repeticoes") \
         .eq("treino_id", treino_id) \
         .execute().data or []
 
@@ -410,7 +421,9 @@ def iniciar_treino(treino_id):
             "sessao_id": sessao_id,
             "exercicio_id": ex_id,
             "ordem": idx,
-            "carga": ultima_carga
+            "carga": ultima_carga,
+            "series": a.get("series"),
+            "repeticoes": a.get("repeticoes")
         })
 
     if inserts:
