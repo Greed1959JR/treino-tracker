@@ -610,79 +610,67 @@ def esqueci_senha():
 
 @app.route("/resetar-senha", methods=["GET", "POST"])
 def resetar_senha():
-    """Página de redefinição de senha (token próprio).
-
-    O token é criado em /esqueci-senha e salvo em public.password_resets.
-    """
-    token = (request.args.get("token") or request.form.get("token") or "").strip()
+    token = (request.args.get("token") or "").strip()
     if not token:
-        flash("Link inválido.", "danger")
+        flash("Link inválido ou ausente.", "danger")
         return redirect(url_for("login"))
 
-    if request.method == "GET":
-        return render_template("resetar_senha.html", token=token)
+    if request.method == "POST":
+        senha = (request.form.get("senha") or "").strip()
+        confirmar = (request.form.get("confirmar_senha") or "").strip()
 
-    # POST
-    senha1 = (request.form.get("senha") or "").strip()
-    senha2 = (request.form.get("senha2") or "").strip()
+        if not senha or len(senha) < 6:
+            flash("A senha deve ter pelo menos 6 caracteres.", "warning")
+            return render_template("resetar_senha.html"), 400
 
-    if len(senha1) < 6:
-        flash("A senha precisa ter pelo menos 6 caracteres.", "warning")
-        return render_template("resetar_senha.html", token=token), 400
-    if senha1 != senha2:
-        flash("As senhas não conferem.", "warning")
-        return render_template("resetar_senha.html", token=token), 400
+        if senha != confirmar:
+            flash("As senhas não conferem.", "warning")
+            return render_template("resetar_senha.html"), 400
 
-    admin_sb = get_supabase_client(use_service_role=True)
-    row = (
-        admin_sb.table("password_resets")
-        .select("user_id,expires_at")
-        .eq("token", token)
-        .single()
-        .execute()
-    )
-    data = row.data or {}
-    user_id = data.get("user_id")
-    expires_at = data.get("expires_at")
+        admin_sb = get_supabase_client(use_service_role=True)
 
-    if not user_id or not expires_at:
-        flash("Token inválido ou expirado.", "danger")
-        return redirect(url_for("login"))
+        # 1) valida token e expiração
+        row = (
+            admin_sb.table("password_resets")
+            .select("user_id, expires_at")
+            .eq("token", token)
+            .single()
+            .execute()
+        ).data
 
-    try:
-        exp = datetime.fromisoformat(expires_at.replace('Z', '+00:00'))
-    except Exception:
-        exp = None
+        if not row:
+            flash("Token inválido ou já utilizado.", "danger")
+            return redirect(url_for("login"))
 
-    if exp and exp < datetime.now(timezone.utc):
-        # limpa token expirado
+        # expiração
         try:
-            admin_sb.table("password_resets").delete().eq("token", token).execute()
+            expires_at = datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00"))
         except Exception:
-            pass
-        flash("Token expirado. Solicite novamente.", "danger")
-        return redirect(url_for("esqueci_senha"))
+            expires_at = None
 
-    # Atualiza a senha do usuário via Admin API
-    r = requests.patch(
-        f"{_SUPABASE_URL}/auth/v1/admin/users/{user_id}",
-        headers=_auth_admin_headers(),
-        json={"password": senha1},
-        timeout=30,
-    )
+        if not expires_at or datetime.now(timezone.utc) > expires_at:
+            # apaga token expirado
+            admin_sb.table("password_resets").delete().eq("token", token).execute()
+            flash("Token expirado. Solicite a recuperação novamente.", "danger")
+            return redirect(url_for("esqueci_senha"))
 
-    if r.status_code >= 400:
-        flash("Não foi possível redefinir a senha agora.", "danger")
-        return render_template("resetar_senha.html", token=token), 400
+        user_id = row["user_id"]
 
-    # Consome o token
-    try:
+        # 2) atualiza a senha NO SUPABASE AUTH (auth.users)
+        try:
+            # supabase-py v2: admin API
+            admin_sb.auth.admin.update_user_by_id(user_id, {"password": senha})
+        except Exception:
+            flash("Não foi possível redefinir sua senha agora. Tente novamente.", "danger")
+            return render_template("resetar_senha.html"), 400
+
+        # 3) invalida token após sucesso
         admin_sb.table("password_resets").delete().eq("token", token).execute()
-    except Exception:
-        pass
 
-    flash("Senha redefinida com sucesso! Faça login novamente.", "success")
-    return redirect(url_for("login"))
+        flash("Senha atualizada com sucesso! Faça login novamente.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("resetar_senha.html")
 
 
 @app.route("/perfil", methods=["GET", "POST"])
@@ -2133,6 +2121,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
