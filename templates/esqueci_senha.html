@@ -1,30 +1,25 @@
-{% extends "base.html" %}
-{% block body_class %}login-page{% endblock %}
-{% block title %}Recuperar senha · Treino Tracker{% endblock %}
 
-{% block content %}
-<div class="d-flex align-items-center justify-content-center" style="min-height: 60vh;">
-  <div class="card shadow p-4 border-0" style="width: 100%; max-width: 460px;">
-    <h2 class="text-center mb-2 text-purple fw-semibold">Recuperar senha</h2>
-    <p class="text-muted text-center mb-4">Informe seu <strong>nome</strong> e o <strong>email de recuperação</strong> cadastrado no perfil.</p>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Recuperar senha</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="reset-container">
+    <h1>Recuperar senha</h1>
 
-    <form method="POST">
-      <div class="mb-3">
-        <label for="nome" class="form-label">Nome</label>
-        <input type="text" class="form-control" id="nome" name="nome" required>
-      </div>
-
-      <div class="mb-3">
-        <label for="email_recuperacao" class="form-label">Email de recuperação</label>
-        <input type="email" class="form-control" id="email_recuperacao" name="email_recuperacao" placeholder="seuemail@exemplo.com" required>
-      </div>
-
-      <button type="submit" class="btn btn-purple w-100">Enviar link</button>
-    </form>
-
-    <p class="text-center mt-3 mb-0">
-      Lembrou a senha? <a href="{{ url_for('login') }}" class="text-decoration-none text-purple fw-semibold">Voltar ao login</a>
+    <p class="info-text">
+      Informe seu nome de usuário.  
+      <br><strong>⚠️ Atenção:</strong> o email pode cair na caixa de <b>Spam</b>.
+      Verifique também <b>Promoções</b>.
     </p>
+
+    <form method="post">
+      <input type="text" name="nome" placeholder="Seu nome de usuário" required>
+      <button type="submit">Enviar email de recuperação</button>
+    </form>
   </div>
-</div>
-{% endblock %}
+</body>
+</html>
