@@ -458,62 +458,6 @@ def sessao_finalizada_v2(sessao_id):
     )
 
 
-@app.route("/sessao/<sessao_id>/finalizado_v2", methods=["GET"], endpoint="sessao_finalizada_v2")
-@login_required
-def sessao_finalizada_v2(sessao_id):
-    usuario_id = session["usuario_id"]
-
-    sessao = (
-        supabase
-        .table("treino_sessoes")
-        .select("id, usuario_id, treino_id")
-        .eq("id", sessao_id)
-        .single()
-        .execute()
-        .data
-    )
-
-    if not sessao or sessao.get("usuario_id") != usuario_id:
-        abort(403)
-
-    treino_id = sessao["treino_id"]
-
-    itens_sessao = (
-        supabase
-        .table("treino_sessao_exercicios")
-        .select("exercicio_id, carga, series, repeticoes")
-        .eq("sessao_id", sessao_id)
-        .execute()
-        .data or []
-    )
-
-    itens_treino = (
-        supabase
-        .table("treinos_exercicios")
-        .select("exercicio_id, carga, series, repeticoes")
-        .eq("treino_id", treino_id)
-        .execute()
-        .data or []
-    )
-
-    base = {i["exercicio_id"]: i for i in itens_treino}
-
-    mudancas = 0
-    for s in itens_sessao:
-        b = base.get(s["exercicio_id"])
-        if not b:
-            continue
-        if (s.get("carga") != b.get("carga")
-            or s.get("series") != b.get("series")
-            or s.get("repeticoes") != b.get("repeticoes")):
-            mudancas += 1
-
-    return render_template(
-        "sessao_finalizada.html",
-        sessao_id=sessao_id,
-        total_mudancas=mudancas
-    )
-
 @app.route("/sessao/<sessao_id>/aplicar_ao_treino_v2", methods=["POST"], endpoint="aplicar_sessao_ao_treino_v2")
 @login_required
 def aplicar_sessao_ao_treino_v2(sessao_id):
@@ -1159,6 +1103,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
