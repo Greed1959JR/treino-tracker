@@ -393,22 +393,21 @@ def sessao_finalizada_v2(sessao_id):
 
     treino_id = sessao["treino_id"]
 
-    # Puxa itens da sessão + nome do exercício
+    # 1) Sessão (SEM embed)
     itens_sessao = (
         supabase
         .table("treino_sessao_exercicios")
-        .select("exercicio_id, carga, series, repeticoes, exercicios!fk_exercicio(nome)")
-
+        .select("exercicio_id, carga, series, repeticoes")
         .eq("sessao_id", sessao_id)
         .execute()
         .data or []
     )
 
-    # Puxa itens do treino base + nome do exercício
+    # 2) Treino base (SEM embed, por segurança)
     itens_treino = (
         supabase
         .table("treinos_exercicios")
-        .select("exercicio_id, carga, series, repeticoes, exercicios!fk_exercicio(nome)")
+        .select("exercicio_id, carga, series, repeticoes")
         .eq("treino_id", treino_id)
         .execute()
         .data or []
@@ -416,11 +415,24 @@ def sessao_finalizada_v2(sessao_id):
 
     base = {i["exercicio_id"]: i for i in itens_treino}
 
+    # 3) Puxar nomes dos exercícios em uma query separada
+    exercicio_ids = sorted({x["exercicio_id"] for x in itens_sessao if x.get("exercicio_id")})
+    nomes_por_id = {}
+    if exercicio_ids:
+        exs = (
+            supabase
+            .table("exercicios")
+            .select("id, nome")
+            .in_("id", exercicio_ids)
+            .execute()
+            .data or []
+        )
+        nomes_por_id = {e["id"]: e.get("nome") for e in exs}
+
     def fmt(v):
         return "-" if v is None or v == "" else str(v)
 
     def fmt_line(carga, series, reps):
-        # Ex: "4x12 · 30kg" (se faltar algo, mostra "-")
         s = fmt(series)
         r = fmt(reps)
         c = fmt(carga)
@@ -428,7 +440,8 @@ def sessao_finalizada_v2(sessao_id):
 
     mudancas = []
     for s in itens_sessao:
-        b = base.get(s["exercicio_id"])
+        ex_id = s.get("exercicio_id")
+        b = base.get(ex_id)
         if not b:
             continue
 
@@ -437,13 +450,7 @@ def sessao_finalizada_v2(sessao_id):
             or s.get("series") != b.get("series")
             or s.get("repeticoes") != b.get("repeticoes")
         ):
-            nome = None
-            # tenta pegar nome do join (PostgREST costuma trazer como dict)
-            if isinstance(s.get("exercicios"), dict):
-                nome = s["exercicios"].get("nome")
-            if not nome and isinstance(b.get("exercicios"), dict):
-                nome = b["exercicios"].get("nome")
-            nome = nome or "Exercício"
+            nome = nomes_por_id.get(ex_id) or "Exercício"
 
             mudancas.append({
                 "nome": nome,
@@ -457,7 +464,6 @@ def sessao_finalizada_v2(sessao_id):
         total_mudancas=len(mudancas),
         mudancas=mudancas
     )
-
 
 @app.route("/sessao/<sessao_id>/aplicar_ao_treino_v2", methods=["POST"], endpoint="aplicar_sessao_ao_treino_v2")
 @login_required
@@ -1104,6 +1110,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
