@@ -67,22 +67,22 @@
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
       <div class="text-muted small mb-2">{{ it.exercicios.get('grupo','') }}</div>
 
-      <div class="mb-2">
+      <div class="mb-2 tt-field">
         <label class="form-label small mb-1">Carga</label>
         <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
       </div>
 
-      <div class="mb-2">
+      <div class="mb-2 tt-field">
         <label class="form-label small mb-1">Séries</label>
         <input type="number" min="1" class="form-control" data-field="series" value="{{ it.series or '' }}" placeholder="Ex: 4">
       </div>
 
-      <div class="mb-2">
+      <div class="mb-2 tt-field">
         <label class="form-label small mb-1">Repetições</label>
         <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
       </div>
 
-      <div class="mb-2">
+      <div class="mb-2 tt-field">
         <label class="form-label small mb-1">Comentário</label>
         <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
       </div>
@@ -967,7 +967,9 @@
   body.tt-focus .exercise-gif{ height: 260px; }
 
   /* no foco, deixa a tela limpa: esconde inputs e botões secundários */
-  body.tt-focus .tt-card .mb-2:not(.tt-series-widget){ display: none !important; }
+  /* No modo foco, escondemos apenas os campos de edição (carga/séries/reps/comentário),
+     mantendo GIF + nome do exercício visíveis. */
+  body.tt-focus .tt-card .tt-field{ display: none !important; }
   body.tt-focus .tt-card .tt-save,
   body.tt-focus .tt-card .tt-remove,
   body.tt-focus .tt-card .tt-concluir{ display: none !important; }
