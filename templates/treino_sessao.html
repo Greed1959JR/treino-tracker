@@ -196,62 +196,10 @@
   });
 
   // =========================
-  // TIMER (com BIP + VIBRA)
+  // TIMER
   // =========================
   let timerSeconds = 90;
   let timerInterval = null;
-
-  // --- Audio (Web Audio API) ---
-  let ttAudioCtx = null;
-
-  function ttInitAudio() {
-    try {
-      if (!ttAudioCtx) {
-        ttAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (ttAudioCtx.state === "suspended") {
-        ttAudioCtx.resume().catch(()=>{});
-      }
-    } catch (e) {
-      console.log("AudioContext indisponível:", e);
-    }
-  }
-
-  function ttBeep(durationMs = 440, freq = 1100, volume = 0.25) {
-    if (!ttAudioCtx) return;
-    const osc = ttAudioCtx.createOscillator();
-    const gain = ttAudioCtx.createGain();
-
-    osc.type = "sine";
-    osc.frequency.value = freq;
-
-    gain.gain.value = volume;
-
-    osc.connect(gain);
-    gain.connect(ttAudioCtx.destination);
-
-    osc.start();
-    setTimeout(() => {
-      try { osc.stop(); } catch {}
-    }, durationMs);
-  }
-
-  function tocarAlertaTimer() {
-    // tenta garantir áudio liberado
-    ttInitAudio();
-
-    // 🔊 3 bips curtinhos
-    if (ttAudioCtx) {
-      ttBeep(180, 1100, 0.25);
-      setTimeout(() => ttBeep(180, 1100, 0.25), 220);
-      setTimeout(() => ttBeep(180, 1100, 0.25), 440);
-    }
-
-    // 📳 Vibração (mobile)
-    if (navigator.vibrate) {
-      navigator.vibrate([200, 120, 200, 120, 200]);
-    }
-  }
 
   function fmt(s){
     const m = String(Math.floor(s/60)).padStart(2,'0');
@@ -264,9 +212,6 @@
   }
   function setTimer(s){ timerSeconds = s; renderTimer(); }
   function startTimer(){
-    // inicializa áudio na interação do clique
-    ttInitAudio();
-
     if (timerInterval) return;
     timerInterval = setInterval(()=>{
       timerSeconds--;
@@ -276,8 +221,6 @@
         timerInterval = null;
         timerSeconds = 0;
         renderTimer();
-
-        tocarAlertaTimer();
         ttToast("⏱️ Descanso acabou!");
       }
     }, 1000);
@@ -285,9 +228,9 @@
   function pauseTimer(){ clearInterval(timerInterval); timerInterval = null; }
   function resetTimer(){ pauseTimer(); timerSeconds = 90; renderTimer(); }
 
-  document.getElementById("btn60").addEventListener("click", ()=>{ ttInitAudio(); setTimer(60); });
-  document.getElementById("btn90").addEventListener("click", ()=>{ ttInitAudio(); setTimer(90); });
-  document.getElementById("btn120").addEventListener("click", ()=>{ ttInitAudio(); setTimer(120); });
+  document.getElementById("btn60").addEventListener("click", ()=>setTimer(60));
+  document.getElementById("btn90").addEventListener("click", ()=>setTimer(90));
+  document.getElementById("btn120").addEventListener("click", ()=>setTimer(120));
   document.getElementById("ttStart").addEventListener("click", startTimer);
   document.getElementById("ttPause").addEventListener("click", pauseTimer);
   document.getElementById("ttReset").addEventListener("click", resetTimer);
@@ -305,7 +248,6 @@
 
   fab.addEventListener("click", () => {
     if (moved) { moved = false; return; }
-    ttInitAudio(); // já deixa áudio liberado na primeira interação
     openPanel();
   });
   closeBtn.addEventListener("click", closePanel);
@@ -456,4 +398,3 @@
   .tt-toast.show{ opacity: 1; }
 </style>
 {% endblock %}
-
