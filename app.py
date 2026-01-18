@@ -97,17 +97,6 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     if not s or not s.data:
         abort(403)
 
-def assert_sessao_exercicio_owner(sxe_id):
-    user_id = session["user_id"]
-
-    resp = supabase.table("treino_sessao_exercicios") \
-        .select("treino_sessoes!inner(usuario_id)") \
-        .eq("id", str(sxe_id)) \
-        .single() \
-        .execute()
-
-    if not resp.data or resp.data["treino_sessoes"]["usuario_id"] != user_id:
-        abort(403)
 
 
 app = Flask(__name__)
@@ -180,6 +169,55 @@ def _get_last_carga_for_exercicio(usuario_id: str, exercicio_id: str):
             carga = row.get("carga")
             if carga is not None and str(carga).strip() != "":
                 return carga
+
+    return None
+
+
+def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
+    """
+    Busca o último registro (carga/series/repeticoes/comentario) do usuário para um exercício,
+    considerando apenas sessões FINALIZADAS.
+
+    Retorna dict com keys: carga, series, repeticoes, comentario (podem ser None), ou None se não houver.
+    """
+    resp = (
+        supabase.table("treino_sessao_exercicios")
+        .select("carga, series, repeticoes, comentario, sessao_id")
+        .eq("exercicio_id", exercicio_id)
+        .order("id", desc=True)
+        .limit(50)
+        .execute()
+    )
+    rows = (resp.data or []) if resp else []
+    if not rows:
+        return None
+
+    for row in rows:
+        sid = row.get("sessao_id")
+        if not sid:
+            continue
+        sessao = (
+            supabase.table("treino_sessoes")
+            .select("usuario_id, finalizado_em")
+            .eq("id", sid)
+            .single()
+            .execute()
+        )
+        sdata = sessao.data if sessao else None
+        if not sdata:
+            continue
+        if sdata.get("usuario_id") != usuario_id:
+            continue
+        # só considera sessão finalizada (evita pegar treino em andamento)
+        if not sdata.get("finalizado_em"):
+            continue
+
+        return {
+            "carga": row.get("carga"),
+            "series": row.get("series"),
+            "repeticoes": row.get("repeticoes"),
+            "comentario": row.get("comentario"),
+        }
 
     return None
 
@@ -415,15 +453,20 @@ def iniciar_treino(treino_id):
     inserts = []
     for idx, a in enumerate(associados):
         ex_id = a["exercicio_id"]
-        ultima_carga = _get_last_carga_for_exercicio(usuario_id, ex_id)
+        ultimo = _get_last_exec_for_exercicio(usuario_id, ex_id)
+        ultima_carga = ultimo.get('carga') if ultimo else _get_last_carga_for_exercicio(usuario_id, ex_id)
+
+        # inteligente: se existir histórico, usa series/reps do último; senão usa o treino base
+        series_pref = (ultimo.get('series') if (ultimo and ultimo.get('series') is not None) else a.get('series'))
+        reps_pref = (ultimo.get('repeticoes') if (ultimo and ultimo.get('repeticoes') is not None) else a.get('repeticoes'))
 
         inserts.append({
             "sessao_id": sessao_id,
             "exercicio_id": ex_id,
             "ordem": idx,
             "carga": ultima_carga,
-            "series": a.get("series"),
-            "repeticoes": a.get("repeticoes")
+            "series": series_pref,
+            "repeticoes": reps_pref
         })
 
     if inserts:
@@ -1175,31 +1218,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
