@@ -217,7 +217,7 @@
     }
   }
 
-  function ttBeep(durationMs = 220, freq = 1100, volume = 0.25) {
+  function ttBeep(durationMs = 440, freq = 1100, volume = 0.25) {
     if (!ttAudioCtx) return;
     const osc = ttAudioCtx.createOscillator();
     const gain = ttAudioCtx.createGain();
@@ -456,3 +456,4 @@
   .tt-toast.show{ opacity: 1; }
 </style>
 {% endblock %}
+
