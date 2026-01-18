@@ -151,39 +151,119 @@
   // =========================
   // SALVAR/REMOVER (AJAX)
   // =========================
-  async function salvarCard(card) {
+  function ttGetPayload(card) {
     const sxe = card.dataset.sxe;
     const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
     const series = (card.querySelector('[data-field="series"]').value || '').trim();
     const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
     const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
 
+    return { sxe, payload: { carga, series, repeticoes, comentario } };
+  }
+
+  const TT_AUTOSAVE_DEBOUNCE_MS = 500;
+  const ttAutosaveTimers = new Map(); // sxe -> timeoutId
+
+  function ttStorePending(sxe, payload) {
+    try {
+      localStorage.setItem(`tt_pending_${sxe}`, JSON.stringify({ payload, ts: Date.now() }));
+    } catch (e) {
+      // se storage estiver cheio/indisponível, só ignora
+    }
+  }
+
+  function ttClearPending(sxe) {
+    try { localStorage.removeItem(`tt_pending_${sxe}`); } catch (e) {}
+  }
+
+  function ttLoadPending(sxe) {
+    try {
+      const raw = localStorage.getItem(`tt_pending_${sxe}`);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return obj && obj.payload ? obj.payload : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function ttApplyPayloadToCard(card, payload) {
+    if (!payload) return;
+    const set = (field, val) => {
+      const el = card.querySelector(`[data-field="${field}"]`);
+      if (el && (el.value || '') !== String(val ?? '')) el.value = String(val ?? '');
+    };
+    set('carga', payload.carga);
+    set('series', payload.series);
+    set('repeticoes', payload.repeticoes);
+    set('comentario', payload.comentario);
+  }
+
+  function ttMarkDirty(card, dirty) {
+    // marcador bem discreto: borda levemente amarela quando tem pendência
+    if (dirty) card.classList.add('tt-dirty');
+    else card.classList.remove('tt-dirty');
+  }
+
+  function ttScheduleAutosave(card) {
+    const { sxe, payload } = ttGetPayload(card);
+
+    // salva local primeiro (protege contra queda de net/refresh/travamento)
+    ttStorePending(sxe, payload);
+    ttMarkDirty(card, true);
+
+    const prev = ttAutosaveTimers.get(sxe);
+    if (prev) clearTimeout(prev);
+
+    const t = setTimeout(() => {
+      ttAutosaveTimers.delete(sxe);
+      salvarCard(card, { silent: true, isAutosave: true });
+    }, TT_AUTOSAVE_DEBOUNCE_MS);
+
+    ttAutosaveTimers.set(sxe, t);
+  }
+
+  async function salvarCard(card, opts = {}) {
+    const { sxe, payload } = ttGetPayload(card);
+
+    const isAutosave = !!opts.isAutosave;
+    const silent = !!opts.silent;
+
     const btn = card.querySelector('.tt-save');
-    const old = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "Salvando...";
+    const old = btn ? btn.textContent : '';
+    if (btn && !isAutosave) {
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+    }
 
     try {
       const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
         credentials: "same-origin",
-        body: JSON.stringify({ carga, series, repeticoes, comentario })
+        body: JSON.stringify(payload)
       });
 
       const data = await resp.json().catch(()=>({}));
       if (!resp.ok || !data.ok) {
         console.error(data);
-        ttToast("Erro ao salvar", true);
+        // mantém pendente no localStorage
+        if (!silent) ttToast("Erro ao salvar", true);
       } else {
-        ttToast("✅ Salvo!");
+        // confirmou no servidor: limpa pendência
+        ttClearPending(sxe);
+        ttMarkDirty(card, false);
+        if (!silent) ttToast("✅ Salvo!");
       }
     } catch (e) {
       console.error(e);
-      ttToast("Erro ao salvar", true);
+      // offline/queda: fica pendente no localStorage
+      if (!silent) ttToast("Erro ao salvar", true);
     } finally {
-      btn.disabled = false;
-      btn.textContent = old;
+      if (btn && !isAutosave) {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
     }
   }
 
@@ -231,6 +311,54 @@
     const rem = e.target.closest(".tt-remove");
     if (rem) return removerCard(rem.closest("[data-sxe]"));
   });
+
+  // =========================
+  // AUTO-SALVAR SILENCIOSO (blur + debounce 500ms)
+  // =========================
+  document.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-field]');
+    if (!inp) return;
+    const card = inp.closest('[data-sxe]');
+    if (!card) return;
+    ttScheduleAutosave(card);
+  });
+
+  document.addEventListener('blur', (e) => {
+    const inp = e.target.closest && e.target.closest('[data-field]');
+    if (!inp) return;
+    const card = inp.closest('[data-sxe]');
+    if (!card) return;
+    ttScheduleAutosave(card);
+  }, true);
+
+  // restaura pendências do localStorage (caso travou/recarregou/offline)
+  function ttRestoreAllPending() {
+    document.querySelectorAll('[data-sxe]').forEach(card => {
+      const sxe = card.dataset.sxe;
+      const pending = ttLoadPending(sxe);
+      if (pending) {
+        ttApplyPayloadToCard(card, pending);
+        ttMarkDirty(card, true);
+      }
+    });
+  }
+
+  // tenta reenviar pendências quando voltar a internet
+  async function ttFlushPendingIfOnline() {
+    if (!navigator.onLine) return;
+    const cards = Array.from(document.querySelectorAll('[data-sxe].tt-dirty'));
+    for (const card of cards) {
+      // chama salvar silencioso; se falhar continua pendente
+      await salvarCard(card, { silent: true, isAutosave: true });
+    }
+  }
+
+  window.addEventListener('online', () => {
+    ttFlushPendingIfOnline();
+  });
+
+  // init
+  ttRestoreAllPending();
 
   // =========================
   // TIMER (BEEP + VIBRA)
