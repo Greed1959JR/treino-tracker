@@ -204,32 +204,74 @@ def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
 
     Otimizacao: faz join com treino_sessoes em UMA query (evita N+1).
     """
+    # IMPORTANTE:
+    # Filtrar por colunas de tabela relacionada (join) pode falhar dependendo
+    # da forma como o supabase-py traduz filtros/joins.
+    # Para ser robusto, buscamos um pequeno "buffer" de execucoes recentes e
+    # filtramos no Python pelo usuario + finalizado_em.
     try:
         resp = (
             supabase.table("treino_sessao_exercicios")
-            .select(
-                "carga, series, repeticoes, comentario, "
-                "treino_sessoes!inner(usuario_id, finalizado_em, iniciado_em)"
-            )
+            .select("carga, series, repeticoes, comentario, criado_em, treino_sessoes(usuario_id, finalizado_em)")
             .eq("exercicio_id", exercicio_id)
-            .eq("treino_sessoes.usuario_id", usuario_id)
-            .not_.is_("treino_sessoes.finalizado_em", "null")
-            .order("treino_sessoes.finalizado_em", desc=True)
-            .limit(1)
+            .order("criado_em", desc=True)
+            .limit(50)
             .execute()
         )
         rows = (resp.data or []) if resp else []
-        if not rows:
-            return None
-        row = rows[0]
-        return {
-            "carga": row.get("carga"),
-            "series": row.get("series"),
-            "repeticoes": row.get("repeticoes"),
-            "comentario": row.get("comentario"),
-        }
+
+        # Caminho 1 (preferido): relacionamento veio embutido
+        for row in rows:
+            ts = row.get("treino_sessoes") or {}
+            if ts.get("usuario_id") != usuario_id:
+                continue
+            if ts.get("finalizado_em") in (None, ""):
+                continue
+            return {
+                "carga": row.get("carga"),
+                "series": row.get("series"),
+                "repeticoes": row.get("repeticoes"),
+                "comentario": row.get("comentario"),
+            }
+
+        # Caminho 2 (fallback super robusto): se o embed do relacionamento não vier,
+        # buscamos as últimas sessões finalizadas do usuário e pegamos a última execução.
+        any_missing_rel = any((r.get("treino_sessoes") is None) for r in rows)
+        if any_missing_rel:
+            sess_ids = (
+                supabase.table("treino_sessoes")
+                .select("id")
+                .eq("usuario_id", usuario_id)
+                .not_.is_("finalizado_em", "null")
+                .order("finalizado_em", desc=True)
+                .limit(200)
+                .execute()
+                .data
+                or []
+            )
+            ids = [s["id"] for s in sess_ids]
+            if ids:
+                r2 = (
+                    supabase.table("treino_sessao_exercicios")
+                    .select("carga, series, repeticoes, comentario, criado_em")
+                    .eq("exercicio_id", exercicio_id)
+                    .in_("sessao_id", ids)
+                    .order("criado_em", desc=True)
+                    .limit(1)
+                    .execute()
+                )
+                rows2 = (r2.data or []) if r2 else []
+                if rows2:
+                    row = rows2[0]
+                    return {
+                        "carga": row.get("carga"),
+                        "series": row.get("series"),
+                        "repeticoes": row.get("repeticoes"),
+                        "comentario": row.get("comentario"),
+                    }
+
+        return None
     except Exception:
-        # fallback defensivo: retorna None (app continua)
         return None
 
 
@@ -526,7 +568,7 @@ def iniciar_treino(treino_id):
 
     sessao_id = sessao["id"]
 
-    # 3) Busca exercícios do treino (ordenado para preservar a ficha)
+    # 3) Busca exercícios do treino (ordenado!)
     associados = (
         supabase.table("treinos_exercicios")
         .select("id, exercicio_id, series, repeticoes, comentario, ordem")
@@ -537,18 +579,25 @@ def iniciar_treino(treino_id):
         or []
     )
 
-    # 4) Cria itens da sessão com a última carga
+    # 4) Cria itens da sessão com a última carga (idempotente via UPSERT)
+    #    - se o usuário clicar 2x em "Iniciar" ou ocorrer retry de rede, não duplica
     inserts = []
     for idx, a in enumerate(associados, start=1):
         ex_id = a["exercicio_id"]
         ultimo = _get_last_exec_for_exercicio(usuario_id, ex_id)
-        ultima_carga = ultimo.get('carga') if ultimo else _get_last_carga_for_exercicio(usuario_id, ex_id)
 
-        # inteligente: se existir histórico, usa series/reps do último; senão usa o treino base
-        series_pref = (ultimo.get('series') if (ultimo and ultimo.get('series') is not None) else a.get('series'))
-        reps_pref = (ultimo.get('repeticoes') if (ultimo and ultimo.get('repeticoes') is not None) else a.get('repeticoes'))
+        # última carga do histórico (apenas finalizadas)
+        ultima_carga = (ultimo.get("carga") if ultimo else None)
 
+        # prefere series/reps do último registro; senão usa o treino base
+        series_pref = (ultimo.get("series") if (ultimo and ultimo.get("series") is not None) else a.get("series"))
+        reps_pref = (ultimo.get("repeticoes") if (ultimo and ultimo.get("repeticoes") is not None) else a.get("repeticoes"))
+
+        # preserva ordem do treino (fallback para idx)
         ordem_pref = a.get("ordem") if a.get("ordem") is not None else idx
+
+        # comentário: prefere o do treino base
+        comentario_pref = a.get("comentario")
 
         inserts.append({
             "sessao_id": sessao_id,
@@ -557,16 +606,14 @@ def iniciar_treino(treino_id):
             "carga": ultima_carga,
             "series": series_pref,
             "repeticoes": reps_pref,
-            # clona observações da ficha (se existir)
-            "comentario": a.get("comentario")
+            "comentario": comentario_pref,
         })
 
     if inserts:
-        # Upsert deixa o endpoint idempotente (clique duplo/retry não duplica)
-        # Requer UNIQUE(sessao_id, exercicio_id) no banco.
+        # UPSERT: depende do UNIQUE(sessao_id, exercicio_id)
         supabase.table("treino_sessao_exercicios").upsert(
             inserts,
-            on_conflict="sessao_id,exercicio_id"
+            on_conflict="sessao_id,exercicio_id",
         ).execute()
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
