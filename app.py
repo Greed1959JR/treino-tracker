@@ -97,17 +97,6 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     if not s or not s.data:
         abort(403)
 
-def assert_sessao_exercicio_owner(sxe_id):
-    user_id = session["user_id"]
-
-    resp = supabase.table("treino_sessao_exercicios") \
-        .select("treino_sessoes!inner(usuario_id)") \
-        .eq("id", str(sxe_id)) \
-        .single() \
-        .execute()
-
-    if not resp.data or resp.data["treino_sessoes"]["usuario_id"] != user_id:
-        abort(403)
 
 
 app = Flask(__name__)
