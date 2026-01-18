@@ -20,7 +20,7 @@
 
   <div class="card mb-4">
     <div class="card-body">
-      <h5 class="card-title">Evolução de carga (kg)</h5>
+      <h5 class="card-title">Evolucao de carga (kg)</h5>
       <canvas id="chartCarga"></canvas>
       {% if not has_carga %}
         <div class="text-muted mt-2">
@@ -29,26 +29,12 @@
       {% endif %}
     </div>
   </div>
-
-  <div class="card mb-4">
-    <div class="card-body">
-      <h5 class="card-title">Volume (carga × séries × reps)</h5>
-      <canvas id="chartVolume"></canvas>
-      {% if not has_volume %}
-        <div class="text-muted mt-2">
-          O volume aparece quando você preenche carga, séries e repetições.
-        </div>
-      {% endif %}
-    </div>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <script>
   const labels = {{ labels|tojson }};
   const cargas = {{ cargas|tojson }};
-  const volumes = {{ volumes|tojson }};
 
   const ctxCarga = document.getElementById("chartCarga");
   if (ctxCarga && cargas.length > 0) {
@@ -59,31 +45,6 @@
         datasets: [{
           label: "Carga (kg)",
           data: cargas,
-          tension: 0.25
-        }]
-      },
-      options: {
-        responsive: true,
-        scales: {
-          y: { beginAtZero: true }
-        }
-      }
-    });
-  }
-
-  const ctxVolume = document.getElementById("chartVolume");
-  if (ctxVolume && volumes.length > 0) {
-    // Se labels e volumes tiverem tamanhos diferentes (porque volume exige mais campos),
-    // a gente reaproveita labels só até o tamanho do volume:
-    const labelsVol = labels.slice(0, volumes.length);
-
-    new Chart(ctxVolume, {
-      type: "line",
-      data: {
-        labels: labelsVol,
-        datasets: [{
-          label: "Volume",
-          data: volumes,
           tension: 0.25
         }]
       },
