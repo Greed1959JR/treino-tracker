@@ -388,6 +388,45 @@ def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
         return None
 
 
+# =========================
+# Validação simples (para evitar 500 quando você ativar CHECK constraints no banco)
+# =========================
+def _parse_float_or_none(v: str):
+    v = (v or "").strip().replace(",", ".")
+    if v == "":
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def _parse_int_or_none(v: str):
+    v = (v or "").strip()
+    if v == "":
+        return None
+    try:
+        return int(v)
+    except ValueError:
+        return None
+
+
+def _validate_exec_fields(carga_raw: str | None, series_raw: str | None, repeticoes_raw: str | None):
+    """Retorna (ok, carga, series, repeticoes, mensagem)."""
+    carga = _parse_float_or_none(carga_raw)
+    series = _parse_int_or_none(series_raw)
+    reps = _parse_int_or_none(repeticoes_raw)
+
+    if carga is not None and carga < 0:
+        return False, None, None, None, "A carga não pode ser negativa."
+    if series is not None and series <= 0:
+        return False, None, None, None, "Séries precisa ser maior que 0."
+    if reps is not None and reps <= 0:
+        return False, None, None, None, "Repetições precisa ser maior que 0."
+
+    return True, carga, series, reps, ""
+
+
 def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: str | None = None, limit: int = 2000):
     """Busca historico (finalizado) do usuario para uma lista de exercicios.
 
@@ -713,28 +752,22 @@ def atualizar_treino_exercicio(te_id):
         reps_raw = (request.form.get("repeticoes") or "").strip()
         comentario_raw = (request.form.get("comentario") or "").strip()
 
-    # Normalizações
-    carga = None
-    if carga_raw != "":
-        carga = float(carga_raw.replace(",", "."))
-
-    series = None
-    if series_raw != "":
-        series = int(series_raw)
-
-    repeticoes = None
-    if reps_raw != "":
-        repeticoes = int(reps_raw)
+    ok, carga, series, repeticoes, msg = _validate_exec_fields(carga_raw, series_raw, reps_raw)
+    if not ok:
+        return jsonify({"ok": False, "error": msg}), 400
 
     comentario = comentario_raw if comentario_raw != "" else None
 
     # Update (AGORA com series)
-    resp = supabase.table("treinos_exercicios").update({
-        "carga": carga,
-        "series": series,
-        "repeticoes": repeticoes,
-        "comentario": comentario
-    }).eq("id", te_id).execute()
+    try:
+        resp = supabase.table("treinos_exercicios").update({
+            "carga": carga,
+            "series": series,
+            "repeticoes": repeticoes,
+            "comentario": comentario
+        }).eq("id", te_id).execute()
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"Erro ao salvar: {e}"}), 400
 
     if hasattr(resp, "error") and resp.error:
         return jsonify({"ok": False, "error": str(resp.error)}), 400
@@ -1384,13 +1417,22 @@ def exercicio_detalhe(id):
 
     if request.method == "POST":
         # Atualiza os campos
-        carga = request.form.get("carga")
+        carga_raw = request.form.get("carga")
         comentario = request.form.get("comentario")
 
-        supabase.table("treinos_exercicios").update({
-            "carga": carga,
-            "comentario": comentario
-        }).eq("id", id).execute()
+        ok, carga, _, _, msg = _validate_exec_fields(carga_raw, None, None)
+        if not ok:
+            flash(msg, "warning")
+            return redirect(url_for("exercicio_detalhe", id=id))
+
+        try:
+            supabase.table("treinos_exercicios").update({
+                "carga": carga,
+                "comentario": (comentario or "").strip() or None,
+            }).eq("id", id).execute()
+        except Exception as e:
+            flash(f"Erro ao salvar: {e}", "danger")
+            return redirect(url_for("exercicio_detalhe", id=id))
 
     # Sempre recarrega os dados do exercício após POST ou GET
     ex = supabase.table("treinos_exercicios") \
@@ -1849,27 +1891,9 @@ def atualizar_sessao_exercicio(sxe_id):
         reps_raw = (request.form.get("repeticoes") or "").strip()
         comentario_raw = (request.form.get("comentario") or "").strip()
 
-    # Normaliza tipos (evita salvar string/virgula e ficar NULL sem você perceber)
-    carga = None
-    if carga_raw != "":
-        try:
-            carga = float(carga_raw.replace(",", "."))
-        except ValueError:
-            return jsonify({"ok": False, "error": "carga inválida"}), 400
-
-    series = None
-    if series_raw != "":
-        try:
-            series = int(series_raw)
-        except ValueError:
-            return jsonify({"ok": False, "error": "séries inválidas"}), 400
-
-    repeticoes = None
-    if reps_raw != "":
-        try:
-            repeticoes = int(reps_raw)
-        except ValueError:
-            return jsonify({"ok": False, "error": "repetições inválidas"}), 400
+    ok, carga, series, repeticoes, msg = _validate_exec_fields(carga_raw, series_raw, reps_raw)
+    if not ok:
+        return jsonify({"ok": False, "error": msg}), 400
 
     comentario = comentario_raw if comentario_raw != "" else None
 
@@ -1880,12 +1904,15 @@ def atualizar_sessao_exercicio(sxe_id):
         "comentario": comentario,
     }
 
-    resp = (
-        supabase.table("treino_sessao_exercicios")
-        .update(payload)
-        .eq("id", str(sxe_id))
-        .execute()
-    )
+    try:
+        resp = (
+            supabase.table("treino_sessao_exercicios")
+            .update(payload)
+            .eq("id", str(sxe_id))
+            .execute()
+        )
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"Erro ao salvar: {e}"}), 400
 
     if hasattr(resp, "error") and resp.error:
         return jsonify({"ok": False, "error": str(resp.error)}), 400
