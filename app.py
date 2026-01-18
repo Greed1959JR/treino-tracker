@@ -913,7 +913,7 @@ def finalizar_sessao(sessao_id):
         "observacao": observacao
     }).eq("id", sessao_id).execute()
 
-    return redirect(url_for("historico"))
+    return redirect(f"/sessao/{sessao_id}/finalizado_v2")
 
 
 @app.route("/historico")
@@ -1102,6 +1102,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
