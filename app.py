@@ -232,6 +232,61 @@ def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
         # fallback defensivo: retorna None (app continua)
         return None
 
+
+def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: str | None = None, limit: int = 2000):
+    """Busca historico (finalizado) do usuario para uma lista de exercicios.
+
+    Retorna linhas com:
+      - exercicio_id
+      - carga, series, repeticoes
+      - iniciado_em (da sessao)
+
+    before_iso: se informado, restringe a sessoes com iniciado_em < before_iso.
+    """
+    exercicio_ids = [e for e in (exercicio_ids or []) if e]
+    if not exercicio_ids:
+        return []
+
+    q = (
+        supabase.table("treino_sessao_exercicios")
+        .select(
+            "exercicio_id, carga, series, repeticoes, "
+            "treino_sessoes!inner(usuario_id, finalizado_em, iniciado_em)"
+        )
+        .in_("exercicio_id", exercicio_ids)
+        .eq("treino_sessoes.usuario_id", usuario_id)
+        .not_.is_("treino_sessoes.finalizado_em", "null")
+        .order("treino_sessoes.iniciado_em", desc=True)
+        .limit(limit)
+    )
+
+    if before_iso:
+        # como o filtro eh no join, usamos o caminho do join
+        q = q.lt("treino_sessoes.iniciado_em", before_iso)
+
+    try:
+        resp = q.execute()
+        rows = (resp.data or []) if resp else []
+        # normaliza treino_sessoes (pode vir list)
+        for r in rows:
+            ts = r.get('treino_sessoes')
+            if isinstance(ts, list):
+                r['treino_sessoes'] = ts[0] if ts else {}
+            elif ts is None:
+                r['treino_sessoes'] = {}
+        return rows
+    except Exception:
+        return []
+
+
+def _num(v):
+    try:
+        if v is None or v == "":
+            return None
+        return float(v)
+    except Exception:
+        return None
+
 @app.route("/")
 def home():
     if "usuario_id" in session:   # ou o nome real da sua chave na session
@@ -656,7 +711,7 @@ def cadastro():
         if result.data:
             return "Esse nome de usuário já está em uso."
 
-        supabase.table("usuarios").insert({"nome": nome, "senha": senha}).execute()
+        supabase.table("usuarios").insert({"nome": nome, "senha": _hash_password(senha)}).execute()
         return redirect("/login")
 
     return render_template("cadastro.html")
@@ -666,6 +721,95 @@ def cadastro():
 @login_required
 def menu():
     return render_template('menu.html')
+
+
+@app.route('/analytics')
+@login_required
+def analytics():
+    """Dashboard simples de graficos por exercicio."""
+    usuario_id = session['usuario_id']
+
+    # pega as sessoes finalizadas do usuario
+    sessoes = (supabase.table('treino_sessoes')
+        .select('id')
+        .eq('usuario_id', usuario_id)
+        .not_.is_('finalizado_em', 'null')
+        .order('finalizado_em', desc=True)
+        .limit(500)
+        .execute().data) or []
+
+    sessao_ids = [s['id'] for s in sessoes if s.get('id')]
+    if not sessao_ids:
+        return render_template('analytics.html', exercicios=[])
+
+    # pega exercicios usados nessas sessoes
+    sxes = (supabase.table('treino_sessao_exercicios')
+        .select('exercicio_id')
+        .in_('sessao_id', sessao_ids)
+        .execute().data) or []
+
+    ex_ids = sorted({r.get('exercicio_id') for r in sxes if r.get('exercicio_id')})
+    if not ex_ids:
+        return render_template('analytics.html', exercicios=[])
+
+    exs = (supabase.table('exercicios')
+        .select('id,nome,grupo')
+        .in_('id', ex_ids)
+        .order('grupo')
+        .execute().data) or []
+
+    # ordena por grupo/nome
+    exs.sort(key=lambda e: ((e.get('grupo') or ''), (e.get('nome') or '')))
+    return render_template('analytics.html', exercicios=exs)
+
+
+@app.route('/analytics/exercicio/<exercicio_id>')
+@login_required
+def analytics_exercicio(exercicio_id):
+    usuario_id = session['usuario_id']
+
+    ex = (supabase.table('exercicios')
+        .select('id,nome,grupo,gif')
+        .eq('id', exercicio_id)
+        .single()
+        .execute().data)
+
+    if not ex:
+        abort(404)
+
+    rows = _get_exercise_history_rows(usuario_id, [exercicio_id], limit=2000)
+
+    # transforma em serie temporal (ordem crescente)
+    series = []
+    for r in rows:
+        ts = (r.get('treino_sessoes') or {})
+        series.append({
+            'date': ts.get('iniciado_em'),
+            'carga': _num(r.get('carga')),
+            'series': r.get('series'),
+            'repeticoes': r.get('repeticoes'),
+        })
+
+    series.sort(key=lambda x: x.get('date') or '')
+
+    # calcula volume (series*reps*carga) quando possivel
+    for p in series:
+        c = p.get('carga')
+        s = p.get('series')
+        r = p.get('repeticoes')
+        try:
+            if c is not None and s is not None and r is not None:
+                p['volume'] = float(c) * int(s) * int(r)
+            else:
+                p['volume'] = None
+        except Exception:
+            p['volume'] = None
+
+    # PR
+    cargas_validas = [p['carga'] for p in series if p.get('carga') is not None]
+    pr = max(cargas_validas) if cargas_validas else None
+
+    return render_template('analytics_exercicio.html', ex=ex, serie=series, pr=pr)
 
 
 @app.route('/grupos', methods=['GET', 'POST'])
@@ -1091,27 +1235,14 @@ def historico():
 def historico_detalhe(sessao_id):
     usuario_id = session["usuario_id"]
 
-    sessao = supabase.table("treino_sessoes") \
-        .select("*") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute().data
+    sessao = supabase.table("treino_sessoes")         .select("*")         .eq("id", sessao_id)         .eq("usuario_id", usuario_id)         .single()         .execute().data
 
     if not sessao:
         abort(404)
 
-    treino = supabase.table("treinos") \
-        .select("*") \
-        .eq("id", sessao["treino_id"]) \
-        .single() \
-        .execute().data
+    treino = supabase.table("treinos")         .select("*")         .eq("id", sessao["treino_id"])         .single()         .execute().data
 
-    itens = supabase.table("treino_sessao_exercicios") \
-        .select("id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
-        .eq("sessao_id", sessao_id) \
-        .order("ordem") \
-        .execute().data or []
+    itens = supabase.table("treino_sessao_exercicios")         .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)")         .eq("sessao_id", sessao_id)         .order("ordem")         .execute().data or []
 
     # ✅ Normaliza "exercicios" pra sempre ser um dict
     for it in itens:
@@ -1120,6 +1251,46 @@ def historico_detalhe(sessao_id):
             it["exercicios"] = ex[0] if ex else {}
         elif ex is None:
             it["exercicios"] = {}
+
+    # =========================
+    # Historico inteligente: delta vs ultima exec e PR
+    # =========================
+    ex_ids = [it.get('exercicio_id') for it in itens if it.get('exercicio_id')]
+    before_iso = sessao.get('iniciado_em')
+
+    hist_rows = _get_exercise_history_rows(usuario_id, ex_ids, before_iso=before_iso, limit=4000)
+
+    # organiza por exercicio_id
+    last_by_ex = {}
+    pr_prev_by_ex = {}
+    for r in hist_rows:
+        ex_id = r.get('exercicio_id')
+        if not ex_id:
+            continue
+        carga = _num(r.get('carga'))
+        # ultima exec (mais recente antes da sessao atual)
+        if ex_id not in last_by_ex:
+            last_by_ex[ex_id] = {
+                'carga': carga,
+                'series': r.get('series'),
+                'repeticoes': r.get('repeticoes'),
+                'iniciado_em': (r.get('treino_sessoes') or {}).get('iniciado_em')
+            }
+        # PR anterior (max carga antes da sessao atual)
+        if carga is not None:
+            pr_prev_by_ex[ex_id] = max(pr_prev_by_ex.get(ex_id, float('-inf')), carga)
+
+    for it in itens:
+        ex_id = it.get('exercicio_id')
+        carga_atual = _num(it.get('carga'))
+        last = last_by_ex.get(ex_id)
+        last_carga = _num((last or {}).get('carga'))
+
+        it['last_carga'] = last_carga
+        it['delta_carga'] = (carga_atual - last_carga) if (carga_atual is not None and last_carga is not None) else None
+
+        prev_pr = pr_prev_by_ex.get(ex_id)
+        it['is_pr'] = bool(carga_atual is not None and (prev_pr is None or carga_atual > prev_pr))
 
     return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens)
 
