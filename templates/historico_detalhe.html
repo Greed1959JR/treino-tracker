@@ -6,7 +6,7 @@
   <div>
     <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
     <small class="text-muted">
-      Treino realizado em {{ sessao.iniciado_em }}
+      Treino realizado em {{ sessao.iniciado_em|dt_br }}
     </small>
   </div>
 
@@ -34,6 +34,7 @@
         </div>
 
         <div><strong>Carga:</strong> {{ it.carga or '-' }}</div>
+        <div><strong>Séries:</strong> {{ it.series or '-' }}</div>
         <div><strong>Repetições:</strong> {{ it.repeticoes or '-' }}</div>
         <div><strong>Comentário:</strong> {{ it.comentario or '-' }}</div>
       </div>
