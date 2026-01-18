@@ -1,3 +1,8 @@
+/* ==========================================
+   PASSWORD TOGGLE – ARQUIVO COMPLETO
+   Arquivo: static/js/password_toggle.js
+   ========================================== */
+
 (function () {
   function setState(btn, visible) {
     btn.setAttribute("aria-pressed", visible ? "true" : "false");
@@ -12,6 +17,7 @@
 
     const wrap = btn.closest(".tt-password-wrapper") || btn.parentElement;
     if (!wrap) return null;
+
     return wrap.querySelector('input[type="password"], input[type="text"]');
   }
 
@@ -23,9 +29,12 @@
 
     btn.addEventListener("click", function (e) {
       e.preventDefault();
+
       const willShow = input.type === "password";
       input.type = willShow ? "text" : "password";
+
       setState(btn, willShow);
+
       try { input.focus(); } catch (err) {}
     });
   }
