@@ -1,24 +1,30 @@
-
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
   <title>Recuperar senha</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
   <div class="reset-container">
     <h1>Recuperar senha</h1>
 
     <p class="info-text">
-      Informe seu nome de usuário.  
-      <br><strong>⚠️ Atenção:</strong> o email pode cair na caixa de <b>Spam</b>.
-      Verifique também <b>Promoções</b>.
+      Informe seu nome de usuário.<br>
+      ⚠️ <strong>Atenção:</strong> o email pode cair na caixa de <b>Spam</b> ou <b>Promoções</b>.
     </p>
 
     <form method="post">
-      <input type="text" name="nome" placeholder="Seu nome de usuário" required>
-      <button type="submit">Enviar email de recuperação</button>
+      <input
+        type="text"
+        name="nome"
+        placeholder="Seu nome de usuário"
+        required
+      >
+      <button type="submit">
+        Enviar email de recuperação
+      </button>
     </form>
   </div>
 </body>
