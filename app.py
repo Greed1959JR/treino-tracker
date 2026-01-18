@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from supabase_client import get_supabase_client
 import os
+import secrets
 from functools import wraps
 from werkzeug.local import LocalProxy
 
@@ -39,6 +40,8 @@ def _username_to_internal_email(nome: str) -> str:
 # =========================
 _SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
 _SUPABASE_ANON_KEY = (os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+_SUPABASE_SERVICE_ROLE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+RESEND_API_KEY = (os.getenv("RESEND_API_KEY") or "").strip()
 
 
 def _auth_headers():
@@ -51,6 +54,42 @@ def _auth_headers():
         "Authorization": f"Bearer {_SUPABASE_ANON_KEY}",
         "Content-Type": "application/json",
     }
+
+def _auth_admin_headers():
+    if not _SUPABASE_URL:
+        raise RuntimeError("SUPABASE_URL não configurada.")
+    if not _SUPABASE_SERVICE_ROLE_KEY:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY não configurada.")
+    return {
+        "apikey": _SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {_SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+    }
+
+
+def _resend_send_email(to_email: str, subject: str, html: str):
+    """Envia email via Resend HTTP API.
+
+    Requer RESEND_API_KEY no ambiente (pode ser a mesma key usada no SMTP).
+    """
+    if not RESEND_API_KEY:
+        raise RuntimeError("RESEND_API_KEY não configurada no ambiente.")
+
+    r = requests.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+        json={
+            "from": os.getenv("RESEND_FROM", "no-reply@resend.dev"),
+            "to": [to_email],
+            "subject": subject,
+            "html": html,
+        },
+        timeout=30,
+    )
+    return r
+
+
+
 
 
 def _auth_signup(email: str, password: str, *, nome: str):
@@ -508,15 +547,142 @@ def esqueci_senha():
             flash("Se os dados estiverem corretos, enviaremos um email de recuperação.", "info")
             return redirect(url_for("login"))
 
-        r = _auth_recover(email_informado)
-        if r.status_code >= 400:
-            flash("Não foi possível enviar o email de recuperação. Verifique a configuração do provedor de email no Supabase.", "danger")
+        # Gera um token de reset próprio (server-side) e envia por email para o email_recuperacao.
+        try:
+            admin_sb = get_supabase_client(use_service_role=True)
+            perfil_row = (
+                admin_sb.table("perfis")
+                .select("id")
+                .eq("nome", nome)
+                .eq("email_recuperacao", email_informado)
+                .single()
+                .execute()
+            )
+            user_id = (perfil_row.data or {}).get("id")
+        except Exception:
+            user_id = None
+
+        if not user_id:
+            flash("Se os dados estiverem corretos, enviaremos um email de recuperação.", "info")
+            return redirect(url_for("login"))
+
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc).isoformat()
+
+        # expira em 30 minutos
+        expires_dt = datetime.now(timezone.utc)
+        expires_dt = expires_dt.replace(microsecond=0)
+        expires_dt = expires_dt + __import__('datetime').timedelta(minutes=30)
+
+        try:
+            admin_sb.table("password_resets").insert({
+                "token": token,
+                "user_id": user_id,
+                "expires_at": expires_dt.isoformat(),
+            }).execute()
+        except Exception:
+            flash("Não foi possível iniciar a recuperação agora. Tente novamente.", "danger")
             return render_template("esqueci_senha.html"), 400
 
+        reset_link = request.url_root.rstrip("/") + url_for("resetar_senha") + f"?token={token}"
+
+        html = f"""
+        <h2>Redefinição de senha</h2>
+        <p>Recebemos uma solicitação para redefinir a senha do seu usuário <b>{nome}</b>.</p>
+        <p>Clique no link abaixo para criar uma nova senha (válido por 30 minutos):</p>
+        <p><a href=\"{reset_link}\">Redefinir senha</a></p>
+        <p>Se você não solicitou, ignore este email.</p>
+        """
+
+        try:
+            rr = _resend_send_email(email_informado, "Redefinir senha - Treino Tracker", html)
+        except Exception:
+            rr = None
+
+        if rr is None or rr.status_code >= 400:
+            flash("Não foi possível enviar o email de recuperação. Verifique o RESEND_API_KEY/RESEND_FROM e tente novamente.", "danger")
+            return render_template("esqueci_senha.html"), 400
         flash("Pronto! Se esse email estiver correto, você receberá um link para redefinir sua senha.", "success")
         return redirect(url_for("login"))
 
     return render_template("esqueci_senha.html")
+
+
+@app.route("/resetar-senha", methods=["GET", "POST"])
+def resetar_senha():
+    """Página de redefinição de senha (token próprio).
+
+    O token é criado em /esqueci-senha e salvo em public.password_resets.
+    """
+    token = (request.args.get("token") or request.form.get("token") or "").strip()
+    if not token:
+        flash("Link inválido.", "danger")
+        return redirect(url_for("login"))
+
+    if request.method == "GET":
+        return render_template("resetar_senha.html", token=token)
+
+    # POST
+    senha1 = (request.form.get("senha") or "").strip()
+    senha2 = (request.form.get("senha2") or "").strip()
+
+    if len(senha1) < 6:
+        flash("A senha precisa ter pelo menos 6 caracteres.", "warning")
+        return render_template("resetar_senha.html", token=token), 400
+    if senha1 != senha2:
+        flash("As senhas não conferem.", "warning")
+        return render_template("resetar_senha.html", token=token), 400
+
+    admin_sb = get_supabase_client(use_service_role=True)
+    row = (
+        admin_sb.table("password_resets")
+        .select("user_id,expires_at")
+        .eq("token", token)
+        .single()
+        .execute()
+    )
+    data = row.data or {}
+    user_id = data.get("user_id")
+    expires_at = data.get("expires_at")
+
+    if not user_id or not expires_at:
+        flash("Token inválido ou expirado.", "danger")
+        return redirect(url_for("login"))
+
+    try:
+        exp = datetime.fromisoformat(expires_at.replace('Z', '+00:00'))
+    except Exception:
+        exp = None
+
+    if exp and exp < datetime.now(timezone.utc):
+        # limpa token expirado
+        try:
+            admin_sb.table("password_resets").delete().eq("token", token).execute()
+        except Exception:
+            pass
+        flash("Token expirado. Solicite novamente.", "danger")
+        return redirect(url_for("esqueci_senha"))
+
+    # Atualiza a senha do usuário via Admin API
+    r = requests.patch(
+        f"{_SUPABASE_URL}/auth/v1/admin/users/{user_id}",
+        headers=_auth_admin_headers(),
+        json={"password": senha1},
+        timeout=30,
+    )
+
+    if r.status_code >= 400:
+        flash("Não foi possível redefinir a senha agora.", "danger")
+        return render_template("resetar_senha.html", token=token), 400
+
+    # Consome o token
+    try:
+        admin_sb.table("password_resets").delete().eq("token", token).execute()
+    except Exception:
+        pass
+
+    flash("Senha redefinida com sucesso! Faça login novamente.", "success")
+    return redirect(url_for("login"))
 
 
 @app.route("/perfil", methods=["GET", "POST"])
