@@ -200,6 +200,22 @@ body{ background: var(--tt-bg); }
 }
 
 /* =======================
+   TIMER (mobile) - evitar scroll/zoom acidental
+   - melhora o uso do timer no celular (drag do FAB e painel)
+======================= */
+
+.tt-timer-panel,
+#ttTimerPanel,
+.tt-backdrop,
+#ttTimerBackdrop{
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+/* botões do painel: resposta mais “clique” e menos gestos */
+.tt-timer-panel button{ touch-action: manipulation; }
+
+/* =======================
    GRUPOS (tiles alinhados)
 ======================= */
 .group-grid{
