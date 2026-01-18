@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file
 from datetime import datetime, timezone
-
+from zoneinfo import ZoneInfo
 from supabase_client import supabase
 import os
 from functools import wraps
@@ -99,6 +99,42 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
+
+# =========================
+# Filtros/Jinja: datas no padrão BR (DD/MM/AAAA HH:MM) e fuso de São Paulo
+# =========================
+_SP_TZ = ZoneInfo("America/Sao_Paulo")
+
+def _dt_br(value) -> str:
+    """Converte string ISO (Supabase) / datetime para 'DD/MM/AAAA HH:MM' em America/Sao_Paulo."""
+    if not value:
+        return "-"
+
+    dt = None
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str):
+        v = value.strip()
+        # Supabase às vezes vem com 'Z'
+        if v.endswith("Z"):
+            v = v[:-1] + "+00:00"
+        try:
+            dt = datetime.fromisoformat(v)
+        except ValueError:
+            return value  # fallback: mostra como veio
+    else:
+        return str(value)
+
+    # Se vier sem tz, assume UTC
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+
+    dt_sp = dt.astimezone(_SP_TZ)
+    return dt_sp.strftime("%d/%m/%Y %H:%M")
+
+@app.template_filter("dt_br")
+def jinja_dt_br(value):
+    return _dt_br(value)
 
 def _get_last_carga_for_exercicio(usuario_id: str, exercicio_id: str):
     """
@@ -976,7 +1012,7 @@ def historico_detalhe(sessao_id):
         .execute().data
 
     itens = supabase.table("treino_sessao_exercicios") \
-        .select("id, carga, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)") \
         .eq("sessao_id", sessao_id) \
         .order("ordem") \
         .execute().data or []
@@ -1118,6 +1154,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
