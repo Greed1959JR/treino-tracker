@@ -34,6 +34,13 @@
       <a href="{{ url_for('esqueci_senha') }}" class="text-decoration-none text-purple fw-semibold">Esqueci minha senha</a>
     </div>
 
+    <div class="password-field">
+      <input type="password" id="senha" placeholder="Senha">
+      <span class="password-toggle" data-toggle-password="senha">
+        👁️
+      </span>
+    </div>
+
     <p class="text-center mt-3 mb-0">
       Não tem conta?
       <a href="/cadastro" class="text-decoration-none text-purple fw-semibold">Cadastre-se</a>
@@ -41,3 +48,4 @@
   </div>
 </div>
 {% endblock %}
+
