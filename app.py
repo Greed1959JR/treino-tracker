@@ -97,6 +97,19 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     if not s or not s.data:
         abort(403)
 
+def assert_sessao_exercicio_owner(sxe_id):
+    user_id = session["user_id"]
+
+    resp = supabase.table("treino_sessao_exercicios") \
+        .select("treino_sessoes!inner(usuario_id)") \
+        .eq("id", str(sxe_id)) \
+        .single() \
+        .execute()
+
+    if not resp.data or resp.data["treino_sessoes"]["usuario_id"] != user_id:
+        abort(403)
+
+
 app = Flask(__name__)
 app.secret_key = 'segredo_super_secreto'
 
@@ -937,45 +950,24 @@ def treino_em_andamento(sessao_id):
     )
 
 
-@app.route("/sessao_exercicio/<sxe_id>/atualizar", methods=["POST"])
+@app.route("/sessao_exercicio/<uuid:sxe_id>/atualizar", methods=["POST"])
 @login_required
 def atualizar_sessao_exercicio(sxe_id):
-    data = request.get_json(silent=True) or {}
+    assert_sessao_exercicio_owner(sxe_id)
 
-    carga_raw = str(data.get("carga") or "").strip()
-    series_raw = str(data.get("series") or "").strip()
-    reps_raw = str(data.get("repeticoes") or "").strip()
-    comentario_raw = str(data.get("comentario") or "").strip()
+    data = request.get_json()
 
-    carga = None
-    if carga_raw != "":
-        try:
-            carga = float(carga_raw.replace(",", "."))
-        except:
-            carga = None
+    payload = {
+        "carga": data.get("carga"),
+        "series": data.get("series"),
+        "repeticoes": data.get("repeticoes"),
+        "comentario": data.get("comentario"),
+    }
 
-    series = None
-    if series_raw != "":
-        try:
-            series = int(series_raw)
-        except:
-            series = None
-
-    repeticoes = None
-    if reps_raw != "":
-        try:
-            repeticoes = int(reps_raw)
-        except:
-            repeticoes = None
-
-    comentario = comentario_raw if comentario_raw != "" else None
-
-    supabase.table("treino_sessao_exercicios").update({
-        "carga": carga,
-        "series": series,          # ✅ AQUI estava faltando
-        "repeticoes": repeticoes,
-        "comentario": comentario
-    }).eq("id", sxe_id).execute()
+    supabase.table("treino_sessao_exercicios") \
+        .update(payload) \
+        .eq("id", str(sxe_id)) \
+        .execute()
 
     return jsonify({"ok": True})
 
@@ -1181,6 +1173,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
