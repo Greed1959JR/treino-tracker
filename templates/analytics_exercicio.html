@@ -3,7 +3,12 @@
 
 <div class="container mt-3">
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>{{ exercicio.nome }}</h2>
+    <div>
+      <h2 class="mb-0">{{ exercicio.nome }}</h2>
+      {% if exercicio.grupo %}
+        <div class="text-muted">{{ exercicio.grupo }}</div>
+      {% endif %}
+    </div>
     <a class="btn btn-outline-secondary" href="{{ url_for('analytics') }}">Voltar</a>
   </div>
 
@@ -39,26 +44,55 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script>
   const labels = {{ labels|tojson }};
   const cargas = {{ cargas|tojson }};
   const volumes = {{ volumes|tojson }};
 
-  const ctxCarga = document.getElementById('chartCarga');
+  const ctxCarga = document.getElementById("chartCarga");
   if (ctxCarga && cargas.length > 0) {
     new Chart(ctxCarga, {
-      type: 'line',
-      data: { labels, datasets: [{ label: 'Carga (kg)', data: cargas }] },
-      options: { responsive: true }
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Carga (kg)",
+          data: cargas,
+          tension: 0.25
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
     });
   }
 
-  const ctxVol = document.getElementById('chartVolume');
-  if (ctxVol && volumes.length > 0) {
-    new Chart(ctxVol, {
-      type: 'line',
-      data: { labels, datasets: [{ label: 'Volume', data: volumes }] },
-      options: { responsive: true }
+  const ctxVolume = document.getElementById("chartVolume");
+  if (ctxVolume && volumes.length > 0) {
+    // Se labels e volumes tiverem tamanhos diferentes (porque volume exige mais campos),
+    // a gente reaproveita labels só até o tamanho do volume:
+    const labelsVol = labels.slice(0, volumes.length);
+
+    new Chart(ctxVolume, {
+      type: "line",
+      data: {
+        labels: labelsVol,
+        datasets: [{
+          label: "Volume",
+          data: volumes,
+          tension: 0.25
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
     });
   }
 </script>
