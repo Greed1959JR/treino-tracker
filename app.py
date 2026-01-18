@@ -509,6 +509,33 @@ def sessao_finalizada_v2(sessao_id):
         mudancas=mudancas
     )
 
+@app.route("/sessao_exercicio/<sxe_id>/concluir", methods=["POST"])
+@login_required
+def concluir_sessao_exercicio(sxe_id):
+    assert_sessao_exercicio_owner(sxe_id)
+
+    data = request.get_json(silent=True) or {}
+    concluido = data.get("concluido")
+
+    # se não vier true/false, alterna
+    if concluido is None:
+        atual = supabase.table("treino_sessao_exercicios") \
+            .select("concluido") \
+            .eq("id", sxe_id) \
+            .single() \
+            .execute().data
+        concluido = not bool((atual or {}).get("concluido"))
+    else:
+        concluido = bool(concluido)
+
+    supabase.table("treino_sessao_exercicios").update({
+        "concluido": concluido,
+        "concluido_em": datetime.now(timezone.utc).isoformat() if concluido else None
+    }).eq("id", sxe_id).execute()
+
+    return jsonify({"ok": True, "concluido": concluido})
+
+
 @app.route("/sessao/<sessao_id>/aplicar_ao_treino_v2", methods=["POST"], endpoint="aplicar_sessao_ao_treino_v2")
 @login_required
 def aplicar_sessao_ao_treino_v2(sessao_id):
@@ -1154,6 +1181,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
