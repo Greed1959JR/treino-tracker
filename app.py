@@ -778,54 +778,122 @@ def analytics():
     return render_template('analytics.html', exercicios=exs)
 
 
-@app.route('/analytics/exercicio/<exercicio_id>')
+@app.route("/analytics/exercicio/<exercicio_id>")
 @login_required
 def analytics_exercicio(exercicio_id):
-    usuario_id = session['usuario_id']
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
 
-    ex = (supabase.table('exercicios')
-        .select('id,nome,grupo,gif')
-        .eq('id', exercicio_id)
-        .single()
-        .execute().data)
-
-    if not ex:
+    # 1) Busca dados do exercício (nome/gif/grupo)
+    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif").eq("id", exercicio_id).limit(1).execute()
+    if not ex_res.data:
         abort(404)
+    exercicio = ex_res.data[0]
 
-    rows = _get_exercise_history_rows(usuario_id, [exercicio_id], limit=2000)
+    # 2) Busca IDs das sessões FINALIZADAS do usuário (limita pra não ficar gigante)
+    sessoes_res = (
+        supabase.table("treino_sessoes")
+        .select("id, iniciado_em, finalizado_em")
+        .eq("usuario_id", usuario_id)
+        .not_.is_("finalizado_em", "null")
+        .order("finalizado_em", desc=True)
+        .limit(300)
+        .execute()
+    )
 
-    # transforma em serie temporal (ordem crescente)
-    series = []
-    for r in rows:
-        ts = (r.get('treino_sessoes') or {})
-        series.append({
-            'date': ts.get('iniciado_em'),
-            'carga': _num(r.get('carga')),
-            'series': r.get('series'),
-            'repeticoes': r.get('repeticoes'),
-        })
+    sessoes = sessoes_res.data or []
+    if not sessoes:
+        # Sem sessões finalizadas -> manda arrays vazios e mensagem aparece
+        return render_template(
+            "analytics_exercicio.html",
+            exercicio=exercicio,
+            labels=[],
+            cargas=[],
+            volumes=[],
+            has_carga=False,
+            has_volume=False,
+        )
 
-    series.sort(key=lambda x: x.get('date') or '')
+    sessao_ids = [s["id"] for s in sessoes]
+    sessao_map = {s["id"]: s for s in sessoes}
 
-    # calcula volume (series*reps*carga) quando possivel
-    for p in series:
-        c = p.get('carga')
-        s = p.get('series')
-        r = p.get('repeticoes')
+    # 3) Busca execuções desse exercício nessas sessões (uma tacada só)
+    exec_res = (
+        supabase.table("treino_sessao_exercicios")
+        .select("sessao_id, carga, series, repeticoes, criado_em")
+        .eq("exercicio_id", exercicio_id)
+        .in_("sessao_id", sessao_ids)
+        .order("criado_em", desc=False)
+        .limit(2000)
+        .execute()
+    )
+
+    rows = exec_res.data or []
+
+    def _fmt_label(value):
+        """
+        Formata timestamp vindo do Supabase (string ISO) pra 'dd/mm HH:MM'
+        sem dar dor de cabeça com timezone.
+        """
+        if not value:
+            return ""
         try:
-            if c is not None and s is not None and r is not None:
-                p['volume'] = float(c) * int(s) * int(r)
-            else:
-                p['volume'] = None
+            # tenta parse ISO (ex: 2026-01-18T01:13:00+00:00)
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return dt.strftime("%d/%m %H:%M")
         except Exception:
-            p['volume'] = None
+            # fallback: mostra começo da string
+            s = str(value)
+            return s[:16].replace("T", " ")
 
-    # PR
-    cargas_validas = [p['carga'] for p in series if p.get('carga') is not None]
-    pr = max(cargas_validas) if cargas_validas else None
+    labels = []
+    cargas = []
+    volumes = []
 
-    return render_template('analytics_exercicio.html', exercicio=ex, serie=series, pr=pr)
+    # 4) Monta dados do gráfico
+    # Regra:
+    # - gráfico de carga: plota quando houver carga
+    # - gráfico de volume: plota quando houver carga + series + repeticoes
+    for r in rows:
+        sid = r.get("sessao_id")
+        sess = sessao_map.get(sid, {})
+        dt_raw = sess.get("finalizado_em") or sess.get("iniciado_em") or r.get("criado_em")
+        label = _fmt_label(dt_raw)
 
+        c = r.get("carga")
+        s = r.get("series")
+        rep = r.get("repeticoes")
+
+        # Carga
+        if c is not None:
+            try:
+                cargas.append(float(c))
+                labels.append(label)
+            except Exception:
+                # se vier lixo, ignora ponto
+                continue
+
+        # Volume
+        if (c is not None) and (s is not None) and (rep is not None):
+            try:
+                volumes.append(float(c) * int(s) * int(rep))
+            except Exception:
+                # ignora se não der pra calcular
+                pass
+
+    has_carga = len(cargas) > 0
+    has_volume = len(volumes) > 0
+
+    return render_template(
+        "analytics_exercicio.html",
+        exercicio=exercicio,
+        labels=labels,
+        cargas=cargas,
+        volumes=volumes,
+        has_carga=has_carga,
+        has_volume=has_volume,
+    )
 
 @app.route('/grupos', methods=['GET', 'POST'])
 @login_required
@@ -1476,6 +1544,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
