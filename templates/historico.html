@@ -13,9 +13,9 @@
       <div>
         <div class="fw-semibold">{{ s.treino_nome }}</div>
         <small class="text-muted">
-          Iniciado: {{ s.iniciado_em }}
+          Iniciado: {{ s.iniciado_em|dt_br }}
           {% if s.finalizado_em %}
-            • Finalizado: {{ s.finalizado_em }}
+            • Finalizado: {{ s.finalizado_em|dt_br }}
           {% else %}
             • <span class="text-warning fw-semibold">Em andamento</span>
           {% endif %}
