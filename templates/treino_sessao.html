@@ -10,10 +10,25 @@
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 
+<!-- =========================
+     PROGRESSO
+========================= -->
+<div class="card border-0 shadow-sm p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="fw-semibold">Progresso</div>
+    <div class="small text-muted"><span id="tt-progress-text">0 / 0</span></div>
+  </div>
+  <div class="progress" style="height: 10px;">
+    <div class="progress-bar" id="tt-progress-bar" role="progressbar" style="width: 0%"></div>
+  </div>
+</div>
+
 <div class="row g-3">
   {% for it in itens %}
   <div class="col-12 col-md-6 col-lg-4">
-    <div class="card border-0 shadow-sm p-3 h-100" data-sxe="{{ it.id }}">
+    <div class="card border-0 shadow-sm p-3 h-100 {% if it.concluido %}tt-done{% endif %}"
+         data-sxe="{{ it.id }}"
+         data-concluido="{{ '1' if it.concluido else '0' }}">
 
       {% set gif = it.exercicios.get('gif') %}
       {% if gif %}
@@ -53,6 +68,10 @@
         <button class="btn btn-success btn-sm flex-fill tt-save" type="button">💾 Salvar</button>
         <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">🗑 Remover</button>
       </div>
+
+      <button class="btn btn-outline-success btn-sm w-100 mt-2 tt-concluir" type="button">
+        {% if it.concluido %}✅ Concluído{% else %}✔ Concluir exercício{% endif %}
+      </button>
 
     </div>
   </div>
@@ -110,6 +129,23 @@
     el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
     el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 1400);
+  }
+
+  // =========================
+  // PROGRESSO
+  // =========================
+  function ttAtualizarProgresso() {
+    const cards = document.querySelectorAll('[data-sxe]');
+    const total = cards.length;
+    const feitos = document.querySelectorAll('[data-sxe][data-concluido="1"]').length;
+
+    const txt = document.getElementById('tt-progress-text');
+    const bar = document.getElementById('tt-progress-bar');
+
+    if (txt) txt.textContent = `${feitos} / ${total}`;
+
+    const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
+    if (bar) bar.style.width = `${pct}%`;
   }
 
   // =========================
@@ -178,6 +214,7 @@
 
       card.remove();
       ttToast("🗑 Removido");
+      ttAtualizarProgresso();
     } catch (e) {
       console.error(e);
       ttToast("Erro ao remover", true);
@@ -196,10 +233,53 @@
   });
 
   // =========================
-  // TIMER
+  // TIMER (BEEP + VIBRA)
   // =========================
   let timerSeconds = 90;
   let timerInterval = null;
+
+  let ttAudioCtx = null;
+
+  function ttInitAudio() {
+    try {
+      if (!ttAudioCtx) ttAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ttAudioCtx.state === "suspended") ttAudioCtx.resume().catch(()=>{});
+    } catch (e) {
+      console.log("AudioContext indisponível:", e);
+    }
+  }
+
+  function ttBeep(durationMs = 400, freq = 700, volume = 0.30) {
+    if (!ttAudioCtx) return;
+    const oscillator = ttAudioCtx.createOscillator();
+    const gainNode = ttAudioCtx.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = freq;
+    gainNode.gain.value = volume;
+
+    oscillator.connect(gainNode);
+    gainNode.connect(ttAudioCtx.destination);
+
+    oscillator.start();
+    setTimeout(() => {
+      try { oscillator.stop(); } catch {}
+    }, durationMs);
+  }
+
+  function tocarAlertaTimer() {
+    ttInitAudio();
+
+    if (ttAudioCtx) {
+      ttBeep(400, 700, 0.30);
+      setTimeout(() => ttBeep(400, 700, 0.30), 450);
+      setTimeout(() => ttBeep(400, 700, 0.30), 900);
+    }
+
+    if (navigator.vibrate) {
+      navigator.vibrate([200, 120, 200, 120, 200]);
+    }
+  }
 
   function fmt(s){
     const m = String(Math.floor(s/60)).padStart(2,'0');
@@ -212,6 +292,7 @@
   }
   function setTimer(s){ timerSeconds = s; renderTimer(); }
   function startTimer(){
+    ttInitAudio();
     if (timerInterval) return;
     timerInterval = setInterval(()=>{
       timerSeconds--;
@@ -221,6 +302,7 @@
         timerInterval = null;
         timerSeconds = 0;
         renderTimer();
+        tocarAlertaTimer();
         ttToast("⏱️ Descanso acabou!");
       }
     }, 1000);
@@ -228,9 +310,9 @@
   function pauseTimer(){ clearInterval(timerInterval); timerInterval = null; }
   function resetTimer(){ pauseTimer(); timerSeconds = 90; renderTimer(); }
 
-  document.getElementById("btn60").addEventListener("click", ()=>setTimer(60));
-  document.getElementById("btn90").addEventListener("click", ()=>setTimer(90));
-  document.getElementById("btn120").addEventListener("click", ()=>setTimer(120));
+  document.getElementById("btn60").addEventListener("click", ()=>{ ttInitAudio(); setTimer(60); });
+  document.getElementById("btn90").addEventListener("click", ()=>{ ttInitAudio(); setTimer(90); });
+  document.getElementById("btn120").addEventListener("click", ()=>{ ttInitAudio(); setTimer(120); });
   document.getElementById("ttStart").addEventListener("click", startTimer);
   document.getElementById("ttPause").addEventListener("click", pauseTimer);
   document.getElementById("ttReset").addEventListener("click", resetTimer);
@@ -248,11 +330,63 @@
 
   fab.addEventListener("click", () => {
     if (moved) { moved = false; return; }
+    ttInitAudio();
     openPanel();
   });
   closeBtn.addEventListener("click", closePanel);
   backdrop.addEventListener("click", closePanel);
   document.addEventListener("keydown", (e)=> { if (e.key === "Escape") closePanel(); });
+
+  // =========================
+  // CONCLUIR EXERCÍCIO (AJAX)
+  // =========================
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".tt-concluir");
+    if (!btn) return;
+
+    const card = btn.closest("[data-sxe]");
+    const sxe = card.dataset.sxe;
+    const atual = card.dataset.concluido === "1";
+
+    btn.disabled = true;
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest"},
+        credentials: "same-origin",
+        body: JSON.stringify({ concluido: !atual })
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao concluir", true);
+        return;
+      }
+
+      const ok = !!data.concluido;
+      card.dataset.concluido = ok ? "1" : "0";
+      card.classList.toggle("tt-done", ok);
+      btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
+
+      ttAtualizarProgresso();
+
+      // descanso automático ao concluir
+      if (ok) {
+        setTimer(90);
+        openPanel();
+        startTimer();
+      }
+
+      ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
+    } catch (err) {
+      console.error(err);
+      ttToast("Erro ao concluir", true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // FAB draggable + salvar posição
   (function () {
@@ -314,6 +448,7 @@
     window.addEventListener("touchend", end);
   })();
 
+  ttAtualizarProgresso();
   renderTimer();
 </script>
 
@@ -325,6 +460,11 @@
     object-fit:contain;
     background:#f3f4f6;
     border-radius:12px;
+  }
+
+  .tt-done{
+    opacity: .55;
+    filter: grayscale(.2);
   }
 
   .tt-fab{
