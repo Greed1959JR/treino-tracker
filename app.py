@@ -526,34 +526,53 @@ def iniciar_treino(treino_id):
 
     sessao_id = sessao["id"]
 
-    # 3) Busca exercícios do treino
-    associados = supabase.table("treinos_exercicios") \
-        .select("id, exercicio_id, series, repeticoes") \
-        .eq("treino_id", treino_id) \
-        .execute().data or []
+    # 3) Busca exercícios do treino (ORDENADO) para clonar na sessão
+    #    Importante: a ordem do Supabase sem .order() não é garantida.
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("id, exercicio_id, series, repeticoes, comentario, ordem")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+    ) or []
 
-    # 4) Cria itens da sessão com a última carga
+    # 4) Cria itens da sessão com a última carga e preservando a ORDEM do treino
     inserts = []
-    for idx, a in enumerate(associados):
+    for idx, a in enumerate(associados, start=1):
         ex_id = a["exercicio_id"]
         ultimo = _get_last_exec_for_exercicio(usuario_id, ex_id)
-        ultima_carga = ultimo.get('carga') if ultimo else _get_last_carga_for_exercicio(usuario_id, ex_id)
+        ultima_carga = ultimo.get("carga") if ultimo else _get_last_carga_for_exercicio(usuario_id, ex_id)
 
-        # inteligente: se existir histórico, usa series/reps do último; senão usa o treino base
-        series_pref = (ultimo.get('series') if (ultimo and ultimo.get('series') is not None) else a.get('series'))
-        reps_pref = (ultimo.get('repeticoes') if (ultimo and ultimo.get('repeticoes') is not None) else a.get('repeticoes'))
+        # Se existir histórico, usa series/reps do último; senão usa o treino base
+        series_pref = (ultimo.get("series") if (ultimo and ultimo.get("series") is not None) else a.get("series"))
+        reps_pref = (ultimo.get("repeticoes") if (ultimo and ultimo.get("repeticoes") is not None) else a.get("repeticoes"))
+
+        # Preserva a ordem do treino (fallback: idx)
+        ordem_pref = a.get("ordem") if a.get("ordem") is not None else idx
 
         inserts.append({
             "sessao_id": sessao_id,
             "exercicio_id": ex_id,
-            "ordem": idx,
+            "ordem": ordem_pref,
             "carga": ultima_carga,
             "series": series_pref,
-            "repeticoes": reps_pref
+            "repeticoes": reps_pref,
+            # Opcional: já clona comentário base do treino (pode editar na sessão depois)
+            "comentario": a.get("comentario"),
         })
 
     if inserts:
-        supabase.table("treino_sessao_exercicios").insert(inserts).execute()
+        try:
+            supabase.table("treino_sessao_exercicios").insert(inserts).execute()
+        except Exception:
+            # Best-effort cleanup: não deixa sessão vazia no banco
+            try:
+                supabase.table("treino_sessoes").delete().eq("id", sessao_id).execute()
+            except Exception:
+                pass
+            flash("Erro ao iniciar sessão (não foi possível clonar os exercícios). Tente novamente.", "error")
+            return redirect(url_for("listar_treinos"))
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
