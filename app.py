@@ -236,44 +236,59 @@ def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
 def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: str | None = None, limit: int = 2000):
     """Busca historico (finalizado) do usuario para uma lista de exercicios.
 
+    Observacao importante:
+    - Filtros em colunas de tabela relacionada (join) podem falhar dependendo
+      da forma que o PostgREST resolve a relacao. Para evitar retorno vazio
+      silencioso, fazemos em 2 etapas:
+        1) pega IDs das sessoes finalizadas do usuario
+        2) busca os exercicios executados nessas sessoes
+
     Retorna linhas com:
       - exercicio_id
       - carga, series, repeticoes
-      - iniciado_em (da sessao)
-
-    before_iso: se informado, restringe a sessoes com iniciado_em < before_iso.
+      - treino_sessoes: {iniciado_em, finalizado_em}
     """
     exercicio_ids = [e for e in (exercicio_ids or []) if e]
     if not exercicio_ids:
         return []
 
-    q = (
-        supabase.table("treino_sessao_exercicios")
-        .select(
-            "exercicio_id, carga, series, repeticoes, "
-            "treino_sessoes!inner(usuario_id, finalizado_em, iniciado_em)"
-        )
-        .in_("exercicio_id", exercicio_ids)
-        .eq("treino_sessoes.usuario_id", usuario_id)
-        .not_.is_("treino_sessoes.finalizado_em", "null")
-        .order("treino_sessoes.iniciado_em", desc=True)
-        .limit(limit)
-    )
-
-    if before_iso:
-        # como o filtro eh no join, usamos o caminho do join
-        q = q.lt("treino_sessoes.iniciado_em", before_iso)
-
     try:
-        resp = q.execute()
-        rows = (resp.data or []) if resp else []
-        # normaliza treino_sessoes (pode vir list)
+        # 1) sessoes finalizadas do usuario
+        q_s = (
+            supabase.table('treino_sessoes')
+            .select('id,iniciado_em,finalizado_em')
+            .eq('usuario_id', usuario_id)
+            .not_.is_('finalizado_em', 'null')
+            .order('iniciado_em', desc=True)
+        )
+        if before_iso:
+            q_s = q_s.lt('iniciado_em', before_iso)
+
+        sessoes = (q_s.limit(min(max(limit, 1), 5000)).execute().data) or []
+        sessao_map = {s['id']: s for s in sessoes if s.get('id')}
+        sessao_ids = list(sessao_map.keys())
+        if not sessao_ids:
+            return []
+
+        # 2) exercicios executados nessas sessoes
+        rows = (
+            supabase.table('treino_sessao_exercicios')
+            .select('sessao_id,exercicio_id,carga,series,repeticoes')
+            .in_('sessao_id', sessao_ids)
+            .in_('exercicio_id', exercicio_ids)
+            .order('criado_em', desc=True)
+            .limit(limit)
+            .execute().data
+        ) or []
+
+        # injeta dados da sessao no mesmo formato esperado pelo resto do codigo
         for r in rows:
-            ts = r.get('treino_sessoes')
-            if isinstance(ts, list):
-                r['treino_sessoes'] = ts[0] if ts else {}
-            elif ts is None:
-                r['treino_sessoes'] = {}
+            sid = r.get('sessao_id')
+            s = sessao_map.get(sid) or {}
+            r['treino_sessoes'] = {
+                'iniciado_em': s.get('iniciado_em'),
+                'finalizado_em': s.get('finalizado_em')
+            }
         return rows
     except Exception:
         return []
@@ -1176,19 +1191,59 @@ def treino_em_andamento(sessao_id):
 def atualizar_sessao_exercicio(sxe_id):
     assert_sessao_exercicio_owner(sxe_id)
 
-    data = request.get_json()
+    # Aceita JSON (fetch) ou FormData (submit normal)
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        carga_raw = str(data.get("carga") or "").strip()
+        series_raw = str(data.get("series") or "").strip()
+        reps_raw = str(data.get("repeticoes") or "").strip()
+        comentario_raw = str(data.get("comentario") or "").strip()
+    else:
+        carga_raw = (request.form.get("carga") or "").strip()
+        series_raw = (request.form.get("series") or "").strip()
+        reps_raw = (request.form.get("repeticoes") or "").strip()
+        comentario_raw = (request.form.get("comentario") or "").strip()
+
+    # Normaliza tipos (evita salvar string/virgula e ficar NULL sem você perceber)
+    carga = None
+    if carga_raw != "":
+        try:
+            carga = float(carga_raw.replace(",", "."))
+        except ValueError:
+            return jsonify({"ok": False, "error": "carga inválida"}), 400
+
+    series = None
+    if series_raw != "":
+        try:
+            series = int(series_raw)
+        except ValueError:
+            return jsonify({"ok": False, "error": "séries inválidas"}), 400
+
+    repeticoes = None
+    if reps_raw != "":
+        try:
+            repeticoes = int(reps_raw)
+        except ValueError:
+            return jsonify({"ok": False, "error": "repetições inválidas"}), 400
+
+    comentario = comentario_raw if comentario_raw != "" else None
 
     payload = {
-        "carga": data.get("carga"),
-        "series": data.get("series"),
-        "repeticoes": data.get("repeticoes"),
-        "comentario": data.get("comentario"),
+        "carga": carga,
+        "series": series,
+        "repeticoes": repeticoes,
+        "comentario": comentario,
     }
 
-    supabase.table("treino_sessao_exercicios") \
-        .update(payload) \
-        .eq("id", str(sxe_id)) \
+    resp = (
+        supabase.table("treino_sessao_exercicios")
+        .update(payload)
+        .eq("id", str(sxe_id))
         .execute()
+    )
+
+    if hasattr(resp, "error") and resp.error:
+        return jsonify({"ok": False, "error": str(resp.error)}), 400
 
     return jsonify({"ok": True})
 
