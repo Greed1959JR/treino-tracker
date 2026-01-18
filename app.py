@@ -23,13 +23,24 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
+
+def _as_dict_join(value):
+    """Normaliza joins do Supabase/PostgREST para sempre virar dict."""
+    if isinstance(value, list):
+        return value[0] if value else {}
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return value
+    return {}
+
 def assert_treino_owner(treino_id: str):
     """
     Garante que o treino pertence ao usuário logado; caso contrário, 403.
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for('login'))
+        abort(401)
     res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
     if not res or not res.data:
         abort(403)
@@ -40,7 +51,7 @@ def assert_te_owner(te_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for('login'))
+        abort(401)
     te = supabase.table("treinos_exercicios").select("treino_id").eq("id", te_id).single().execute()
     if not te or not te.data:
         abort(404)
@@ -55,7 +66,7 @@ def assert_sessao_owner(sessao_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for("login"))
+        abort(401)
 
     s = supabase.table("treino_sessoes") \
         .select("id") \
@@ -74,7 +85,7 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for("login"))
+        abort(401)
 
     sxe = supabase.table("treino_sessao_exercicios") \
         .select("sessao_id") \
@@ -467,13 +478,7 @@ def exportar_treino_pdf(treino_id):
 
     # normaliza o join
     for item in itens:
-        ex = item.get("exercicios")
-
-        if isinstance(ex, list):
-            item["exercicios"] = ex[0] if ex else {}
-
-        elif ex is None:
-            item["exercicios"] = {}
+        item["exercicios"] = _as_dict_join(item.get("exercicios"))
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -1195,12 +1200,7 @@ def treino_detalhado(id):
 
     detalhes = []
     for a in associados:
-        ex = a.get("exercicios")
-        # normaliza join (as vezes vem como lista)
-        if isinstance(ex, list):
-            ex = ex[0] if ex else {}
-        if ex is None:
-            ex = {}
+        ex = _as_dict_join(a.get("exercicios"))
 
         detalhes.append({
             "id": a.get("id"),
@@ -1238,11 +1238,7 @@ def editar_treino(id):
     
     # normaliza o join pra sempre virar dict
     for a in associados:
-        ex = a.get("exercicios")
-        if isinstance(ex, list):
-            a["exercicios"] = ex[0] if ex else {}
-        elif ex is None:
-            a["exercicios"] = {}
+        a["exercicios"] = _as_dict_join(a.get("exercicios"))
 
     return render_template("editar_treino.html", treino=treino, associados=associados)
 
