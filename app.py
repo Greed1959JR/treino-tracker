@@ -397,7 +397,8 @@ def sessao_finalizada_v2(sessao_id):
     itens_sessao = (
         supabase
         .table("treino_sessao_exercicios")
-        .select("exercicio_id, carga, series, repeticoes, exercicios(nome)")
+        .select("exercicio_id, carga, series, repeticoes, exercicios!fk_exercicio(nome)")
+
         .eq("sessao_id", sessao_id)
         .execute()
         .data or []
@@ -407,7 +408,7 @@ def sessao_finalizada_v2(sessao_id):
     itens_treino = (
         supabase
         .table("treinos_exercicios")
-        .select("exercicio_id, carga, series, repeticoes, exercicios(nome)")
+        .select("exercicio_id, carga, series, repeticoes, exercicios!fk_exercicio(nome)")
         .eq("treino_id", treino_id)
         .execute()
         .data or []
@@ -1103,6 +1104,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
