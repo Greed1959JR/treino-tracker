@@ -33,10 +33,30 @@
           {{ it.exercicios.get('grupo', '-') }}
         </div>
 
-        <div><strong>Carga:</strong> {{ it.carga or '-' }}</div>
+        <div><strong>Carga:</strong> {{ it.carga or '-' }}
+          {% if it.is_pr %}
+            <span class="badge text-bg-success ms-2">PR</span>
+          {% endif %}
+          {% if it.delta_carga is not none %}
+            {% if it.delta_carga > 0 %}
+              <span class="badge text-bg-primary ms-2">+{{ '%.1f'|format(it.delta_carga) }} kg</span>
+            {% elif it.delta_carga < 0 %}
+              <span class="badge text-bg-warning ms-2">{{ '%.1f'|format(it.delta_carga) }} kg</span>
+            {% else %}
+              <span class="badge text-bg-light ms-2">0 kg</span>
+            {% endif %}
+          {% endif %}
+        </div>
+        {% if it.last_carga is not none %}
+          <div class="text-muted small">Última vez: {{ it.last_carga }} kg</div>
+        {% endif %}
+
         <div><strong>Séries:</strong> {{ it.series or '-' }}</div>
         <div><strong>Repetições:</strong> {{ it.repeticoes or '-' }}</div>
         <div><strong>Comentário:</strong> {{ it.comentario or '-' }}</div>
+        <div class="mt-2">
+          <a class="btn btn-sm btn-outline-purple" href="{{ url_for('analytics_exercicio', exercicio_id=it.exercicio_id) }}">📈 Ver gráfico</a>
+        </div>
       </div>
     </div>
   {% endfor %}
