@@ -12,7 +12,7 @@ from reportlab.lib.utils import ImageReader
 from io import BytesIO
 from PIL import Image
 import requests
-
+import bcrypt
 
 
 def login_required(f):
@@ -100,7 +100,23 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 
 app = Flask(__name__)
-app.secret_key = 'segredo_super_secreto'
+
+# =========================
+# Sessao/seguranca
+# - NUNCA deixe secret_key hardcoded em producao.
+# - Configure FLASK_SECRET_KEY no Render/GitHub secrets.
+# =========================
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
+
+# Cookies mais seguros (em producao use HTTPS para SESSION_COOKIE_SECURE=True)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+# se estiver em producao, force Secure
+if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
+    app.config["SESSION_COOKIE_SECURE"] = True
+
 
 # =========================
 # Filtros/Jinja: datas no padrão BR (DD/MM/AAAA HH:MM) e fuso de São Paulo
@@ -138,88 +154,83 @@ def _dt_br(value) -> str:
 def jinja_dt_br(value):
     return _dt_br(value)
 
+
+# =========================
+# Senhas: suporte a hash bcrypt (recomendado) e migracao automatica
+# =========================
+_BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
+
+def _is_bcrypt_hash(value: str) -> bool:
+    return isinstance(value, str) and value.startswith(_BCRYPT_PREFIXES)
+
+def _hash_password(plain: str) -> str:
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def _verify_password_and_maybe_upgrade(user_id: str, plain: str, stored: str) -> bool:
+    """
+    - Se stored ja for bcrypt: valida.
+    - Se stored for senha antiga em texto: valida e faz upgrade para bcrypt (uma vez).
+    """
+    if stored is None:
+        return False
+    if _is_bcrypt_hash(stored):
+        try:
+            return bcrypt.checkpw(plain.encode("utf-8"), stored.encode("utf-8"))
+        except Exception:
+            return False
+
+    # legado: texto puro
+    ok = plain == stored
+    if ok:
+        # upgrade silencioso
+        try:
+            supabase.table("usuarios").update({"senha": _hash_password(plain)}).eq("id", user_id).execute()
+        except Exception:
+            # se falhar upgrade, ainda assim permite login
+            pass
+    return ok
+
 def _get_last_carga_for_exercicio(usuario_id: str, exercicio_id: str):
-    """
-    Busca a última carga registrada pelo usuário para um exercício (via histórico de sessões).
-    Retorna string/float ou None.
-    """
-    # Pega a sessão_exercicio mais recente daquele exercicio_id do usuario
-    # (join com treino_sessoes pra filtrar por usuario_id)
-    # OBS: se seu PostgREST reclamar de relacionamento ambíguo aqui também,
-    # eu ajusto com o !nome_da_fk, mas normalmente isso é 1 FK só.
-    resp = supabase.table("treino_sessao_exercicios") \
-        .select("carga, sessao_id") \
-        .eq("exercicio_id", exercicio_id) \
-        .order("id", desc=True) \
-        .limit(30) \
-        .execute().data or []
-
-    if not resp:
-        return None
-
-    # filtra apenas sessões do usuário (2º passo: garante ownership)
-    for row in resp:
-        sessao = supabase.table("treino_sessoes") \
-            .select("usuario_id") \
-            .eq("id", row["sessao_id"]) \
-            .single() \
-            .execute().data
-
-        if sessao and sessao.get("usuario_id") == usuario_id:
-            carga = row.get("carga")
-            if carga is not None and str(carga).strip() != "":
-                return carga
-
+    """Busca a ultima carga registrada pelo usuario para um exercicio (apenas sessoes FINALIZADAS)."""
+    last = _get_last_exec_for_exercicio(usuario_id, exercicio_id)
+    if last and last.get("carga") is not None and str(last.get("carga")).strip() != "":
+        return last.get("carga")
     return None
 
 
 def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
-    """
-    Busca o último registro (carga/series/repeticoes/comentario) do usuário para um exercício,
-    considerando apenas sessões FINALIZADAS.
+    """    Busca o ultimo registro (carga/series/repeticoes/comentario) do usuario para um exercicio,
+    considerando apenas sessoes FINALIZADAS.
 
-    Retorna dict com keys: carga, series, repeticoes, comentario (podem ser None), ou None se não houver.
+    Otimizacao: faz join com treino_sessoes em UMA query (evita N+1).
     """
-    resp = (
-        supabase.table("treino_sessao_exercicios")
-        .select("carga, series, repeticoes, comentario, sessao_id")
-        .eq("exercicio_id", exercicio_id)
-        .order("id", desc=True)
-        .limit(50)
-        .execute()
-    )
-    rows = (resp.data or []) if resp else []
-    if not rows:
-        return None
-
-    for row in rows:
-        sid = row.get("sessao_id")
-        if not sid:
-            continue
-        sessao = (
-            supabase.table("treino_sessoes")
-            .select("usuario_id, finalizado_em")
-            .eq("id", sid)
-            .single()
+    try:
+        resp = (
+            supabase.table("treino_sessao_exercicios")
+            .select(
+                "carga, series, repeticoes, comentario, "
+                "treino_sessoes!inner(usuario_id, finalizado_em, iniciado_em)"
+            )
+            .eq("exercicio_id", exercicio_id)
+            .eq("treino_sessoes.usuario_id", usuario_id)
+            .not_.is_("treino_sessoes.finalizado_em", "null")
+            .order("treino_sessoes.finalizado_em", desc=True)
+            .limit(1)
             .execute()
         )
-        sdata = sessao.data if sessao else None
-        if not sdata:
-            continue
-        if sdata.get("usuario_id") != usuario_id:
-            continue
-        # só considera sessão finalizada (evita pegar treino em andamento)
-        if not sdata.get("finalizado_em"):
-            continue
-
+        rows = (resp.data or []) if resp else []
+        if not rows:
+            return None
+        row = rows[0]
         return {
             "carga": row.get("carga"),
             "series": row.get("series"),
             "repeticoes": row.get("repeticoes"),
             "comentario": row.get("comentario"),
         }
-
-    return None
+    except Exception:
+        # fallback defensivo: retorna None (app continua)
+        return None
 
 @app.route("/")
 def home():
@@ -231,18 +242,20 @@ def home():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        nome = request.form.get("nome")
-        senha = request.form.get("senha")
+        nome = (request.form.get("nome") or "").strip()
+        senha = (request.form.get("senha") or "").strip()
 
-        result = supabase.table("usuarios").select("*").eq("nome", nome).eq("senha", senha).execute()
+        # Busca so pelo nome e valida a senha localmente (bcrypt ou legado)
+        result = supabase.table("usuarios").select("id,nome,senha").eq("nome", nome).limit(1).execute()
+        user = (result.data or [None])[0] if result else None
 
-        if result.data:
+        if user and _verify_password_and_maybe_upgrade(user["id"], senha, user.get("senha")):
             session.clear()
-            session["usuario_id"] = result.data[0]["id"]
-            session["nome"] = result.data[0]["nome"]
+            session["usuario_id"] = user["id"]
+            session["nome"] = user["nome"]
             return redirect("/menu")
-        else:
-            return "nome ou senha inválidos!"
+
+        return "nome ou senha inválidos!"
 
     return render_template("login.html")
 
@@ -878,21 +891,40 @@ def excluir_treino(id):
 def treino_detalhado(id):
     assert_treino_owner(id)
 
-    treino = supabase.table("treinos").select("*").eq("id", id).execute().data[0]
-    assoc = supabase.table("treinos_exercicios").select("*").eq("treino_id", id).execute().data
+    treino = supabase.table("treinos").select("*").eq("id", id).single().execute().data
+    if not treino:
+        abort(404)
+
+    # Otimizacao: pega os exercicios associados + dados do exercicio em UMA query (evita N+1)
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(id, nome, gif, grupo)")
+        .eq("treino_id", id)
+        .order("ordem")
+        .execute()
+        .data
+    ) or []
 
     detalhes = []
-    for a in assoc:
-        ex = supabase.table("exercicios").select("*").eq("id", a["exercicio_id"]).execute().data[0]
+    for a in associados:
+        ex = a.get("exercicios")
+        # normaliza join (as vezes vem como lista)
+        if isinstance(ex, list):
+            ex = ex[0] if ex else {}
+        if ex is None:
+            ex = {}
+
         detalhes.append({
-            "id": a["id"],  # <- Adicionamos esse ID corretamente aqui
+            "id": a.get("id"),
             "exercicio": ex,
-            "carga": a["carga"],
-            "comentario": a["comentario"]
+            "carga": a.get("carga"),
+            "series": a.get("series"),
+            "repeticoes": a.get("repeticoes"),
+            "comentario": a.get("comentario"),
         })
 
-    # ✅ Esse return precisa estar dentro da função
     return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
+
 
 @app.route("/treino/<id>/editar", methods=["GET"])
 @login_required
@@ -1025,7 +1057,7 @@ def finalizar_sessao(sessao_id):
     observacao = (request.form.get("observacao") or "").strip() or None
 
     supabase.table("treino_sessoes").update({
-        "finalizado_em": "now()",
+        "finalizado_em": datetime.now(timezone.utc).isoformat(),
         "observacao": observacao
     }).eq("id", sessao_id).execute()
 
