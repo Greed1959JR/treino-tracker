@@ -93,6 +93,52 @@ body{ background: var(--tt-bg); }
   color: #fff;
 }
 
+/* =======================
+   Lista "Meus Treinos"
+   (corrige overflow do nome e botão "Iniciar" quebrando linha no mobile)
+   ======================= */
+.tt-treino-item{
+  /* permite que o título use o espaço corretamente e evita layout estourado */
+  flex-wrap: nowrap;
+}
+
+/* Importantíssimo em flex: sem min-width:0 o texto pode "vazar" pra fora */
+.tt-treino-item .flex-grow-1{ min-width: 0; }
+
+/* Desktop: mantém em uma linha com reticências */
+.tt-treino-item .fw-semibold{
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Botão "Iniciar" nunca quebra linha (evita ficar quadradão) */
+.tt-treino-item .btn.btn-purple{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-width: 96px;
+}
+
+/* No mobile, deixa o título quebrar em até 2 linhas e mantém os botões alinhados */
+@media (max-width: 576px){
+  .tt-treino-item{ flex-wrap: wrap; }
+
+  .tt-treino-item .fw-semibold{
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ações sempre à direita e sem esmagar */
+  .tt-treino-item > .d-flex.align-items-center.gap-2{ margin-left: auto; }
+}
+
 /* Mobile */
 @media (max-width: 576px){
   .logo-circle{ width: 30px; height: 30px; }
