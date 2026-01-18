@@ -824,7 +824,7 @@ def analytics_exercicio(exercicio_id):
     cargas_validas = [p['carga'] for p in series if p.get('carga') is not None]
     pr = max(cargas_validas) if cargas_validas else None
 
-    return render_template('analytics_exercicio.html', ex=ex, serie=series, pr=pr)
+    return render_template('analytics_exercicio.html', exercicio=ex, serie=series, pr=pr)
 
 
 @app.route('/grupos', methods=['GET', 'POST'])
@@ -1476,6 +1476,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
