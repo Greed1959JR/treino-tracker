@@ -373,9 +373,9 @@ def iniciar_treino(treino_id):
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
 
-@app.route("/sessao/<sessao_id>/finalizar_v2", methods=["POST"], endpoint="finalizar_sessao_v2")
+@app.route("/sessao/<sessao_id>/finalizado_v2", methods=["GET"], endpoint="sessao_finalizada_v2")
 @login_required
-def finalizar_sessao_v2(sessao_id):
+def sessao_finalizada_v2(sessao_id):
     usuario_id = session["usuario_id"]
 
     sessao = (
@@ -391,14 +391,71 @@ def finalizar_sessao_v2(sessao_id):
     if not sessao or sessao.get("usuario_id") != usuario_id:
         abort(403)
 
-    observacao = (request.form.get("observacao") or "").strip() or None
+    treino_id = sessao["treino_id"]
 
-    supabase.table("treino_sessoes").update({
-        "finalizado_em": datetime.now(timezone.utc).isoformat(),
-        "observacao": observacao
-    }).eq("id", sessao_id).execute()
+    # Puxa itens da sessão + nome do exercício
+    itens_sessao = (
+        supabase
+        .table("treino_sessao_exercicios")
+        .select("exercicio_id, carga, series, repeticoes, exercicios(nome)")
+        .eq("sessao_id", sessao_id)
+        .execute()
+        .data or []
+    )
 
-    return redirect(f"/sessao/{sessao_id}/finalizado_v2")
+    # Puxa itens do treino base + nome do exercício
+    itens_treino = (
+        supabase
+        .table("treinos_exercicios")
+        .select("exercicio_id, carga, series, repeticoes, exercicios(nome)")
+        .eq("treino_id", treino_id)
+        .execute()
+        .data or []
+    )
+
+    base = {i["exercicio_id"]: i for i in itens_treino}
+
+    def fmt(v):
+        return "-" if v is None or v == "" else str(v)
+
+    def fmt_line(carga, series, reps):
+        # Ex: "4x12 · 30kg" (se faltar algo, mostra "-")
+        s = fmt(series)
+        r = fmt(reps)
+        c = fmt(carga)
+        return f"{s}x{r} · {c}kg" if c != "-" else f"{s}x{r}"
+
+    mudancas = []
+    for s in itens_sessao:
+        b = base.get(s["exercicio_id"])
+        if not b:
+            continue
+
+        if (
+            s.get("carga") != b.get("carga")
+            or s.get("series") != b.get("series")
+            or s.get("repeticoes") != b.get("repeticoes")
+        ):
+            nome = None
+            # tenta pegar nome do join (PostgREST costuma trazer como dict)
+            if isinstance(s.get("exercicios"), dict):
+                nome = s["exercicios"].get("nome")
+            if not nome and isinstance(b.get("exercicios"), dict):
+                nome = b["exercicios"].get("nome")
+            nome = nome or "Exercício"
+
+            mudancas.append({
+                "nome": nome,
+                "antes": fmt_line(b.get("carga"), b.get("series"), b.get("repeticoes")),
+                "depois": fmt_line(s.get("carga"), s.get("series"), s.get("repeticoes")),
+            })
+
+    return render_template(
+        "sessao_finalizada.html",
+        sessao_id=sessao_id,
+        total_mudancas=len(mudancas),
+        mudancas=mudancas
+    )
 
 
 @app.route("/sessao/<sessao_id>/finalizado_v2", methods=["GET"], endpoint="sessao_finalizada_v2")
@@ -1102,6 +1159,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
