@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <title>Recuperar senha</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- IMPORTANTE: use url_for para garantir que o CSS carregue em produção (Render) -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
@@ -11,7 +12,7 @@
     <h1>Recuperar senha</h1>
 
     <p class="info-text">
-      Informe seu nome de usuário.<br>
+      Informe seu <b>nome de usuário</b> e o <b>email de recuperação</b> cadastrado.<br>
       ⚠️ <strong>Atenção:</strong> o email pode cair na caixa de <b>Spam</b> ou <b>Promoções</b>.
     </p>
 
@@ -20,11 +21,19 @@
         type="text"
         name="nome"
         placeholder="Seu nome de usuário"
+        autocomplete="username"
         required
       >
-      <button type="submit">
-        Enviar email de recuperação
-      </button>
+
+      <input
+        type="email"
+        name="email_recuperacao"
+        placeholder="Seu email de recuperação"
+        autocomplete="email"
+        required
+      >
+
+      <button type="submit">Enviar email de recuperação</button>
     </form>
   </div>
 </body>
