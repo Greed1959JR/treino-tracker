@@ -58,14 +58,30 @@
     }
   }
 
-  const labels = serie.map(p => fmtDate(p.date));
-  const dataCarga = serie.map(p => p.carga);
-  const dataVolume = serie.map(p => p.volume);
+  // Filtra pontos vazios pra evitar gráfico "0..1" quando não há dados.
+  const cargaPoints = serie.filter(p => p.carga !== null && p.carga !== undefined);
+  const volumePoints = serie.filter(p => p.volume !== null && p.volume !== undefined);
+
+  const labelsCarga = cargaPoints.map(p => fmtDate(p.date));
+  const dataCarga = cargaPoints.map(p => p.carga);
+
+  const labelsVolume = volumePoints.map(p => fmtDate(p.date));
+  const dataVolume = volumePoints.map(p => p.volume);
+
+  // Mensagens amigáveis quando não há dados suficientes
+  if (dataCarga.length === 0) {
+    const el = document.getElementById('chartCarga').parentElement;
+    el.insertAdjacentHTML('beforeend', '<div class="text-muted mt-2">Sem dados de carga ainda. Preencha a carga em pelo menos 1 treino.</div>');
+  }
+  if (dataVolume.length === 0) {
+    const el = document.getElementById('chartVolume').parentElement;
+    el.insertAdjacentHTML('beforeend', '<div class="text-muted mt-2">Sem volume ainda. O volume só aparece quando você preenche carga, séries e repetições.</div>');
+  }
 
   new Chart(document.getElementById('chartCarga'), {
     type: 'line',
     data: {
-      labels,
+      labels: labelsCarga,
       datasets: [{
         label: 'Carga (kg)',
         data: dataCarga,
@@ -85,7 +101,7 @@
   new Chart(document.getElementById('chartVolume'), {
     type: 'line',
     data: {
-      labels,
+      labels: labelsVolume,
       datasets: [{
         label: 'Volume',
         data: dataVolume,
