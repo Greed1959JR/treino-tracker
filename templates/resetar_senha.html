@@ -120,27 +120,33 @@
     {% endwith %}
 
     <form method="post" id="resetForm" novalidate class="tt-stack">
-      <input
-        class="tt-field"
-        type="password"
-        name="senha"
-        id="senha"
-        placeholder="Nova senha"
-        autocomplete="new-password"
-        required
-        minlength="6"
-      >
+      <div class="tt-password-wrapper">
+        <input
+          class="tt-field"
+          type="password"
+          name="senha"
+          id="senha"
+          placeholder="Nova senha"
+          autocomplete="new-password"
+          required
+          minlength="6"
+        >
+        <button type="button" class="tt-toggle-password" data-target="senha" aria-label="Mostrar ou ocultar senha">Mostrar</button>
+      </div>
 
-      <input
-        class="tt-field"
-        type="password"
-        name="confirmar_senha"
-        id="confirmar_senha"
-        placeholder="Confirmar nova senha"
-        autocomplete="new-password"
-        required
-        minlength="6"
-      >
+      <div class="tt-password-wrapper">
+        <input
+          class="tt-field"
+          type="password"
+          name="confirmar_senha"
+          id="confirmar_senha"
+          placeholder="Confirmar nova senha"
+          autocomplete="new-password"
+          required
+          minlength="6"
+        >
+        <button type="button" class="tt-toggle-password" data-target="confirmar_senha" aria-label="Mostrar ou ocultar senha">Mostrar</button>
+      </div>
 
       <button class="tt-btn" type="submit">Salvar nova senha</button>
 
@@ -148,6 +154,8 @@
     </form>
   </div>
 
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
   <script>
     // Validação simples no front (não muda lógica do backend)
     (function () {
