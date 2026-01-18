@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ ex.nome }} · Gráficos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="fw-semibold mb-0">{{ ex.nome }}</h3>
+    <small class="text-muted">{{ ex.grupo or '-' }}{% if pr is not none %} • PR: {{ pr }} kg{% endif %}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('analytics') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+  </div>
+</div>
+
+{% if ex.gif %}
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body text-center">
+      <img src="{{ ex.gif }}" alt="GIF" style="max-height: 220px; width: auto; object-fit: contain;" class="img-fluid rounded">
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="fw-semibold mb-2">Evolução de carga (kg)</div>
+        <canvas id="chartCarga" height="110"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="fw-semibold mb-2">Volume (carga × séries × reps)</div>
+        <canvas id="chartVolume" height="110"></canvas>
+        <small class="text-muted d-block mt-2">* O volume aparece quando você preenche carga, séries e repetições.</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const serie = {{ serie|tojson }};
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    // mostra só dia/mês
+    try {
+      const d = new Date(iso);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth()+1).padStart(2, '0');
+      return `${dd}/${mm}`;
+    } catch(e) {
+      return iso;
+    }
+  }
+
+  const labels = serie.map(p => fmtDate(p.date));
+  const dataCarga = serie.map(p => p.carga);
+  const dataVolume = serie.map(p => p.volume);
+
+  new Chart(document.getElementById('chartCarga'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Carga (kg)',
+        data: dataCarga,
+        spanGaps: true,
+        tension: 0.25,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('chartVolume'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Volume',
+        data: dataVolume,
+        spanGaps: true,
+        tension: 0.25,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+</script>
+{% endblock %}
