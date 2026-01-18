@@ -1,34 +1,31 @@
 (function () {
-  function setLabel(btn, visible) {
-    btn.textContent = visible ? "Ocultar" : "Mostrar";
+  function setState(btn, visible) {
     btn.setAttribute("aria-pressed", visible ? "true" : "false");
+    btn.setAttribute("aria-label", visible ? "Ocultar senha" : "Mostrar senha");
+    btn.textContent = visible ? "🙈" : "👁️";
+    btn.classList.toggle("visible", visible);
   }
 
   function findInput(btn) {
     const targetId = btn.getAttribute("data-target");
-    if (targetId) {
-      return document.getElementById(targetId);
-    }
-    // fallback: procura input no mesmo contêiner
+    if (targetId) return document.getElementById(targetId);
+
     const wrap = btn.closest(".tt-password-wrapper") || btn.parentElement;
     if (!wrap) return null;
-    return wrap.querySelector("input");
+    return wrap.querySelector('input[type="password"], input[type="text"]');
   }
 
   function initButton(btn) {
     const input = findInput(btn);
     if (!input) return;
 
-    const update = function () {
-      setLabel(btn, input.type === "text");
-    };
-    update();
+    setState(btn, input.type === "text");
 
     btn.addEventListener("click", function (e) {
       e.preventDefault();
-      const isHidden = input.type === "password";
-      input.type = isHidden ? "text" : "password";
-      update();
+      const willShow = input.type === "password";
+      input.type = willShow ? "text" : "password";
+      setState(btn, willShow);
       try { input.focus(); } catch (err) {}
     });
   }
