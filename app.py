@@ -23,24 +23,13 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-
-def _as_dict_join(value):
-    """Normaliza joins do Supabase/PostgREST para sempre virar dict."""
-    if isinstance(value, list):
-        return value[0] if value else {}
-    if value is None:
-        return {}
-    if isinstance(value, dict):
-        return value
-    return {}
-
 def assert_treino_owner(treino_id: str):
     """
     Garante que o treino pertence ao usuário logado; caso contrário, 403.
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        abort(401)
+        return redirect(url_for('login'))
     res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
     if not res or not res.data:
         abort(403)
@@ -51,7 +40,7 @@ def assert_te_owner(te_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        abort(401)
+        return redirect(url_for('login'))
     te = supabase.table("treinos_exercicios").select("treino_id").eq("id", te_id).single().execute()
     if not te or not te.data:
         abort(404)
@@ -66,7 +55,7 @@ def assert_sessao_owner(sessao_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        abort(401)
+        return redirect(url_for("login"))
 
     s = supabase.table("treino_sessoes") \
         .select("id") \
@@ -85,7 +74,7 @@ def assert_sessao_exercicio_owner(sxe_id: str):
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        abort(401)
+        return redirect(url_for("login"))
 
     sxe = supabase.table("treino_sessao_exercicios") \
         .select("sessao_id") \
@@ -478,7 +467,13 @@ def exportar_treino_pdf(treino_id):
 
     # normaliza o join
     for item in itens:
-        item["exercicios"] = _as_dict_join(item.get("exercicios"))
+        ex = item.get("exercicios")
+
+        if isinstance(ex, list):
+            item["exercicios"] = ex[0] if ex else {}
+
+        elif ex is None:
+            item["exercicios"] = {}
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -1062,12 +1057,74 @@ def remover_historico(sessao_id):
 def adicionar_exercicios_treino(treino_id):
     assert_treino_owner(treino_id)
 
+    def _get_sessao_ativa_id(_treino_id: str, _usuario_id: str):
+        """Retorna a sessão ativa (finalizado_em IS NULL) ou None."""
+        try:
+            s = (
+                supabase
+                .table("treino_sessoes")
+                .select("id")
+                .eq("treino_id", _treino_id)
+                .eq("usuario_id", _usuario_id)
+                .is_("finalizado_em", "null")
+                .order("iniciado_em", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            ) or []
+            return s[0]["id"] if s else None
+        except Exception:
+            return None
+
+    def _get_next_ordem_sessao(_sessao_id: str) -> int:
+        atual = (
+            supabase
+            .table("treino_sessao_exercicios")
+            .select("ordem")
+            .eq("sessao_id", _sessao_id)
+            .order("ordem", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        ) or []
+        return (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
+
     if request.method == "POST":
         selecionados = request.form.getlist("exercicios")
 
         if selecionados:
-            inserts = [{"treino_id": treino_id, "exercicio_id": ex_id} for ex_id in selecionados]
-            supabase.table("treinos_exercicios").insert(inserts).execute()
+            # Evita duplicados no treino (filtra os já vinculados)
+            existentes = (
+                supabase
+                .table("treinos_exercicios")
+                .select("exercicio_id")
+                .eq("treino_id", treino_id)
+                .execute()
+                .data
+            ) or []
+            set_existentes = {e.get("exercicio_id") for e in existentes if e.get("exercicio_id")}
+            novos_ids = [ex_id for ex_id in selecionados if ex_id and ex_id not in set_existentes]
+
+            if novos_ids:
+                inserts = [{"treino_id": treino_id, "exercicio_id": ex_id} for ex_id in novos_ids]
+                supabase.table("treinos_exercicios").insert(inserts).execute()
+
+                # Se existir sessão ativa desse treino, também adiciona os exercícios nela
+                sessao_id = _get_sessao_ativa_id(treino_id, session.get("usuario_id"))
+                if sessao_id:
+                    ordem_base = _get_next_ordem_sessao(sessao_id)
+                    sessao_inserts = []
+                    for idx, ex_id in enumerate(novos_ids):
+                        sessao_inserts.append({
+                            "sessao_id": sessao_id,
+                            "exercicio_id": ex_id,
+                            "ordem": ordem_base + idx,
+                        })
+                    # UNIQUE(sessao_id, exercicio_id) já protege duplicados na sessão
+                    supabase.table("treino_sessao_exercicios").upsert(
+                        sessao_inserts,
+                        on_conflict="sessao_id,exercicio_id"
+                    ).execute()
 
         return redirect(url_for("editar_treino", id=treino_id))
 
@@ -1100,6 +1157,20 @@ def vincular_exercicio():
 
     assert_treino_owner(treino_id)
 
+    # Evita adicionar exercício duplicado ao treino
+    ja_existe = (
+        supabase
+        .table("treinos_exercicios")
+        .select("id")
+        .eq("treino_id", treino_id)
+        .eq("exercicio_id", exercicio_id)
+        .limit(1)
+        .execute()
+        .data
+    ) or []
+    if ja_existe:
+        return redirect(url_for('editar_treino', id=treino_id))
+
     # pega maior ordem atual do treino
     atual = supabase.table("treinos_exercicios") \
         .select("ordem") \
@@ -1115,6 +1186,39 @@ def vincular_exercicio():
         "exercicio_id": exercicio_id,
         "ordem": nova_ordem
     }).execute()
+
+    # Se existir sessão ativa, adiciona também nela (sem duplicar)
+    usuario_id = session.get("usuario_id")
+    sessao = (
+        supabase
+        .table("treino_sessoes")
+        .select("id")
+        .eq("treino_id", treino_id)
+        .eq("usuario_id", usuario_id)
+        .is_("finalizado_em", "null")
+        .order("iniciado_em", desc=True)
+        .limit(1)
+        .execute()
+        .data
+    ) or []
+    if sessao:
+        sessao_id = sessao[0]["id"]
+        atual = (
+            supabase
+            .table("treino_sessao_exercicios")
+            .select("ordem")
+            .eq("sessao_id", sessao_id)
+            .order("ordem", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        ) or []
+        ordem_sessao = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
+        supabase.table("treino_sessao_exercicios").upsert({
+            "sessao_id": sessao_id,
+            "exercicio_id": exercicio_id,
+            "ordem": ordem_sessao,
+        }, on_conflict="sessao_id,exercicio_id").execute()
 
     return redirect(url_for('editar_treino', id=treino_id))
 
@@ -1200,7 +1304,12 @@ def treino_detalhado(id):
 
     detalhes = []
     for a in associados:
-        ex = _as_dict_join(a.get("exercicios"))
+        ex = a.get("exercicios")
+        # normaliza join (as vezes vem como lista)
+        if isinstance(ex, list):
+            ex = ex[0] if ex else {}
+        if ex is None:
+            ex = {}
 
         detalhes.append({
             "id": a.get("id"),
@@ -1238,7 +1347,11 @@ def editar_treino(id):
     
     # normaliza o join pra sempre virar dict
     for a in associados:
-        a["exercicios"] = _as_dict_join(a.get("exercicios"))
+        ex = a.get("exercicios")
+        if isinstance(ex, list):
+            a["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            a["exercicios"] = {}
 
     return render_template("editar_treino.html", treino=treino, associados=associados)
 
