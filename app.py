@@ -873,6 +873,49 @@ def reordenar_exercicios_treino(treino_id):
     return jsonify({"ok": True})
 
 
+
+def _sync_sessao_exercicios_ordem(sessao_id: str, treino_id: str):
+    """Sincroniza a ordem dos exercícios da sessão ativa com a ordem atual do treino.
+
+    Resolve o caso em que o usuário reordena no 'editar treino' enquanto há uma sessão
+    em aberto, e ao retomar a sessão a ordem fica antiga.
+
+    Estratégia:
+    - lê treinos_exercicios ordenado por 'ordem'
+    - atualiza treino_sessao_exercicios (da sessão) com a mesma 'ordem'
+    """
+    try:
+        base = (
+            supabase.table("treinos_exercicios")
+            .select("exercicio_id,ordem")
+            .eq("treino_id", treino_id)
+            .order("ordem", desc=False)
+            .execute()
+            .data
+        ) or []
+        if not base:
+            return
+
+        ordem_map = {row.get("exercicio_id"): row.get("ordem") for row in base if row.get("exercicio_id")}
+
+        itens = (
+            supabase.table("treino_sessao_exercicios")
+            .select("id,exercicio_id")
+            .eq("sessao_id", sessao_id)
+            .execute()
+            .data
+        ) or []
+
+        for it in itens:
+            ex_id = it.get("exercicio_id")
+            if ex_id in ordem_map:
+                supabase.table("treino_sessao_exercicios") \
+                    .update({"ordem": ordem_map[ex_id]}) \
+                    .eq("id", it["id"]) \
+                    .execute()
+    except Exception:
+        return
+
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
 def iniciar_treino(treino_id):
@@ -890,7 +933,9 @@ def iniciar_treino(treino_id):
         .execute().data or []
 
     if aberta:
-        return redirect(url_for("treino_em_andamento", sessao_id=aberta[0]["id"]))
+        sessao_id = aberta[0]["id"]
+        _sync_sessao_exercicios_ordem(sessao_id, treino_id)
+        return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
     # 2) Cria nova sessão
     iniciado_em = datetime.now(timezone.utc).isoformat()
