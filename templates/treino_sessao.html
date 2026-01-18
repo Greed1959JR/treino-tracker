@@ -7,7 +7,10 @@
     <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
     <small class="text-muted">Sessão em andamento</small>
   </div>
-  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-purple btn-sm" type="button" id="ttFocusToggle" title="Tela limpa / modo foco">🧼 Modo foco</button>
+    <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+  </div>
 </div>
 
 <!-- =========================
@@ -23,10 +26,30 @@
   </div>
 </div>
 
-<div class="row g-3">
+<!-- =========================
+     MODO FOCO (tela limpa)
+     - mostra 1 exercício por vez
+     - swipe para próximo/anterior
+========================= -->
+<div class="tt-focus-hud" id="ttFocusHud" aria-hidden="true">
+  <div class="d-flex align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttPrev" aria-label="Exercício anterior">◀</button>
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttNext" aria-label="Próximo exercício">▶</button>
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttHudTimer" aria-label="Timer de descanso">⏱️</button>
+    </div>
+    <div class="tt-focus-meta">
+      <div class="tt-focus-title">{{ treino.nome }}</div>
+      <div class="tt-focus-progress"><span id="ttFocusPos">1</span>/<span id="ttFocusTotal">1</span> · <span id="ttFocusDone">0</span> concluídos</div>
+    </div>
+    <button class="btn btn-outline-light btn-sm tt-hud-btn" type="button" id="ttFocusExit" aria-label="Sair do modo foco">✕</button>
+  </div>
+</div>
+
+<div class="row g-3" id="ttCardsGrid">
   {% for it in itens %}
   <div class="col-12 col-md-6 col-lg-4">
-    <div class="card border-0 shadow-sm p-3 h-100 {% if it.concluido %}tt-done{% endif %}"
+    <div class="card border-0 shadow-sm p-3 h-100 tt-card {% if it.concluido %}tt-done{% endif %}"
          data-sxe="{{ it.id }}"
          data-concluido="{{ '1' if it.concluido else '0' }}">
 
@@ -459,6 +482,16 @@
         setTimer(90);
         openPanel();
         startTimer();
+
+        // feedback extra ao concluir (som/vibração curtinhos)
+        ttInitAudio();
+        if (ttAudioCtx) ttBeep(180, 820, 0.20);
+        if (navigator.vibrate) navigator.vibrate([70]);
+
+        // no modo foco, já vai pro próximo exercício
+        if (ttFocus.enabled) {
+          setTimeout(() => ttFocusNext(), 250);
+        }
       }
 
       ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
@@ -532,6 +565,103 @@
 
   ttAtualizarProgresso();
   renderTimer();
+
+  // =========================
+  // MODO FOCO (tela limpa + swipe)
+  // - mostra 1 card por vez
+  // - swipe esquerda/direita para navegar
+  // =========================
+  const focusBtn = document.getElementById('ttFocusToggle');
+  const focusHud = document.getElementById('ttFocusHud');
+  const focusExit = document.getElementById('ttFocusExit');
+  const grid = document.getElementById('ttCardsGrid');
+  const allCols = Array.from(grid.querySelectorAll(':scope > .col-12'));
+  let ttFocusOn = false;
+  let ttIndex = 0;
+
+  function ttUpdateHud() {
+    const total = allCols.length;
+    const feitos = document.querySelectorAll('[data-sxe][data-concluido="1"]').length;
+    document.getElementById('ttFocusTotal').textContent = String(total || 0);
+    document.getElementById('ttFocusPos').textContent = String((ttIndex + 1) || 0);
+    document.getElementById('ttFocusDone').textContent = String(feitos);
+  }
+
+  function ttShowIndex(i) {
+    const total = allCols.length;
+    if (!total) return;
+    ttIndex = Math.max(0, Math.min(total - 1, i));
+    allCols.forEach((col, idx) => {
+      col.classList.toggle('tt-focus-hide', ttFocusOn && idx !== ttIndex);
+      const c = col.querySelector('.tt-card');
+      if (c) c.classList.toggle('tt-focus-active', ttFocusOn && idx === ttIndex);
+    });
+    const activeCard = allCols[ttIndex].querySelector('.tt-card');
+    if (activeCard) activeCard.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    ttUpdateHud();
+  }
+
+  function ttEnterFocus() {
+    if (!allCols.length) return;
+    ttFocusOn = true;
+    document.body.classList.add('tt-focus');
+    focusHud.classList.add('show');
+    focusHud.setAttribute('aria-hidden', 'false');
+    // tenta começar no primeiro não concluído
+    const firstPending = allCols.findIndex(c => (c.querySelector('[data-sxe]')?.dataset.concluido !== '1'));
+    ttShowIndex(firstPending >= 0 ? firstPending : 0);
+    ttToast('🧼 Modo foco ativado');
+  }
+
+  function ttExitFocus() {
+    ttFocusOn = false;
+    document.body.classList.remove('tt-focus');
+    focusHud.classList.remove('show');
+    focusHud.setAttribute('aria-hidden', 'true');
+    allCols.forEach((col) => col.classList.remove('tt-focus-hide'));
+    ttToast('Modo foco desativado');
+  }
+
+  function ttNext() { ttShowIndex(ttIndex + 1); }
+  function ttPrev() { ttShowIndex(ttIndex - 1); }
+
+  document.getElementById('ttNext').addEventListener('click', ttNext);
+  document.getElementById('ttPrev').addEventListener('click', ttPrev);
+  document.getElementById('ttHudTimer').addEventListener('click', () => { ttInitAudio(); openPanel(); });
+
+  focusBtn?.addEventListener('click', () => { ttFocusOn ? ttExitFocus() : ttEnterFocus(); });
+  focusExit?.addEventListener('click', ttExitFocus);
+
+  // Swipe (somente em modo foco)
+  let sx = 0, sy = 0, st = 0;
+  function onTouchStart(e){
+    if (!ttFocusOn) return;
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; st = Date.now();
+  }
+  function onTouchEnd(e){
+    if (!ttFocusOn) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    const dt = Date.now() - st;
+    if (dt > 800) return; // gesto muito lento
+    if (Math.abs(dx) < 50) return;
+    if (Math.abs(dx) < Math.abs(dy)) return;
+    if (dx < 0) ttNext(); else ttPrev();
+  }
+  document.addEventListener('touchstart', onTouchStart, { passive: true });
+  document.addEventListener('touchend', onTouchEnd, { passive: true });
+
+  // Atalhos de teclado (desktop)
+  document.addEventListener('keydown', (e) => {
+    if (!ttFocusOn) return;
+    if (e.key === 'ArrowRight') ttNext();
+    if (e.key === 'ArrowLeft') ttPrev();
+  });
+
+  // inicializa HUD
+  ttUpdateHud();
 </script>
 
 <style>
@@ -624,5 +754,44 @@
     z-index: 10000;
   }
   .tt-toast.show{ opacity: 1; }
+
+  /* =========================
+     MODO FOCO (tela limpa)
+  ========================= */
+  body.tt-focus nav.navbar { display: none !important; }
+  body.tt-focus main.container { margin-top: 12px !important; max-width: 860px; }
+
+  /* esconde áreas que poluem a tela no foco */
+  body.tt-focus .card.border-0.shadow-sm.p-3.mb-3 { display: none !important; } /* progresso */
+  body.tt-focus form[action*="finalizar"] { display: none !important; } /* finalizar */
+
+  /* card ativo no foco */
+  .tt-focus-hide{ display: none !important; }
+  .tt-focus-active{ outline: 3px solid rgba(111,66,193,.25); }
+
+  .tt-focus-hud{
+    position: sticky;
+    top: 0;
+    z-index: 10001;
+    display: none;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(111,66,193,.96);
+    color: #fff;
+    box-shadow: 0 16px 30px rgba(0,0,0,.16);
+    margin-bottom: 10px;
+  }
+  .tt-focus-hud.show{ display: block; }
+  .tt-focus-meta{ text-align:center; flex: 1; }
+  .tt-focus-title{ font-weight: 800; font-size: 14px; line-height: 1.1; }
+  .tt-focus-progress{ font-size: 12px; opacity: .92; }
+  .tt-hud-btn{ border-radius: 12px; min-width: 40px; }
+
+  /* no foco, o card vira quase full */
+  body.tt-focus .tt-card{ min-height: calc(100vh - 220px); }
+  body.tt-focus .exercise-gif{ height: 260px; }
+
+  /* garante que o FAB não atrapalhe os botões do foco */
+  body.tt-focus .tt-fab{ bottom: 78px; }
 </style>
 {% endblock %}
