@@ -1,9 +1,10 @@
-from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file
+from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file, g
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from supabase_client import supabase
+from supabase_client import get_supabase_client
 import os
 from functools import wraps
+from werkzeug.local import LocalProxy
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -13,6 +14,68 @@ from io import BytesIO
 from PIL import Image
 import requests
 import bcrypt
+
+
+# =========================
+# Supabase (com RLS)
+# - Todas as queries devem rodar com o JWT do usuário para que auth.uid() funcione.
+# - Abaixo usamos um LocalProxy para manter o resto do código quase igual.
+# =========================
+supabase = LocalProxy(lambda: g.sb)
+
+
+def _username_to_internal_email(nome: str) -> str:
+    """Converte 'nome' em um email interno válido.
+
+    Isso permite UX de login por 'nome' sem exigir email real.
+    Ex.: 'Amarildo' -> 'amarildo@treino.local'
+    """
+    base = (nome or "").strip().lower().replace(" ", "")
+    return f"{base}@treino.local"
+
+
+# =========================
+# Supabase Auth via REST (evita dependência de nomes de métodos no supabase-py)
+# =========================
+_SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+_SUPABASE_ANON_KEY = (os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+
+
+def _auth_headers():
+    if not _SUPABASE_URL:
+        raise RuntimeError("SUPABASE_URL não configurada.")
+    if not _SUPABASE_ANON_KEY:
+        raise RuntimeError("SUPABASE_ANON_KEY (ou SUPABASE_KEY) não configurada.")
+    return {
+        "apikey": _SUPABASE_ANON_KEY,
+        "Authorization": f"Bearer {_SUPABASE_ANON_KEY}",
+        "Content-Type": "application/json",
+    }
+
+
+def _auth_signup(email: str, password: str, *, nome: str):
+    url = f"{_SUPABASE_URL}/auth/v1/signup"
+    r = requests.post(url, headers=_auth_headers(), json={
+        "email": email,
+        "password": password,
+        "data": {"nome": nome},
+    }, timeout=30)
+    return r
+
+
+def _auth_signin(email: str, password: str):
+    url = f"{_SUPABASE_URL}/auth/v1/token?grant_type=password"
+    r = requests.post(url, headers=_auth_headers(), json={
+        "email": email,
+        "password": password,
+    }, timeout=30)
+    return r
+
+
+def _auth_recover(email: str):
+    url = f"{_SUPABASE_URL}/auth/v1/recover"
+    r = requests.post(url, headers=_auth_headers(), json={"email": email}, timeout=30)
+    return r
 
 
 def login_required(f):
@@ -116,6 +179,17 @@ app.config.update(
 # se estiver em producao, force Secure
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
+
+
+@app.before_request
+def _attach_supabase_client_to_request():
+    """Cria um client do Supabase por request.
+
+    - Se o usuário estiver logado, usa o access_token (JWT) e o RLS passa a valer.
+    - Se não estiver logado, usa ANON (bom para login/cadastro/reset).
+    """
+    access_token = session.get("access_token")
+    g.sb = get_supabase_client(access_token)
 
 
 # =========================
@@ -357,19 +431,114 @@ def login():
         nome = (request.form.get("nome") or "").strip()
         senha = (request.form.get("senha") or "").strip()
 
-        # Busca so pelo nome e valida a senha localmente (bcrypt ou legado)
-        result = supabase.table("usuarios").select("id,nome,senha").eq("nome", nome).limit(1).execute()
-        user = (result.data or [None])[0] if result else None
+        # Login via Supabase Auth (email interno)
+        internal_email = _username_to_internal_email(nome)
+        r = _auth_signin(internal_email, senha)
 
-        if user and _verify_password_and_maybe_upgrade(user["id"], senha, user.get("senha")):
-            session.clear()
-            session["usuario_id"] = user["id"]
-            session["nome"] = user["nome"]
-            return redirect("/menu")
+        if r.status_code >= 400:
+            # evita vazar detalhes
+            flash("Nome ou senha inválidos.", "danger")
+            return render_template("login.html"), 401
 
-        return "nome ou senha inválidos!"
+        payload = r.json() or {}
+        access_token = payload.get("access_token")
+        refresh_token = payload.get("refresh_token")
+        user = payload.get("user") or {}
+        user_id = user.get("id")
+
+        if not access_token or not user_id:
+            flash("Não foi possível autenticar. Verifique a configuração do Supabase Auth.", "danger")
+            return render_template("login.html"), 401
+
+        session.clear()
+        session["access_token"] = access_token
+        session["refresh_token"] = refresh_token
+        session["usuario_id"] = user_id
+
+        # busca o nome no perfil (RLS permite apenas o próprio)
+        try:
+            sb = get_supabase_client(access_token)
+            p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
+            session["nome"] = (p.data or {}).get("nome") or nome
+        except Exception:
+            session["nome"] = nome
+
+        return redirect("/menu")
 
     return render_template("login.html")
+
+
+@app.route("/esqueci-senha", methods=["GET", "POST"])
+def esqueci_senha():
+    """Solicita redefinição de senha.
+
+    Como o login é por 'nome', aqui o usuário informa o nome e nós usamos o
+    email de recuperação salvo em public.perfis.email_recuperacao.
+    """
+    if request.method == "POST":
+        nome = (request.form.get("nome") or "").strip()
+        email_informado = (request.form.get("email_recuperacao") or "").strip()
+        if not nome:
+            flash("Informe seu nome de usuário.", "warning")
+            return render_template("esqueci_senha.html"), 400
+
+        if not email_informado:
+            flash("Informe também o email de recuperação.", "warning")
+            return render_template("esqueci_senha.html"), 400
+
+        # Importante com RLS:
+        # Aqui NÃO podemos consultar perfis por nome usando ANON (RLS bloquearia).
+        # Então validamos via service_role no backend, sem retornar dados sensíveis.
+        try:
+            admin_sb = get_supabase_client(use_service_role=True)
+            p = (
+                admin_sb.table("perfis")
+                .select("id")
+                .eq("nome", nome)
+                .eq("email_recuperacao", email_informado)
+                .limit(1)
+                .execute()
+            )
+            ok = bool((p.data or []))
+        except Exception:
+            ok = False
+
+        if not ok:
+            # resposta genérica para evitar enumeração
+            flash("Se os dados estiverem corretos, enviaremos um email de recuperação.", "info")
+            return redirect(url_for("login"))
+
+        r = _auth_recover(email_informado)
+        if r.status_code >= 400:
+            flash("Não foi possível enviar o email de recuperação. Verifique a configuração do provedor de email no Supabase.", "danger")
+            return render_template("esqueci_senha.html"), 400
+
+        flash("Pronto! Se esse email estiver correto, você receberá um link para redefinir sua senha.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("esqueci_senha.html")
+
+
+@app.route("/perfil", methods=["GET", "POST"])
+@login_required
+def perfil():
+    """Tela simples para o usuário salvar/alterar email de recuperação."""
+    user_id = session.get("usuario_id")
+    if request.method == "POST":
+        email = (request.form.get("email_recuperacao") or "").strip()
+        # salva no perfil (RLS garante que só o próprio altere)
+        supabase.table("perfis").upsert({
+            "id": user_id,
+            "nome": session.get("nome") or "",
+            "email_recuperacao": email or None,
+        }).execute()
+        flash("Email de recuperação atualizado!", "success")
+        return redirect(url_for("perfil"))
+
+    # GET
+    p = supabase.table("perfis").select("nome,email_recuperacao").eq("id", user_id).single().execute()
+    perfil = p.data or {}
+    return render_template("perfil.html", perfil=perfil)
 
 @app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
 @login_required
@@ -780,15 +949,54 @@ def aplicar_sessao_ao_treino_v2(sessao_id):
 @app.route("/cadastro", methods=["GET", "POST"])
 def cadastro():
     if request.method == "POST":
-        nome = request.form.get("nome")
-        senha = request.form.get("senha")
+        nome = (request.form.get("nome") or "").strip()
+        senha = (request.form.get("senha") or "").strip()
+        email_recuperacao = (request.form.get("email_recuperacao") or "").strip()
 
-        result = supabase.table("usuarios").select("*").eq("nome", nome).execute()
-        if result.data:
-            return "Esse nome de usuário já está em uso."
+        if not nome or not senha:
+            flash("Preencha nome e senha.", "warning")
+            return render_template("cadastro.html"), 400
 
-        supabase.table("usuarios").insert({"nome": nome, "senha": _hash_password(senha)}).execute()
-        return redirect("/login")
+        # 1) cria usuário no Supabase Auth (email interno)
+        internal_email = _username_to_internal_email(nome)
+        r = _auth_signup(internal_email, senha, nome=nome)
+        if r.status_code >= 400:
+            # caso mais comum: já existe
+            flash("Não foi possível cadastrar. Esse nome já pode estar em uso.", "danger")
+            return render_template("cadastro.html"), 400
+
+        payload = r.json() or {}
+        # Quando confirmação de email está OFF, normalmente já retorna tokens
+        access_token = payload.get("access_token") or (payload.get("session") or {}).get("access_token")
+        refresh_token = payload.get("refresh_token") or (payload.get("session") or {}).get("refresh_token")
+        user = payload.get("user") or (payload.get("session") or {}).get("user") or {}
+        user_id = user.get("id")
+
+        if not access_token or not user_id:
+            flash("Usuário criado, mas falta sessão. Desligue a confirmação de email no Supabase ou faça login.", "warning")
+            return redirect("/login")
+
+        # 2) cria/atualiza perfil (dados extras)
+        try:
+            sb = get_supabase_client(access_token)
+            sb.table("perfis").upsert({
+                "id": user_id,
+                "nome": nome,
+                "email_recuperacao": email_recuperacao or None,
+            }).execute()
+        except Exception:
+            # se falhar, ainda permite login
+            pass
+
+        # 3) cria sessão no Flask
+        session.clear()
+        session["access_token"] = access_token
+        session["refresh_token"] = refresh_token
+        session["usuario_id"] = user_id
+        session["nome"] = nome
+
+        flash("Conta criada com sucesso!", "success")
+        return redirect("/menu")
 
     return render_template("cadastro.html")
 
