@@ -67,6 +67,14 @@
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
       <div class="text-muted small mb-2">{{ it.exercicios.get('grupo','') }}</div>
 
+      <!-- Visualização (somente no modo foco): mantém Carga/Séries/Reps visíveis -->
+      <div class="tt-quick-stats d-flex flex-wrap gap-2 mb-2 small">
+        <span class="badge bg-light text-dark border">Carga: <span class="ttqs-carga">{{ it.carga if it.carga is not none else '-' }}</span></span>
+        <span class="badge bg-light text-dark border">Séries: <span class="ttqs-series">{{ it.series if it.series is not none else '-' }}</span></span>
+        <span class="badge bg-light text-dark border">Reps: <span class="ttqs-reps">{{ it.repeticoes if it.repeticoes is not none else '-' }}</span></span>
+        <span class="badge bg-light text-dark border ttqs-coment-wrap" style="display: {{ '' if it.comentario else 'none' }};">Comentário: <span class="ttqs-coment">{{ it.comentario or '' }}</span></span>
+      </div>
+
       <div class="mb-2 tt-field">
         <label class="form-label small mb-1">Carga</label>
         <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
@@ -289,6 +297,36 @@
     return { carga, series, repeticoes, comentario };
   }
 
+  // =========================
+  // VISUALIZAÇÃO NO MODO FOCO (badges)
+  // - mantém Carga/Séries/Reps visíveis no foco, mesmo com inputs escondidos
+  // =========================
+  function ttUpdateQuickStats(card){
+    if (!card) return;
+    const carga = (card.querySelector('[data-field="carga"]')?.value || '').trim();
+    const series = (card.querySelector('[data-field="series"]')?.value || '').trim();
+    const reps  = (card.querySelector('[data-field="repeticoes"]')?.value || '').trim();
+    const com   = (card.querySelector('[data-field="comentario"]')?.value || '').trim();
+
+    const set = (sel, val) => {
+      const el = card.querySelector(sel);
+      if (el) el.textContent = val || '—';
+    };
+
+    set('.ttqs-carga', carga);
+    set('.ttqs-series', series);
+    set('.ttqs-reps', reps);
+
+    const comEl = card.querySelector('.ttqs-coment');
+    const comWrap = card.querySelector('.ttqs-coment-wrap');
+    if (comWrap) comWrap.style.display = com ? '' : 'none';
+    if (comEl) comEl.textContent = com || '';
+  }
+
+  function ttSyncAllQuickStats(){
+    document.querySelectorAll('[data-sxe]').forEach((card)=> ttUpdateQuickStats(card));
+  }
+
   function ttAutosaveKey(sxe) {
     return `tt_pending_${sxe}`;
   }
@@ -325,6 +363,9 @@
     const sxe = card.dataset.sxe;
     const payload = ttGetCardPayload(card);
 
+    // mantém os badges (modo foco) sincronizados enquanto você edita
+    try { ttUpdateQuickStats(card); } catch {}
+
     localStorage.setItem(ttAutosaveKey(sxe), JSON.stringify(payload));
     ttMarkDirty(card, true);
 
@@ -346,8 +387,8 @@
   // listeners: input + blur SOMENTE nos campos que você pediu
   document.querySelectorAll('[data-sxe] input[data-field="carga"], [data-sxe] input[data-field="series"], [data-sxe] input[data-field="repeticoes"]').forEach((inp) => {
     const card = inp.closest('[data-sxe]');
-    inp.addEventListener('input', () => ttScheduleAutosave(card));
-    inp.addEventListener('blur', () => ttScheduleAutosave(card));
+    inp.addEventListener('input', () => { try { ttUpdateQuickStats(card); } catch {} ttScheduleAutosave(card); });
+    inp.addEventListener('blur', () => { try { ttUpdateQuickStats(card); } catch {} ttScheduleAutosave(card); });
 
     // se o usuário mudar o total de séries, atualiza o widget (mantendo o done clampado)
     if (inp.dataset.field === 'series') {
@@ -743,6 +784,7 @@
   ttAtualizarProgresso();
   syncSeriesUI();
   renderTimer();
+  ttSyncAllQuickStats();
 
   // =========================
   // MODO FOCO (tela limpa + swipe)
@@ -994,6 +1036,10 @@
   /* no foco, o card vira quase full */
   body.tt-focus .tt-card{ min-height: calc(100vh - 220px); }
   body.tt-focus .exercise-gif{ height: 260px; }
+
+  /* Visualização compacta (carga/séries/reps) */
+  .tt-quick-stats{ display: none; }
+  body.tt-focus .tt-quick-stats{ display: flex !important; }
 
   /* no foco, deixa a tela limpa: esconde inputs e botões secundários */
   /* No modo foco, escondemos apenas os campos de edição (carga/séries/reps/comentário),
