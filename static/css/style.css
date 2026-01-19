@@ -29,31 +29,29 @@
 }
 
 :root[data-theme="dark"]{
-  /* Fundo roxo com textura (igual ao print) */
-  --tt-body-bg:
-    radial-gradient(1200px 600px at 18% 0%, rgba(157,78,221,0.22), transparent 60%),
-    radial-gradient(900px 500px at 82% 12%, rgba(123,44,191,0.18), transparent 55%),
-    repeating-linear-gradient(
-      135deg,
-      rgba(0,0,0,0.18) 0px,
-      rgba(0,0,0,0.18) 46px,
-      rgba(0,0,0,0.30) 46px,
-      rgba(0,0,0,0.30) 92px
-    ),
-    linear-gradient(135deg, #2b0f52, #120821);
+  /* Tema escuro = MESMO fundo e paleta da página /resetar-senha */
+  --tt-purple: #6d28d9;
+  --tt-purple-dark: #5b21b6;
 
-  --tt-bg-1: #2b0f52;
-  --tt-bg-2: #120821;
-  --tt-text: #ffffff;
-  --tt-muted: #c4b5fd;
-  --tt-card: rgba(28, 20, 45, 0.90);
-  --tt-surface: rgba(28, 20, 45, 0.90);
-  --tt-surface-2: rgba(20, 14, 33, 0.88);
-  --tt-border: rgba(255,255,255,0.12);
-  --tt-input-bg: rgba(255,255,255,0.05);
-  --tt-input-border: rgba(255,255,255,0.15);
+  --tt-body-bg:
+    radial-gradient(1200px 800px at 20% -10%, rgba(109,40,217,0.55), transparent 55%),
+    radial-gradient(900px 700px at 90% 10%, rgba(124,58,237,0.45), transparent 50%),
+    linear-gradient(180deg, #0b0613, #090414);
+
+  --tt-bg-1: #0b0613;
+  --tt-bg-2: #090414;
+  --tt-text: rgba(255,255,255,0.92);
+  --tt-muted: rgba(255,255,255,0.72);
+
+  /* Superfícies no estilo "glass" do reset */
+  --tt-card: rgba(255,255,255,0.08);
+  --tt-surface: rgba(255,255,255,0.08);
+  --tt-surface-2: rgba(255,255,255,0.06);
+  --tt-border: rgba(255,255,255,0.18);
+  --tt-input-bg: rgba(0,0,0,0.28);
+  --tt-input-border: rgba(255,255,255,0.16);
   --tt-placeholder: rgba(255,255,255,0.45);
-  --tt-focus-ring: rgba(124,58,237,0.35);
+  --tt-focus-ring: rgba(124,58,237,0.18);
 }
 
 *{ font-family: 'Poppins', sans-serif; }
@@ -72,7 +70,7 @@ body{
 
 :root[data-theme="dark"] .text-muted,
 :root[data-theme="dark"] .form-text{
-  color: rgba(196,181,253,0.85) !important;
+  color: var(--tt-muted) !important;
 }
 
 :root[data-theme="dark"] .form-control,
@@ -183,9 +181,8 @@ body{
 ======================= */
 .login-page{
   min-height: 100vh;
-  background: radial-gradient(1200px 600px at 20% 0%, rgba(157,78,221,0.18), transparent 60%),
-              radial-gradient(900px 500px at 80% 10%, rgba(123,44,191,0.14), transparent 55%),
-              var(--tt-body-bg);
+  /* usa exatamente o mesmo fundo global do tema */
+  background: var(--tt-body-bg);
 }
 
 .login-logo{
