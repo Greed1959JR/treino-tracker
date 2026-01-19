@@ -4,7 +4,10 @@ from zoneinfo import ZoneInfo
 from supabase_client import get_supabase_client
 import os
 import secrets
+import re
 from functools import wraps
+from flask_session import Session
+import unicodedata
 from werkzeug.local import LocalProxy
 
 from reportlab.lib.pagesizes import A4
@@ -29,13 +32,28 @@ from datetime import timedelta
 supabase = LocalProxy(lambda: g.sb)
 
 
+def _slugify_username(value: str) -> str:
+    """Gera um identificador seguro (ASCII) para usar como email interno.
+
+    - Remove acentos
+    - Mantém apenas [a-z0-9._-]
+    - Remove espaços
+    """
+    v = (value or '').strip().lower()
+    v = unicodedata.normalize('NFKD', v)
+    v = ''.join(ch for ch in v if not unicodedata.combining(ch))
+    v = v.replace(' ', '')
+    v = re.sub(r'[^a-z0-9._-]', '', v)
+    return v or 'user'
+
+
 def _username_to_internal_email(nome: str) -> str:
     """Converte 'nome' em um email interno válido.
 
     Isso permite UX de login por 'nome' sem exigir email real.
     Ex.: 'Amarildo' -> 'amarildo@treino.local'
     """
-    base = (nome or "").strip().lower().replace(" ", "")
+    base = _slugify_username(nome)
     return f"{base}@treino.local"
 
 
@@ -278,20 +296,60 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 app = Flask(__name__)
 
 # =========================
-# Sessao/seguranca
-# - NUNCA deixe secret_key hardcoded em producao.
-# - Configure FLASK_SECRET_KEY no Render/GitHub secrets.
+# Configuracao de sessao/seguranca
 # =========================
+# NUNCA deixe secret_key hardcoded em producao.
+# Configure FLASK_SECRET_KEY no Render/GitHub secrets.
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
-# Cookies mais seguros (em producao use HTTPS para SESSION_COOKIE_SECURE=True)
+# Sessao server-side (evita estourar cookie e reduz risco de vazamento de tokens)
 app.config.update(
+    SESSION_TYPE=os.getenv("SESSION_TYPE", "filesystem"),
+    SESSION_FILE_DIR=os.getenv("SESSION_FILE_DIR", os.path.join(os.getcwd(), ".flask_session")),
+    SESSION_USE_SIGNER=True,
+    SESSION_PERMANENT=False,
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
+    # Em producao recomendo 'Strict'
+    SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Strict"),
 )
-# se estiver em producao, force Secure
+# Se estiver em producao, force Secure (HTTPS)
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
+
+Session(app)
+
+# =========================
+# Sessao server-side + CSRF
+# - Evita gravar tokens (JWT/refresh) no cookie do browser
+# - Adiciona protecao CSRF em todos os POST/PUT/PATCH/DELETE
+# =========================
+
+def _get_csrf_token() -> str:
+    token = session.get('csrf_token')
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session['csrf_token'] = token
+    return token
+
+@app.context_processor
+def _inject_csrf():
+    return {'csrf_token': _get_csrf_token}
+
+def _csrf_validate_or_400():
+    expected = session.get('csrf_token')
+    if not expected:
+        # Gera um token para a sessao; evita falso-positivo em primeiro request
+        expected = _get_csrf_token()
+    provided = request.headers.get('X-CSRF-Token') or request.form.get('csrf_token')
+    if not provided or not secrets.compare_digest(str(provided), str(expected)):
+        abort(400)
+
+@app.before_request
+def _csrf_protect():
+    # Protege qualquer request que muda estado
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        _csrf_validate_or_400()
+
 
 
 @app.before_request
@@ -886,6 +944,7 @@ def remover_exercicio(id):
 @app.route("/treino/<treino_id>/exportar_pdf")
 @login_required
 def exportar_treino_pdf(treino_id):
+    assert_treino_owner(treino_id)
     treino = (
         supabase
         .table("treinos")
@@ -1620,7 +1679,7 @@ def adicionar_exercicios_treino(treino_id):
             .execute()
             .data
         ) or []
-        return (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
+        return (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 1
 
     if request.method == "POST":
         selecionados = request.form.getlist("exercicios")
@@ -1712,7 +1771,7 @@ def vincular_exercicio():
         .limit(1) \
         .execute().data
 
-    nova_ordem = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
+    nova_ordem = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 1
 
     supabase.table("treinos_exercicios").insert({
         "treino_id": treino_id,
@@ -1746,7 +1805,7 @@ def vincular_exercicio():
             .execute()
             .data
         ) or []
-        ordem_sessao = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 0
+        ordem_sessao = (atual[0]["ordem"] + 1) if atual and atual[0].get("ordem") is not None else 1
         supabase.table("treino_sessao_exercicios").upsert({
             "sessao_id": sessao_id,
             "exercicio_id": exercicio_id,
@@ -1799,8 +1858,8 @@ def reordenar_treinos():
     if any(tid not in ids_usuario for tid in ordem_ids):
         return jsonify({"ok": False, "error": "Treino não pertence ao usuário"}), 403
 
-    # atualiza ordem (0..n-1)
-    for idx, tid in enumerate(ordem_ids):
+    # atualiza ordem (1..n)
+    for idx, tid in enumerate(ordem_ids, start=1):
         supabase.table("treinos").update({"ordem": idx}).eq("id", tid).execute()
 
     return jsonify({"ok": True})
@@ -2126,7 +2185,7 @@ def criar_treino():
             .execute()
 
         last_ordem = last.data[0].get("ordem") if last.data else None
-        next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 0
+        next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 1
 
         # ➕ cria o treino
         treino_resp = supabase.table("treinos").insert({
