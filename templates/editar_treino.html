@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Editar treino · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h3 class="mb-0">Editar treino</h3>
+  <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+</div>
+
+<div class="d-flex gap-2 flex-wrap mb-3">
+  <a href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="btn btn-purple btn-sm">
+    ➕ Adicionar Exercício
+  </a>
+</div>
+
+<div class="alert alert-light border shadow-sm">
+  <div class="fw-semibold">Ordenar exercícios</div>
+  <div class="text-muted small">No celular: toque e segure em qualquer parte do card para arrastar.</div>
+</div>
+
+{% if associados and associados|length > 0 %}
+  <div id="ttList" class="row" data-treino-id="{{ treino.id }}">
+    {% for a in associados %}
+    <div class="col-12 col-md-4 mb-4 tt-item" data-te-id="{{ a.id }}">
+      <div class="card h-100 p-3 border-0 shadow-sm tt-card">
+
+        {% set gif = a.exercicios.gif %}
+        <div class="gif-frame mb-3">
+          {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
+            <img src="{{ gif }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
+          {% else %}
+            <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
+          {% endif %}
+        </div>
+
+        <h5 class="fw-semibold mb-3 tt-title">{{ a.exercicios.nome }}</h5>
+
+        <div class="mb-2">
+          <label class="form-label">Carga</label>
+          <input type="text" inputmode="decimal" class="form-control" data-field="carga" value="{{ a.carga or '' }}" placeholder="Ex: 20">
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Séries</label>
+          <input type="number" min="1" class="form-control" data-field="series" value="{{ a.series or '' }}" placeholder="Ex: 4">
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Repetições</label>
+          <input type="number" class="form-control" data-field="repeticoes" value="{{ a.repeticoes or '' }}" placeholder="Ex: 12">
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Comentário</label>
+          <textarea class="form-control" rows="2" data-field="comentario" placeholder="Opcional">{{ a.comentario or '' }}</textarea>
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+          <button type="button" class="btn btn-success btn-sm flex-fill tt-save">💾 Salvar</button>
+
+          <form method="POST"
+                action="{{ url_for('remover_exercicio', id=a.id) }}"
+                onsubmit="return confirm('Remover este exercício do treino?')"
+                class="flex-fill">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm w-100">🗑 Remover</button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="text-muted">Nenhum exercício associado.</p>
+{% endif %}
+
+<!-- SortableJS (touch-friendly) -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+
+<script>
+  function ttToast(msg, isError=false) {
+    let el = document.querySelector('.tt-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'tt-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1400);
+  }
+
+  async function salvarOrdem() {
+    const list = document.getElementById('ttList');
+    if (!list) return;
+
+    const treinoId = list.dataset.treinoId;
+    const ids = Array.from(list.querySelectorAll('.tt-item')).map(el => el.dataset.teId);
+
+    try {
+      const resp = await fetch(`/treino/${treinoId}/reordenar_exercicios`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': window.CSRF_TOKEN },
+        credentials: 'same-origin',
+        body: JSON.stringify({ ids })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast('Erro ao salvar ordem', true);
+        return;
+      }
+      ttToast('✅ Ordem salva');
+    } catch (e) {
+      console.error(e);
+      ttToast('Erro ao salvar ordem', true);
+    }
+  }
+
+  async function salvarCard(card) {
+    const teId = card.dataset.teId;
+
+    const carga = (card.querySelector('[data-field="carga"]')?.value || '').trim();
+    const series = (card.querySelector('[data-field="series"]')?.value || '').trim();
+    const repeticoes = (card.querySelector('[data-field="repeticoes"]')?.value || '').trim();
+    const comentario = (card.querySelector('[data-field="comentario"]')?.value || '').trim();
+
+    const btn = card.querySelector('.tt-save');
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    try {
+      const resp = await fetch(`/treino_exercicio/${teId}/atualizar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': window.CSRF_TOKEN },
+        credentials: 'same-origin',
+        body: JSON.stringify({ carga, series, repeticoes, comentario })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        console.error('Falha ao salvar:', data);
+        ttToast('Erro ao salvar', true);
+        return;
+      }
+      ttToast('✅ Salvo!');
+    } catch (e) {
+      console.error(e);
+      ttToast('Erro ao salvar', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btnSave = e.target.closest('.tt-save');
+    if (btnSave) {
+      const card = btnSave.closest('.tt-item');
+      if (card) salvarCard(card);
+    }
+  });
+
+  (function initSortable() {
+    const el = document.getElementById("ttList");
+    if (!el) return;
+
+    let isDragging = false;
+
+    Sortable.create(el, {
+      animation: 150,
+      draggable: ".tt-item",
+
+      // touch-friendly:
+      delay: 180,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 8,
+
+      onStart: function () { isDragging = true; },
+      onEnd: async function () {
+        isDragging = false;
+        await salvarOrdem();
+      }
+    });
+
+    // bloqueia clique em botões/links durante drag
+    document.addEventListener("click", function(e){
+      if (!isDragging) return;
+      const btn = e.target.closest("button, a");
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    // bloqueia menu de contexto (segurar) DENTRO da lista
+    el.addEventListener("contextmenu", function(e){
+      e.preventDefault();
+    });
+  })();
+</script>
+
+<style>
+  .gif-frame{ width:100%; }
+
+  .exercise-gif{
+    width:100%;
+    height:180px;
+    object-fit:contain;
+    background:#f3f4f6;
+    border-radius:12px;
+
+    /* ✅ ESSENCIAL: o toque NÃO fica na imagem */
+    pointer-events: none;
+
+    /* evita seleção/drag padrão */
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+
+  /* Evita seleção e menu chato no mobile */
+  #ttList, .tt-card, .tt-title {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  .sortable-chosen { opacity: .85; }
+
+  .tt-toast{
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: 10px 14px;
+    border-radius: 12px;
+    color: #fff;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease;
+    z-index: 10000;
+  }
+  .tt-toast.show{ opacity: 1; }
+</style>
+{% endblock %}

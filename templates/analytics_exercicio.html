@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-0">{{ exercicio.nome }}</h2>
+      {% if exercicio.grupo %}
+        <div class="text-muted">{{ exercicio.grupo }}</div>
+      {% endif %}
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('analytics') }}">Voltar</a>
+  </div>
+
+  {% if exercicio.gif %}
+    <div class="text-center mb-3">
+      <img src="{{ exercicio.gif }}" alt="{{ exercicio.nome }}" style="max-width: 360px; width: 100%; height: auto;">
+    </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Evolucao de carga (kg)</h5>
+      <canvas id="chartCarga"></canvas>
+      {% if not has_carga %}
+        <div class="text-muted mt-2">
+          Sem dados de carga ainda. Preencha a carga em pelo menos 1 treino.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const labels = {{ labels|tojson }};
+  const cargas = {{ cargas|tojson }};
+
+  const ctxCarga = document.getElementById("chartCarga");
+  if (ctxCarga && cargas.length > 0) {
+    new Chart(ctxCarga, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Carga (kg)",
+          data: cargas,
+          tension: 0.25
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  }
+</script>
+
+{% endblock %}
