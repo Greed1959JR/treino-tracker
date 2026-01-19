@@ -8,6 +8,13 @@
   --tt-purple: #7b2cbf;
   --tt-purple-dark: #5a189a;
 
+  /* Fundo do site (controlado por tema) */
+  --tt-body-bg: linear-gradient(135deg, #f4f6fa, #f4f6fa);
+
+  /* Superfícies */
+  --tt-surface: rgba(255,255,255,0.92);
+  --tt-surface-2: rgba(255,255,255,0.78);
+
   /* Light (padrão) */
   --tt-bg-1: #f4f6fa;
   --tt-bg-2: #f4f6fa;
@@ -22,11 +29,26 @@
 }
 
 :root[data-theme="dark"]{
+  /* Fundo roxo com textura (igual ao print) */
+  --tt-body-bg:
+    radial-gradient(1200px 600px at 18% 0%, rgba(157,78,221,0.22), transparent 60%),
+    radial-gradient(900px 500px at 82% 12%, rgba(123,44,191,0.18), transparent 55%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(0,0,0,0.18) 0px,
+      rgba(0,0,0,0.18) 46px,
+      rgba(0,0,0,0.30) 46px,
+      rgba(0,0,0,0.30) 92px
+    ),
+    linear-gradient(135deg, #2b0f52, #120821);
+
   --tt-bg-1: #2b0f52;
   --tt-bg-2: #120821;
   --tt-text: #ffffff;
   --tt-muted: #c4b5fd;
   --tt-card: rgba(28, 20, 45, 0.90);
+  --tt-surface: rgba(28, 20, 45, 0.90);
+  --tt-surface-2: rgba(20, 14, 33, 0.88);
   --tt-border: rgba(255,255,255,0.12);
   --tt-input-bg: rgba(255,255,255,0.05);
   --tt-input-border: rgba(255,255,255,0.15);
@@ -37,7 +59,7 @@
 *{ font-family: 'Poppins', sans-serif; }
 
 body{
-  background: linear-gradient(135deg, var(--tt-bg-1), var(--tt-bg-2));
+  background: var(--tt-body-bg);
   color: var(--tt-text);
 }
 
@@ -68,6 +90,35 @@ body{
 :root[data-theme="dark"] .form-select:focus{
   border-color: rgba(124,58,237,0.65) !important;
   box-shadow: 0 0 0 0.25rem var(--tt-focus-ring) !important;
+}
+
+/* Outros componentes Bootstrap que ficavam claros */
+:root[data-theme="dark"] .list-group-item,
+:root[data-theme="dark"] .modal-content,
+:root[data-theme="dark"] .dropdown-menu,
+:root[data-theme="dark"] .offcanvas,
+:root[data-theme="dark"] .accordion-item,
+:root[data-theme="dark"] .accordion-button{
+  background: var(--tt-surface) !important;
+  color: var(--tt-text) !important;
+  border-color: var(--tt-border) !important;
+}
+
+:root[data-theme="dark"] .accordion-button:not(.collapsed){
+  background: var(--tt-surface-2) !important;
+}
+
+:root[data-theme="dark"] .table{
+  color: var(--tt-text) !important;
+}
+
+:root[data-theme="dark"] .table > :not(caption) > * > *{
+  background: transparent !important;
+  border-color: var(--tt-border) !important;
+}
+
+:root[data-theme="dark"] .alert{
+  border-color: var(--tt-border) !important;
 }
 
 /* =======================
@@ -134,7 +185,7 @@ body{
   min-height: 100vh;
   background: radial-gradient(1200px 600px at 20% 0%, rgba(157,78,221,0.18), transparent 60%),
               radial-gradient(900px 500px at 80% 10%, rgba(123,44,191,0.14), transparent 55%),
-              var(--tt-bg);
+              var(--tt-body-bg);
 }
 
 .login-logo{
@@ -239,11 +290,15 @@ body{
 }
 
 .gif-frame{
-  background-color: #eef1f7;
+  background-color: var(--tt-surface-2);
   border-radius: 12px;
   padding: 10px;
   text-align: center;
   overflow: hidden;
+}
+
+:root[data-theme="dark"] .gif-frame{
+  border: 1px solid var(--tt-border);
 }
 
 .exercise-gif{
