@@ -365,6 +365,41 @@ body{
 .tt-timer-panel button{ touch-action: manipulation; }
 
 /* =======================
+   TIMER (tema escuro)
+   - o painel do timer (treino_sessao.html) usa background branco por padrão
+   - no dark mode o texto fica branco e “some” (branco no branco)
+   -> aqui forçamos o painel a usar as cores do tema
+======================= */
+
+:root[data-theme="dark"] .tt-timer-panel{
+  background: var(--tt-card) !important;
+  color: var(--tt-text) !important;
+  border: 1px solid var(--tt-border) !important;
+}
+
+:root[data-theme="dark"] .tt-timer-panel .tt-timer-time{
+  color: var(--tt-text) !important;
+}
+
+:root[data-theme="dark"] .tt-timer-panel .btn-outline-secondary{
+  color: var(--tt-text) !important;
+  border-color: var(--tt-border) !important;
+}
+
+:root[data-theme="dark"] .tt-timer-panel .btn-outline-secondary:hover{
+  background: rgba(255,255,255,0.08) !important;
+}
+
+:root[data-theme="dark"] .tt-timer-panel .btn-outline-purple{
+  color: #fff !important;
+  border-color: rgba(124,58,237,0.65) !important;
+}
+
+:root[data-theme="dark"] .tt-timer-panel .btn-outline-purple:hover{
+  background: rgba(124,58,237,0.18) !important;
+}
+
+/* =======================
    GRUPOS (tiles alinhados)
 ======================= */
 .group-grid{
