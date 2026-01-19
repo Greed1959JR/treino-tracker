@@ -15,6 +15,10 @@ from io import BytesIO
 from PIL import Image
 import requests
 import bcrypt
+import hashlib
+import base64
+import json as _json
+from datetime import timedelta
 
 
 # =========================
@@ -110,12 +114,82 @@ def _auth_signin(email: str, password: str):
     }, timeout=30)
     return r
 
+# =========================
+# Refresh de sessão (evita cair quando o JWT expira)
+# =========================
+
+def _jwt_get_exp(access_token: str) -> int | None:
+    """Extrai o campo 'exp' (epoch seconds) de um JWT sem validar assinatura.
+
+    Usado apenas para saber se precisamos renovar o token.
+    """
+    try:
+        parts = (access_token or '').split('.')
+        if len(parts) < 2:
+            return None
+        payload_b64 = parts[1]
+        # base64 urlsafe sem padding
+        padding = '=' * (-len(payload_b64) % 4)
+        payload = base64.urlsafe_b64decode(payload_b64 + padding)
+        data = _json.loads(payload.decode('utf-8'))
+        exp = data.get('exp')
+        return int(exp) if exp is not None else None
+    except Exception:
+        return None
+
+
+def _auth_refresh(refresh_token: str):
+    """Renova o access_token usando refresh_token (Supabase Auth REST).
+
+    POST /auth/v1/token?grant_type=refresh_token
+    """
+    url = f"{_SUPABASE_URL}/auth/v1/token?grant_type=refresh_token"
+    r = requests.post(url, headers=_auth_headers(), json={
+        'refresh_token': refresh_token,
+    }, timeout=30)
+    return r
+
+
+def _ensure_fresh_session_tokens():
+    """Renova tokens se estiverem perto de expirar.
+
+    - Se faltar <= 2 minutos para expirar, tenta refresh.
+    - Se falhar, limpa a sessão (força login).
+    """
+    access_token = session.get('access_token')
+    refresh_token = session.get('refresh_token')
+    if not access_token or not refresh_token:
+        return
+
+    exp = _jwt_get_exp(access_token)
+    if not exp:
+        return
+
+    now = int(datetime.now(timezone.utc).timestamp())
+    # renova se estiver para expirar nos próximos 120s
+    if exp - now > 120:
+        return
+
+    r = _auth_refresh(refresh_token)
+    if r.status_code >= 400:
+        # sessão inválida/expirada -> força login
+        session.clear()
+        return
+
+    payload = r.json() or {}
+    new_access = payload.get('access_token')
+    new_refresh = payload.get('refresh_token') or refresh_token
+    if new_access:
+        session['access_token'] = new_access
+        session['refresh_token'] = new_refresh
+
+
+
 
 def _auth_recover(email: str):
     url = f"{_SUPABASE_URL}/auth/v1/recover"
     r = requests.post(url, headers=_auth_headers(), json={"email": email}, timeout=30)
     return r
-
 
 def login_required(f):
     @wraps(f)
@@ -227,6 +301,9 @@ def _attach_supabase_client_to_request():
     - Se o usuário estiver logado, usa o access_token (JWT) e o RLS passa a valer.
     - Se não estiver logado, usa ANON (bom para login/cadastro/reset).
     """
+    # renova access_token se estiver perto de expirar
+    _ensure_fresh_session_tokens()
+
     access_token = session.get("access_token")
     g.sb = get_supabase_client(access_token)
 
@@ -546,6 +623,16 @@ def login():
     return render_template("login.html")
 
 
+
+
+def _hash_reset_token(token: str) -> str:
+    """Gera hash SHA-256 (hex) do token de reset.
+
+    Guardamos somente o hash no banco para reduzir impacto caso a tabela vaze.
+    """
+    return hashlib.sha256((token or '').encode('utf-8')).hexdigest()
+
+
 @app.route("/esqueci-senha", methods=["GET", "POST"])
 def esqueci_senha():
     """Solicita redefinição de senha.
@@ -606,16 +693,13 @@ def esqueci_senha():
             return redirect(url_for("login"))
 
         token = secrets.token_urlsafe(32)
-        expires_at = datetime.now(timezone.utc).isoformat()
 
         # expira em 30 minutos
-        expires_dt = datetime.now(timezone.utc)
-        expires_dt = expires_dt.replace(microsecond=0)
-        expires_dt = expires_dt + __import__('datetime').timedelta(minutes=30)
+        expires_dt = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(minutes=30)
 
         try:
             admin_sb.table("password_resets").insert({
-                "token": token,
+                "token": _hash_reset_token(token),
                 "user_id": user_id,
                 "expires_at": expires_dt.isoformat(),
             }).execute()
@@ -672,7 +756,7 @@ def resetar_senha():
         row = (
             admin_sb.table("password_resets")
             .select("user_id, expires_at")
-            .eq("token", token)
+            .eq("token", _hash_reset_token(token))
             .single()
             .execute()
         ).data
@@ -689,7 +773,7 @@ def resetar_senha():
 
         if not expires_at or datetime.now(timezone.utc) > expires_at:
             # apaga token expirado
-            admin_sb.table("password_resets").delete().eq("token", token).execute()
+            admin_sb.table("password_resets").delete().eq("token", _hash_reset_token(token)).execute()
             flash("Token expirado. Solicite a recuperação novamente.", "danger")
             return redirect(url_for("esqueci_senha"))
 
@@ -704,7 +788,7 @@ def resetar_senha():
             return render_template("resetar_senha.html"), 400
 
         # 3) invalida token após sucesso
-        admin_sb.table("password_resets").delete().eq("token", token).execute()
+        admin_sb.table("password_resets").delete().eq("token", _hash_reset_token(token)).execute()
 
         flash("Senha atualizada com sucesso! Faça login novamente.", "success")
         return redirect(url_for("login"))
