@@ -1543,15 +1543,31 @@ def analytics_exercicio(exercicio_id):
 @login_required
 def grupos():
     if request.method == 'POST':
-        grupos_selecionados = request.form.getlist('grupos')
-        return redirect(url_for('criar_treino_grupos', grupos=','.join(grupos_selecionados)))
+        grupos_selecionados = [g.strip() for g in request.form.getlist('grupos') if (g or "").strip()]
+        if not grupos_selecionados:
+            flash("Selecione pelo menos um grupo.", "warning")
+            return redirect(url_for("grupos"))
+        return redirect(url_for('criar_treino_grupos', grupos=",".join(grupos_selecionados)))
 
-    response = supabase.table("exercicios").select("grupo").execute()
-    grupos_unicos = list(set([e['grupo'] for e in response.data]))
+    try:
+        rows = supabase.table("exercicios").select("grupo").execute().data or []
+    except Exception as e:
+        flash(f"Erro ao carregar grupos: {e}", "danger")
+        rows = []
+
+    # remove null/vazio + normaliza pra não duplicar "Peito" e "peito"
+    mapa = {}  # key: casefold -> valor bonito
+    for r in rows:
+        g = (r.get("grupo") or "").strip()
+        if not g:
+            continue
+        key = g.casefold()
+        if key not in mapa:
+            mapa[key] = g
+
+    grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
     return render_template('grupos.html', grupos=grupos_unicos)
 
-
-    return redirect(f"/treino/{treino_id}")
 
 @app.route('/exercicio/<id>/detalhe', methods=["GET", "POST"])
 @login_required
@@ -2291,6 +2307,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
