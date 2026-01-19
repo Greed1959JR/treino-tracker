@@ -14,6 +14,7 @@
     <h2 class="text-center mb-4 text-purple fw-semibold">Bem-vindo 👋</h2>
 
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="mb-3">
         <label for="nome" class="form-label">Nome</label>
         <input type="text" class="form-control" id="nome" name="nome" required>
