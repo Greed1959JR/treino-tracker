@@ -729,20 +729,25 @@
     }
 
     let dragging = false, offsetX = 0, offsetY = 0;
+    let startX = 0, startY = 0;
+    let didMove = false;
+    const DRAG_THRESHOLD = 6; // px
 
     function start(e) {
       dragging = true;
       moved = false;
-
-      // impede a página de rolar quando começa o drag no mobile
-      if (e && e.touches && e.cancelable) e.preventDefault();
+      didMove = false;
 
       const rect = fab.getBoundingClientRect();
       const p = e.touches ? e.touches[0] : e;
 
+      startX = p.clientX;
+      startY = p.clientY;
+
       offsetX = p.clientX - rect.left;
       offsetY = p.clientY - rect.top;
 
+      // NÃO dar preventDefault aqui — isso mata o click no mobile
       fab.style.left = rect.left + "px";
       fab.style.top = rect.top + "px";
       fab.style.right = "auto";
@@ -752,12 +757,22 @@
 
     function move(e) {
       if (!dragging) return;
-      moved = true;
-
-      // impede a página de rolar enquanto arrasta o FAB
-      if (e && e.touches && e.cancelable) e.preventDefault();
 
       const p = e.touches ? e.touches[0] : e;
+      const dx = Math.abs(p.clientX - startX);
+      const dy = Math.abs(p.clientY - startY);
+
+      if (!didMove && (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD)) {
+        didMove = true;
+        moved = true;
+      }
+
+      // se ainda não virou drag, não move e não bloqueia scroll/click
+      if (!didMove) return;
+
+      // agora sim: arrastando de verdade (bloqueia scroll no mobile)
+      if (e && e.touches && e.cancelable) e.preventDefault();
+
       const x = Math.min(window.innerWidth - 56, Math.max(0, p.clientX - offsetX));
       const y = Math.min(window.innerHeight - 56, Math.max(0, p.clientY - offsetY));
 
@@ -768,11 +783,14 @@
     function end() {
       if (!dragging) return;
       dragging = false;
-      const rect = fab.getBoundingClientRect();
-      localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
-    }
 
-    fab.addEventListener("mousedown", start);
+      // só salva posição se realmente arrastou
+      if (didMove) {
+        const rect = fab.getBoundingClientRect();
+        localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
+      }
+    }
+fab.addEventListener("mousedown", start);
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", end);
 
