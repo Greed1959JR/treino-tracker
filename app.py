@@ -2262,6 +2262,12 @@ def criar_treino_grupos():
             repeticoes = None
             if reps_raw != "":
                 repeticoes = int(reps_raw)
+         
+            # SERIES
+            series_raw = (request.form.get(f"series_{ex_id}", "") or "").strip()
+            series = None
+            if series_raw != "":
+                series = int(series_raw)
 
             # COMENTÁRIO
             comentario = (request.form.get(f"comentario_{ex_id}", "") or "").strip() or None
@@ -2307,6 +2313,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
