@@ -57,15 +57,22 @@
         </label>
 
         <div class="tt-details">
-          <div class="row g-2">
-            <div class="col-6">
+         <div class="row g-2">
+            <div class="col-4">
               <label class="form-label small mb-1">Carga</label>
               <input class="form-control form-control-sm" name="carga_{{ ex.id }}" placeholder="Ex: 20">
             </div>
-            <div class="col-6">
-              <label class="form-label small mb-1">Reps</label>
-              <input class="form-control form-control-sm" type="number" name="reps_{{ ex.id }}" placeholder="Ex: 12">
+          
+            <div class="col-4">
+              <label class="form-label small mb-1">Séries</label>
+              <input class="form-control form-control-sm" type="number" name="series_{{ ex.id }}" placeholder="Ex: 3" min="1">
             </div>
+          
+            <div class="col-4">
+              <label class="form-label small mb-1">Reps</label>
+              <input class="form-control form-control-sm" type="number" name="reps_{{ ex.id }}" placeholder="Ex: 12" min="1">
+            </div>
+          
             <div class="col-12">
               <label class="form-label small mb-1">Comentário</label>
               <input class="form-control form-control-sm" name="comentario_{{ ex.id }}" placeholder="Opcional">
