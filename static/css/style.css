@@ -491,3 +491,20 @@ body{
   opacity: 1;
   transform: translateX(-50%) translateY(-6px);
 }
+
+/* =====================================================
+   FIX TIMER (dark): painel mais visível + backdrop mais forte
+   (mantém o timer junto do style.css, sem arquivos novos)
+   ===================================================== */
+:root[data-theme="dark"] .tt-timer-panel,
+:root[data-theme="dark"] #ttTimerPanel{
+  background: rgba(20, 20, 30, 0.94) !important;
+  border: 1px solid rgba(255,255,255,0.18) !important;
+  color: rgba(255,255,255,0.92) !important;
+}
+
+:root[data-theme="dark"] .tt-backdrop.show,
+:root[data-theme="dark"] #ttTimerBackdrop.show{
+  opacity: 0.55 !important;
+}
+
