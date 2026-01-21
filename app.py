@@ -637,6 +637,10 @@ def home():
         return redirect(url_for("menu"))
     return redirect(url_for("login"))
 
+@app.get("/health")
+def health():
+    return "ok", 200
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -2313,6 +2317,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
