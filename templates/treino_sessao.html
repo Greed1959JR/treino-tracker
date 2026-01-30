@@ -219,8 +219,8 @@
         body: JSON.stringify({ carga, series, repeticoes, comentario })
       });
 
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) {
+      const data = await resp.json().catch(()=>null);
+      if (!resp.ok) {
         console.error(data);
         ttToast("Erro ao salvar", true);
       } else {
@@ -251,8 +251,8 @@
         credentials: "same-origin"
       });
 
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) {
+      const data = await resp.json().catch(()=>null);
+      if (!resp.ok) {
         console.error(data);
         ttToast("Erro ao remover", true);
         btn.disabled = false;
@@ -680,14 +680,19 @@
         body: JSON.stringify({ concluido: !atual })
       });
 
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) {
+      const data = await resp.json().catch(()=>null);
+      if (!resp.ok) {
+        console.error(data);
+        ttToast("Erro ao concluir", true);
+        return;
+      }
+      if (data && data.ok === false) {
         console.error(data);
         ttToast("Erro ao concluir", true);
         return;
       }
 
-      const ok = !!data.concluido;
+      const ok = (data && ("concluido" in data)) ? !!data.concluido : !atual;
       card.dataset.concluido = ok ? "1" : "0";
       card.classList.toggle("tt-done", ok);
       btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
