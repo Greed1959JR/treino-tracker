@@ -219,8 +219,8 @@
         body: JSON.stringify({ carga, series, repeticoes, comentario })
       });
 
-      const data = await resp.json().catch(()=>null);
-      if (!resp.ok) {
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
         console.error(data);
         ttToast("Erro ao salvar", true);
       } else {
@@ -251,8 +251,8 @@
         credentials: "same-origin"
       });
 
-      const data = await resp.json().catch(()=>null);
-      if (!resp.ok) {
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
         console.error(data);
         ttToast("Erro ao remover", true);
         btn.disabled = false;
@@ -635,13 +635,27 @@
     const sxe = card.dataset.sxe;
     const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
       method: "POST",
-        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
+      headers: {
+        "Content-Type":"application/json",
+        "X-Requested-With":"XMLHttpRequest",
+        "X-CSRF-Token": window.CSRF_TOKEN
+      },
       credentials: "same-origin",
       body: JSON.stringify({ concluido })
     });
-    const data = await resp.json().catch(()=>({}));
-    if (!resp.ok || !data.ok) throw new Error('concluir_failed');
-    const ok = !!data.concluido;
+
+    // Algumas rotas retornam 200 sem JSON (ou HTML). Isso NÃO deve virar erro no front.
+    let data = null;
+    try { data = await resp.clone().json(); } catch (_) { /* vazio/HTML */ }
+
+    if (!resp.ok) throw new Error('concluir_failed');
+
+    // Se veio JSON e explicitamente ok:false, aí sim é erro.
+    if (data && data.ok === false) throw new Error('concluir_failed');
+
+    // Se não veio JSON, assume que deu certo (estado pedido).
+    const ok = (data && typeof data.concluido !== "undefined") ? !!data.concluido : !!concluido;
+
     card.dataset.concluido = ok ? "1" : "0";
     card.classList.toggle("tt-done", ok);
     const btn = card.querySelector('.tt-concluir');
@@ -680,19 +694,14 @@
         body: JSON.stringify({ concluido: !atual })
       });
 
-      const data = await resp.json().catch(()=>null);
-      if (!resp.ok) {
-        console.error(data);
-        ttToast("Erro ao concluir", true);
-        return;
-      }
-      if (data && data.ok === false) {
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
         console.error(data);
         ttToast("Erro ao concluir", true);
         return;
       }
 
-      const ok = (data && ("concluido" in data)) ? !!data.concluido : !atual;
+      const ok = !!data.concluido;
       card.dataset.concluido = ok ? "1" : "0";
       card.classList.toggle("tt-done", ok);
       btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
