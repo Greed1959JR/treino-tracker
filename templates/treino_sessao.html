@@ -681,18 +681,20 @@
     if (!btn) return;
 
     const card = btn.closest("[data-sxe]");
-    const sxe = card.dataset.sxe;
     const atual = card.dataset.concluido === "1";
 
     btn.disabled = true;
 
     try {
-      const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
-        method: "POST",
-        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
-        credentials: "same-origin",
-        body: JSON.stringify({ concluido: !atual })
-      });
+      const ok = await setConcluido(card, !atual);
+      ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
+    } catch (err) {
+      console.error(err);
+      ttToast("Erro ao concluir", true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
       const data = await resp.json().catch(()=>({}));
       if (!resp.ok || !data.ok) {
