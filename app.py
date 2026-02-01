@@ -927,11 +927,7 @@ def concluir_sessao_exercicio(sxe_id):
         desejado = payload.get("concluido", None)
 
         # Busca estado atual (pra toggle / confirmação)
-        cur = supabase.table("treino_sessao_exercicios")             
-        .select("concluido")             
-        .eq("id", sxe_id)             
-        .limit(1)             
-        .execute()
+        cur = supabase.table("treino_sessao_exercicios")             .select("concluido")             .eq("id", sxe_id)             .limit(1)             .execute()
 
         atual = False
         if getattr(cur, "data", None) and len(cur.data) > 0:
@@ -939,10 +935,7 @@ def concluir_sessao_exercicio(sxe_id):
 
         novo = (not atual) if desejado is None else bool(desejado)
 
-        supabase.table("treino_sessao_exercicios")             
-        .update({"concluido": novo})             
-        .eq("id", sxe_id)             
-        .execute()
+        supabase.table("treino_sessao_exercicios")             .update({"concluido": novo})             .eq("id", sxe_id)             .execute()
 
         return jsonify({"ok": True, "concluido": novo}), 200
 
@@ -961,11 +954,7 @@ def concluir_sessao_serie(serie_id):
         payload = request.get_json(silent=True) or {}
         desejado = payload.get("concluida", None)
 
-        cur = supabase.table("treino_sessao_series")             
-        .select("concluida")             
-        .eq("id", serie_id)             
-        .limit(1)             
-        .execute()
+        cur = supabase.table("treino_sessao_series")             .select("concluida")             .eq("id", serie_id)             .limit(1)             .execute()
 
         atual = False
         if getattr(cur, "data", None) and len(cur.data) > 0:
@@ -973,15 +962,13 @@ def concluir_sessao_serie(serie_id):
 
         novo = (not atual) if desejado is None else bool(desejado)
 
-        supabase.table("treino_sessao_series")             
-        .update({"concluida": novo})             
-        .eq("id", serie_id)             
-        .execute()
+        supabase.table("treino_sessao_series")             .update({"concluida": novo})             .eq("id", serie_id)             .execute()
 
         return jsonify({"ok": True, "concluida": novo}), 200
 
     except Exception as e:
         return jsonify({"ok": False, "error": "Falha ao concluir série"}), 500
+
 
 
 @app.route("/treino_exercicio/<id>/remover", methods=["POST"])
@@ -2374,6 +2361,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
