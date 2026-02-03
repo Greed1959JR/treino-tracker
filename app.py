@@ -1058,34 +1058,6 @@ def atualizar_treino_exercicio(te_id):
 
     return jsonify({"ok": True})
 
-@app.post("/sessao_exercicio/<sxe_id>/concluir")
-def concluir_sessao_exercicio(sxe_id):
-    """Marca/desmarca um exercício da sessão como concluído.
-    Espera JSON: {"concluido": true/false} (se não vier, faz toggle).
-    Retorna JSON: {ok:true, concluido:true/false}
-    """
-    try:
-        payload = request.get_json(silent=True) or {}
-        desejado = payload.get("concluido", None)
-
-        # Busca estado atual (pra toggle / confirmação)
-        cur = supabase.table("treino_sessao_exercicios")             .select("concluido")             .eq("id", sxe_id)             .limit(1)             .execute()
-
-        atual = False
-        if getattr(cur, "data", None) and len(cur.data) > 0:
-            atual = bool(cur.data[0].get("concluido", False))
-
-        novo = (not atual) if desejado is None else bool(desejado)
-
-        supabase.table("treino_sessao_exercicios")             .update({"concluido": novo})             .eq("id", sxe_id)             .execute()
-
-        return jsonify({"ok": True, "concluido": novo}), 200
-
-    except Exception as e:
-        # Opcional: print(e) para ver no log do Render
-        return jsonify({"ok": False, "error": "Falha ao concluir exercício"}), 500
-
-
 @app.post("/sessao_serie/<serie_id>/concluir")
 def concluir_sessao_serie(serie_id):
     """Marca/desmarca uma série como concluída.
