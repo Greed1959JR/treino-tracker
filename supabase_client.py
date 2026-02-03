@@ -1,5 +1,6 @@
 import os
-from typing import Optional
+import time
+from typing import Optional, Tuple, Dict
 
 from supabase import create_client, Client
 
@@ -25,8 +26,58 @@ def _pick_key(use_service_role: bool) -> str:
     return SUPABASE_ANON_KEY or SUPABASE_KEY_FALLBACK
 
 
+# =========================
+# Client cache
+# =========================
+# Criar um client do supabase a cada request pode custar caro (TLS + pool HTTP).
+# Como o app usa RLS via JWT, a forma segura de reaproveitar conexões é:
+# - manter um client por (use_service_role, access_token/anon)
+# - aplicar .postgrest.auth(token) no client correspondente
+#
+# OBS: em ambientes multi-worker (gunicorn), este cache é por worker-process.
+# =========================
+_CLIENT_CACHE: Dict[Tuple[bool, str], Tuple[Client, float]] = {}
+_CACHE_MAX = int(os.getenv("SUPABASE_CLIENT_CACHE_MAX", "32"))
+_CACHE_TTL_SECONDS = int(os.getenv("SUPABASE_CLIENT_CACHE_TTL", "3600"))  # 1h
+
+
+def _cache_get(key: Tuple[bool, str]) -> Optional[Client]:
+    now = time.time()
+    item = _CLIENT_CACHE.get(key)
+    if not item:
+        return None
+    client, ts = item
+    if (now - ts) > _CACHE_TTL_SECONDS:
+        # expira
+        try:
+            _CLIENT_CACHE.pop(key, None)
+        except Exception:
+            pass
+        return None
+    # refresh LRU timestamp
+    _CLIENT_CACHE[key] = (client, now)
+    return client
+
+
+def _cache_put(key: Tuple[bool, str], client: Client) -> None:
+    now = time.time()
+    _CLIENT_CACHE[key] = (client, now)
+
+    # Evict LRU se passar do limite
+    if len(_CLIENT_CACHE) <= _CACHE_MAX:
+        return
+    # remove o mais antigo
+    oldest_key = None
+    oldest_ts = float("inf")
+    for k, (_, ts) in _CLIENT_CACHE.items():
+        if ts < oldest_ts:
+            oldest_key, oldest_ts = k, ts
+    if oldest_key is not None:
+        _CLIENT_CACHE.pop(oldest_key, None)
+
+
 def get_supabase_client(access_token: Optional[str] = None, *, use_service_role: bool = False) -> Client:
-    """Retorna um client do Supabase.
+    """Retorna um client do Supabase (com cache por token).
 
     - Sem access_token: client anon (publico).
     - Com access_token: autentica o PostgREST com o JWT do usuario (RLS passa a valer).
@@ -36,28 +87,37 @@ def get_supabase_client(access_token: Optional[str] = None, *, use_service_role:
     Algumas versoes do supabase-py nao aceitam `headers=` em create_client.
     Por isso, aplicamos o JWT usando `client.postgrest.auth(token)` quando disponivel.
     """
-
     key = _pick_key(use_service_role)
-    client: Client = create_client(SUPABASE_URL, key)
 
+    token_key = access_token or "__anon__"
+    cache_key = (use_service_role, token_key)
+
+    client = _cache_get(cache_key)
+    if client is None:
+        client = create_client(SUPABASE_URL, key)
+        # aplica auth se necessário
+        if access_token:
+            try:
+                client.postgrest.auth(access_token)
+            except Exception:
+                try:
+                    pg = getattr(client, "postgrest", None)
+                    if pg and hasattr(pg, "session"):
+                        pg.session.headers.update({"Authorization": f"Bearer {access_token}"})
+                except Exception:
+                    pass
+        _cache_put(cache_key, client)
+        return client
+
+    # garante que o token está aplicado (barato e seguro)
     if access_token:
-        # Para RLS funcionar, precisamos que o PostgREST envie Authorization: Bearer <jwt>
         try:
-            # supabase-py v1/v2
             client.postgrest.auth(access_token)
         except Exception:
-            # Fallback bem defensivo: tenta setar headers diretamente se existir
             try:
                 pg = getattr(client, "postgrest", None)
-                if pg is not None and hasattr(pg, "headers"):
-                    pg.headers["Authorization"] = f"Bearer {access_token}"
+                if pg and hasattr(pg, "session"):
+                    pg.session.headers.update({"Authorization": f"Bearer {access_token}"})
             except Exception:
-                # Se nao conseguir setar, deixe falhar em runtime na query (melhor do que crashar aqui)
                 pass
-
     return client
-
-
-def get_service_client() -> Client:
-    """Client com service_role (bypassa RLS)."""
-    return get_supabase_client(use_service_role=True)
