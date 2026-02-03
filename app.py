@@ -424,22 +424,24 @@ _GRUPOS_CACHE = {"data": None, "ts": 0.0}
 GRUPOS_CACHE_TTL = int(os.getenv("GRUPOS_CACHE_TTL", "3600"))  # 1h
 
 def _get_grupos_cached():
+    """Lista de grupos musculares (nome) com cache.
+
+    Fonte da verdade: tabela public.grupos_musculares.
+    """
     now = datetime.now(timezone.utc).timestamp()
     if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
         return _GRUPOS_CACHE["data"]
 
-    rows = supabase.table("exercicios").select("grupo").execute().data or []
+    rows = (
+        supabase
+        .table("grupos_musculares")
+        .select("nome")
+        .order("nome")
+        .execute()
+        .data
+    ) or []
 
-    mapa = {}  # key: casefold -> valor bonito
-    for r in rows:
-        g = (r.get("grupo") or "").strip()
-        if not g:
-            continue
-        key = g.casefold()
-        if key not in mapa:
-            mapa[key] = g
-
-    grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
+    grupos_unicos = [r["nome"] for r in rows if r.get("nome")]
     _GRUPOS_CACHE["data"] = grupos_unicos
     _GRUPOS_CACHE["ts"] = now
     return grupos_unicos
@@ -480,7 +482,25 @@ def _get_treinos_usuario_cached(usuario_id: str):
     _TREINOS_CACHE["ts"][usuario_id] = now
     return rows
 
-def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, grupo"):
+def _normalize_exercicio_row(row: dict) -> dict:
+    """Normaliza um registro de exercício para manter compatibilidade com templates.
+
+    O banco usa FK (exercicios.grupo_id -> grupos_musculares.id).
+    Para não quebrar o front legado, expomos também row['grupo'] como o nome do grupo.
+    """
+    if not isinstance(row, dict):
+        return row
+    gm = row.get("grupos_musculares") or {}
+    # garante campo 'grupo' (string) para templates/JS existentes
+    if not row.get("grupo") and isinstance(gm, dict):
+        row["grupo"] = gm.get("nome")
+    return row
+
+
+def _get_exercicios_by_ids_cached(
+    ids: list[str],
+    cols: str = "id, nome, gif, grupo_id, grupos_musculares!grupo_id(nome)",
+):
     """Busca exercícios por IDs com cache em memória (TTL)."""
     now = datetime.now(timezone.utc).timestamp()
     # invalida TTL
@@ -496,6 +516,7 @@ def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, gr
     if missing:
         rows = (supabase.table("exercicios").select(cols).in_("id", missing).execute().data) or []
         for r in rows:
+            r = _normalize_exercicio_row(r)
             _EX_CACHE["by_id"][r["id"]] = r
 
     return {i: _EX_CACHE["by_id"].get(i) for i in ids}
@@ -964,6 +985,9 @@ def esqueci_senha():
         expires_dt = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(minutes=30)
 
         try:
+            # invalida tokens anteriores (evita múltiplos links válidos)
+            admin_sb.table("password_resets").delete().eq("user_id", user_id).execute()
+
             admin_sb.table("password_resets").insert({
                 "token": _hash_reset_token(token),
                 "user_id": user_id,
@@ -1192,7 +1216,7 @@ def exportar_treino_pdf(treino_id):
     itens = (
         supabase
         .table("treinos_exercicios")
-        .select("carga,repeticoes,comentario, exercicios!fk_exercicio(nome,grupo,gif)")
+        .select("carga,repeticoes,comentario, exercicios!fk_exercicio(nome,gif,grupo_id,grupos_musculares!grupo_id(nome))")
         .eq("treino_id", treino_id)
         .execute()
         .data
@@ -1669,7 +1693,7 @@ def analytics_exercicio(exercicio_id):
         return redirect(url_for("login"))
 
     # 1) Busca dados do exercício (nome/gif/grupo)
-    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif").eq("id", exercicio_id).limit(1).execute()
+    ex_res = supabase.table("exercicios").select("id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome)").eq("id", exercicio_id).limit(1).execute()
     if not ex_res.data:
         abort(404)
     exercicio = ex_res.data[0]
@@ -1966,13 +1990,31 @@ def adicionar_exercicios_treino(treino_id):
 
     grupo = (request.args.get("grupo") or "").strip()
 
-    q = supabase.table("exercicios").select("*").order("nome")
+    # Catálogo de exercícios com join do grupo (FK)
+    q = supabase.table("exercicios").select(
+        "id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome)"
+    ).order("nome")
+
     if grupo:
-        q = q.eq("grupo", grupo)
+        # filtro por nome do grupo (mantém compatibilidade com querystring antiga)
+        gm = (
+            supabase.table("grupos_musculares")
+            .select("id")
+            .eq("nome", grupo)
+            .limit(1)
+            .execute()
+            .data
+        ) or []
+        if gm:
+            q = q.eq("grupo_id", gm[0]["id"])
+        else:
+            # grupo inválido -> resultado vazio
+            q = q.eq("id", "__none__")
 
     exercicios = q.execute().data or []
-    grupos = supabase.table("exercicios").select("grupo").execute().data or []
-    grupos = sorted(list({g["grupo"] for g in grupos if g.get("grupo")}))
+    exercicios = [_normalize_exercicio_row(e) for e in exercicios]
+
+    grupos = _get_grupos_cached()
 
     treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
 
@@ -2061,8 +2103,24 @@ def vincular_exercicio():
 @app.route('/exercicios/<grupo>')
 @login_required
 def exercicios_por_grupo(grupo):
-    response = supabase.table("exercicios").select("*").eq("grupo", grupo).execute()
-    exs = response.data
+    # rota mantém o 'nome' do grupo por compatibilidade
+    gm = (
+        supabase.table("grupos_musculares")
+        .select("id,nome")
+        .eq("nome", grupo)
+        .limit(1)
+        .execute()
+        .data
+    ) or []
+    if not gm:
+        abort(404)
+    grupo_id = gm[0]["id"]
+
+    response = supabase.table("exercicios").select(
+        "id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome)"
+    ).eq("grupo_id", grupo_id).order("nome").execute()
+
+    exs = [_normalize_exercicio_row(e) for e in (response.data or [])]
     return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
 
 
@@ -2128,7 +2186,7 @@ def treino_detalhado(id):
     # Otimizacao: pega os exercicios associados + dados do exercicio em UMA query (evita N+1)
     associados = (
         supabase.table("treinos_exercicios")
-        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(id, nome, gif, grupo)")
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome))")
         .eq("treino_id", id)
         .order("ordem")
         .execute()
@@ -2143,6 +2201,7 @@ def treino_detalhado(id):
             ex = ex[0] if ex else {}
         if ex is None:
             ex = {}
+        ex = _normalize_exercicio_row(ex)
 
         detalhes.append({
             "id": a.get("id"),
@@ -2173,7 +2232,7 @@ def editar_treino(id):
 
     # ✅ força o relacionamento certo (evita PGRST201)
     associados = supabase.table("treinos_exercicios") \
-        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(nome, gif, grupo)") \
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicios!fk_exercicio(nome,gif,grupo_id,grupos_musculares!grupo_id(nome))") \
         .eq("treino_id", id) \
         .order("ordem") \
         .execute().data or []
@@ -2185,6 +2244,7 @@ def editar_treino(id):
             a["exercicios"] = ex[0] if ex else {}
         elif ex is None:
             a["exercicios"] = {}
+        a["exercicios"] = _normalize_exercicio_row(a["exercicios"])
 
     return render_template("editar_treino.html", treino=treino, associados=associados)
 
@@ -2345,7 +2405,7 @@ def historico_detalhe(sessao_id):
 
     treino = supabase.table("treinos")         .select("*")         .eq("id", sessao["treino_id"])         .single()         .execute().data
 
-    itens = supabase.table("treino_sessao_exercicios")         .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)")         .eq("sessao_id", sessao_id)         .order("ordem")         .execute().data or []
+    itens = supabase.table("treino_sessao_exercicios")         .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo_id, grupos_musculares!grupo_id(nome))")         .eq("sessao_id", sessao_id)         .order("ordem")         .execute().data or []
 
     # ✅ Normaliza "exercicios" pra sempre ser um dict
     for it in itens:
@@ -2442,10 +2502,14 @@ def criar_treino():
         return redirect(url_for("ver_treinos"))
 
     # ===== GET =====
-    exercicios = supabase.table("exercicios") \
-        .select("*") \
-        .order("nome") \
-        .execute().data
+    exercicios = (
+        supabase.table("exercicios")
+        .select("id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome)")
+        .order("nome")
+        .execute()
+        .data
+    ) or []
+    exercicios = [_normalize_exercicio_row(e) for e in exercicios]
 
     return render_template(
         "criar_treino.html",
@@ -2499,11 +2563,25 @@ def criar_treino_grupos():
     grupos_param = request.args.get("grupos", "")
     grupos = [g.strip() for g in grupos_param.split(",") if g.strip()]
 
-    exercicios = supabase.table("exercicios") \
-        .select("*") \
-        .in_("grupo", grupos) \
-        .execute() \
+    # filtra pelo NOME do grupo (compatibilidade); resolve ids e filtra por grupo_id
+    gm_rows = (
+        supabase.table("grupos_musculares")
+        .select("id,nome")
+        .in_("nome", grupos)
+        .execute()
         .data
+    ) or []
+    grupo_ids = [r["id"] for r in gm_rows if r.get("id")]
+
+    exercicios = (
+        supabase.table("exercicios")
+        .select("id,nome,gif,grupo_id,grupos_musculares!grupo_id(nome)")
+        .in_("grupo_id", grupo_ids if grupo_ids else ["__none__"])
+        .order("nome")
+        .execute()
+        .data
+    ) or []
+    exercicios = [_normalize_exercicio_row(e) for e in exercicios]
 
     return render_template(
         "criar_treino_grupos.html",
