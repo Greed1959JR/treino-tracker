@@ -414,6 +414,72 @@ def jinja_dt_br(value):
 _EX_CACHE = {"by_id": {}, "ts": 0.0}
 EXERCICIO_CACHE_TTL = int(os.getenv("EXERCICIO_CACHE_TTL", "600"))  # 10 min
 
+# Cache leve por usuário (listas que mudam pouco, mas são lidas o tempo todo)
+# - Ajuda principalmente em navegação SSR (troca de páginas)
+_TREINOS_CACHE: dict[str, dict] = {"by_user": {}, "ts": {}}
+TREINOS_CACHE_TTL = int(os.getenv("TREINOS_CACHE_TTL", "20"))  # segundos
+
+# Cache global de grupos musculares (derivado do catálogo de exercícios)
+_GRUPOS_CACHE = {"data": None, "ts": 0.0}
+GRUPOS_CACHE_TTL = int(os.getenv("GRUPOS_CACHE_TTL", "3600"))  # 1h
+
+def _get_grupos_cached():
+    now = datetime.now(timezone.utc).timestamp()
+    if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
+        return _GRUPOS_CACHE["data"]
+
+    rows = supabase.table("exercicios").select("grupo").execute().data or []
+
+    mapa = {}  # key: casefold -> valor bonito
+    for r in rows:
+        g = (r.get("grupo") or "").strip()
+        if not g:
+            continue
+        key = g.casefold()
+        if key not in mapa:
+            mapa[key] = g
+
+    grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
+    _GRUPOS_CACHE["data"] = grupos_unicos
+    _GRUPOS_CACHE["ts"] = now
+    return grupos_unicos
+
+def _invalidate_treinos_cache(usuario_id: str | None = None) -> None:
+    """Invalida cache de treinos (por usuário)."""
+    try:
+        if usuario_id:
+            _TREINOS_CACHE["by_user"].pop(usuario_id, None)
+            _TREINOS_CACHE["ts"].pop(usuario_id, None)
+        else:
+            _TREINOS_CACHE["by_user"].clear()
+            _TREINOS_CACHE["ts"].clear()
+    except Exception:
+        pass
+
+def _get_treinos_usuario_cached(usuario_id: str):
+    """Lista de treinos do usuário com TTL em memória."""
+    now = datetime.now(timezone.utc).timestamp()
+    ts = (_TREINOS_CACHE.get("ts") or {}).get(usuario_id, 0.0)
+    if (now - ts) <= TREINOS_CACHE_TTL:
+        cached = (_TREINOS_CACHE.get("by_user") or {}).get(usuario_id)
+        if cached is not None:
+            return cached
+
+    rows = (
+        supabase.table("treinos")
+        .select("*")
+        .eq("usuario_id", usuario_id)
+        .execute()
+        .data
+    ) or []
+
+    # Ordena pelo campo ordem (None vai pro final)
+    rows.sort(key=lambda t: (t.get("ordem") is None, t.get("ordem") if t.get("ordem") is not None else 10**9))
+
+    _TREINOS_CACHE["by_user"][usuario_id] = rows
+    _TREINOS_CACHE["ts"][usuario_id] = now
+    return rows
+
 def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, grupo"):
     """Busca exercícios por IDs com cache em memória (TTL)."""
     now = datetime.now(timezone.utc).timestamp()
@@ -1723,22 +1789,11 @@ def grupos():
         return redirect(url_for('criar_treino_grupos', grupos=",".join(grupos_selecionados)))
 
     try:
-        rows = supabase.table("exercicios").select("grupo").execute().data or []
+        grupos_unicos = _get_grupos_cached()
     except Exception as e:
         flash(f"Erro ao carregar grupos: {e}", "danger")
-        rows = []
+        grupos_unicos = []
 
-    # remove null/vazio + normaliza pra não duplicar "Peito" e "peito"
-    mapa = {}  # key: casefold -> valor bonito
-    for r in rows:
-        g = (r.get("grupo") or "").strip()
-        if not g:
-            continue
-        key = g.casefold()
-        if key not in mapa:
-            mapa[key] = g
-
-    grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
     return render_template('grupos.html', grupos=grupos_unicos)
 
 
@@ -2014,16 +2069,8 @@ def exercicios_por_grupo(grupo):
 @app.route('/ver_treinos')
 @login_required
 def ver_treinos():
-    response = supabase.table("treinos") \
-        .select("*") \
-        .eq("usuario_id", session["usuario_id"]) \
-        .execute()
-
-    treinos = response.data or []
-
-    # Ordena pelo campo ordem (None vai pro final)
-    treinos.sort(key=lambda t: (t.get("ordem") is None, t.get("ordem") if t.get("ordem") is not None else 10**9))
-
+    usuario_id = session["usuario_id"]
+    treinos = _get_treinos_usuario_cached(usuario_id)
     return render_template('ver_treinos.html', treinos=treinos)
 
 @app.route("/treinos/reordenar", methods=["POST"])
@@ -2051,6 +2098,9 @@ def reordenar_treinos():
     for idx, tid in enumerate(ordem_ids, start=1):
         supabase.table("treinos").update({"ordem": idx}).eq("id", tid).execute()
 
+    # invalida cache do usuário para refletir a nova ordem imediatamente
+    _invalidate_treinos_cache(usuario_id)
+
     return jsonify({"ok": True})
 
 
@@ -2059,8 +2109,10 @@ def reordenar_treinos():
 @login_required
 def excluir_treino(id):
     assert_treino_owner(id)  # 🔒 valida dono primeiro
+    usuario_id = session.get("usuario_id")
     supabase.table("treinos_exercicios").delete().eq("treino_id", id).execute()
     supabase.table("treinos").delete().eq("id", id).execute()
+    _invalidate_treinos_cache(usuario_id)
     return redirect(url_for('ver_treinos'))
 
 
@@ -2383,6 +2435,8 @@ def criar_treino():
                 "treino_id": treino["id"],
                 "exercicio_id": exercicio_id
             }).execute()
+
+        _invalidate_treinos_cache(session.get("usuario_id"))
 
         flash("Treino criado com sucesso!", "success")
         return redirect(url_for("ver_treinos"))
