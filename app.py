@@ -7,6 +7,7 @@ import secrets
 import re
 from functools import wraps
 from flask_session import Session
+from flask_compress import Compress
 import unicodedata
 from werkzeug.local import LocalProxy
 
@@ -318,6 +319,10 @@ if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
 
 Session(app)
 
+# Habilita compressão gzip/br (reduz tempo de transferência do HTML)
+Compress(app)
+
+
 # =========================
 # Sessao server-side + CSRF
 # - Evita gravar tokens (JWT/refresh) no cookie do browser
@@ -401,6 +406,34 @@ def _dt_br(value) -> str:
 @app.template_filter("dt_br")
 def jinja_dt_br(value):
     return _dt_br(value)
+
+# =========================
+# Cache simples em memória (por processo)
+# - Ajuda a reduzir latência de rede para dados quase estáticos (catálogo de exercícios).
+# =========================
+_EX_CACHE = {"by_id": {}, "ts": 0.0}
+EXERCICIO_CACHE_TTL = int(os.getenv("EXERCICIO_CACHE_TTL", "600"))  # 10 min
+
+def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, grupo"):
+    """Busca exercícios por IDs com cache em memória (TTL)."""
+    now = datetime.now(timezone.utc).timestamp()
+    # invalida TTL
+    if now - _EX_CACHE.get("ts", 0.0) > EXERCICIO_CACHE_TTL:
+        _EX_CACHE["by_id"] = {}
+        _EX_CACHE["ts"] = now
+
+    ids = [i for i in (ids or []) if i]
+    if not ids:
+        return {}
+
+    missing = [i for i in ids if i not in _EX_CACHE["by_id"]]
+    if missing:
+        rows = (supabase.table("exercicios").select(cols).in_("id", missing).execute().data) or []
+        for r in rows:
+            _EX_CACHE["by_id"][r["id"]] = r
+
+    return {i: _EX_CACHE["by_id"].get(i) for i in ids}
+
 
 
 # =========================
@@ -536,6 +569,110 @@ def _parse_float_or_none(v: str):
         return None
 
 
+def _get_last_execs_for_exercicios(usuario_id: str, exercicio_ids: list[str], *, per_ex_buffer: int = 25) -> dict:
+    """Retorna um dict {exercicio_id: {carga, series, repeticoes, comentario}} com o último registro por exercício.
+
+    Motivação: evitar N+1 em iniciar_treino (um request por exercício).
+    Estratégia:
+      - busca execuções recentes para todos os exercicios (buffer)
+      - filtra no Python garantindo: usuário = usuario_id e sessão finalizada
+      - pega o primeiro (mais recente) por exercício
+
+    Observação:
+      - O embed treino_sessoes(usuario_id, finalizado_em) costuma funcionar bem.
+      - Se o embed não vier (caso raro), fazemos fallback via lista de sessões finalizadas.
+    """
+    ids = [x for x in (exercicio_ids or []) if x]
+    if not ids:
+        return {}
+
+    # Limite total razoável: buffer por exercício, com teto
+    limit_total = min(max(len(ids) * per_ex_buffer, 50), 2000)
+
+    try:
+        resp = (
+            supabase.table("treino_sessao_exercicios")
+            .select("exercicio_id, carga, series, repeticoes, comentario, criado_em, treino_sessoes(usuario_id, finalizado_em)")
+            .in_("exercicio_id", ids)
+            .order("criado_em", desc=True)
+            .limit(limit_total)
+            .execute()
+        )
+        rows = (resp.data or []) if resp else []
+    except Exception:
+        rows = []
+
+    out = {}
+    missing_rel = False
+
+    for row in rows:
+        ex_id = row.get("exercicio_id")
+        if not ex_id or ex_id in out:
+            continue
+        ts = row.get("treino_sessoes")
+        if ts is None:
+            missing_rel = True
+            continue
+        # ts pode vir dict ou list dependendo do supabase-py
+        if isinstance(ts, list):
+            ts = ts[0] if ts else {}
+        if (ts or {}).get("usuario_id") != usuario_id:
+            continue
+        if (ts or {}).get("finalizado_em") in (None, ""):
+            continue
+        out[ex_id] = {
+            "carga": row.get("carga"),
+            "series": row.get("series"),
+            "repeticoes": row.get("repeticoes"),
+            "comentario": row.get("comentario"),
+        }
+
+    if out or not missing_rel:
+        return out
+
+    # Fallback: pega ids de sessões finalizadas do usuário e filtra por IN(sessao_id)
+    try:
+        sess_ids = (
+            supabase.table("treino_sessoes")
+            .select("id")
+            .eq("usuario_id", usuario_id)
+            .not_.is_("finalizado_em", "null")
+            .order("finalizado_em", desc=True)
+            .limit(300)
+            .execute()
+            .data
+            or []
+        )
+        ids_s = [s["id"] for s in sess_ids if s.get("id")]
+        if not ids_s:
+            return {}
+        resp2 = (
+            supabase.table("treino_sessao_exercicios")
+            .select("exercicio_id, carga, series, repeticoes, comentario, criado_em")
+            .in_("exercicio_id", ids)
+            .in_("sessao_id", ids_s)
+            .order("criado_em", desc=True)
+            .limit(limit_total)
+            .execute()
+        )
+        rows2 = (resp2.data or []) if resp2 else []
+        for row in rows2:
+            ex_id = row.get("exercicio_id")
+            if not ex_id or ex_id in out:
+                continue
+            out[ex_id] = {
+                "carga": row.get("carga"),
+                "series": row.get("series"),
+                "repeticoes": row.get("repeticoes"),
+                "comentario": row.get("comentario"),
+            }
+    except Exception:
+        pass
+
+    return out
+
+
+
 def _parse_int_or_none(v: str):
     v = (v or "").strip()
     if v == "":
@@ -636,6 +773,11 @@ def home():
     if "usuario_id" in session:   # ou o nome real da sua chave na session
         return redirect(url_for("menu"))
     return redirect(url_for("login"))
+
+
+@app.route("/health")
+def health():
+    return "ok", 200
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1180,9 +1322,14 @@ def iniciar_treino(treino_id):
     # 4) Cria itens da sessão com a última carga (idempotente via UPSERT)
     #    - se o usuário clicar 2x em "Iniciar" ou ocorrer retry de rede, não duplica
     inserts = []
+
+    # Otimização: busca o "último registro" de todos os exercícios em UMA query (evita N+1).
+    ex_ids = [a.get("exercicio_id") for a in associados if a.get("exercicio_id")]
+    last_map = _get_last_execs_for_exercicios(usuario_id, ex_ids)
+
     for idx, a in enumerate(associados, start=1):
         ex_id = a["exercicio_id"]
-        ultimo = _get_last_exec_for_exercicio(usuario_id, ex_id)
+        ultimo = last_map.get(ex_id)
 
         # última carga do histórico (apenas finalizadas)
         ultima_carga = (ultimo.get("carga") if ultimo else None)
@@ -2053,15 +2200,7 @@ def treino_em_andamento(sessao_id):
     ex_map = {}
 
     if exercicio_ids:
-        exercicios = (
-            supabase
-            .table("exercicios")
-            .select("id, nome, gif, grupo")
-            .in_("id", exercicio_ids)
-            .execute()
-            .data
-        ) or []
-        ex_map = {e["id"]: e for e in exercicios}
+        ex_map = _get_exercicios_by_ids_cached(exercicio_ids, cols="id, nome, gif, grupo")
 
     # 4) Junta tudo pra renderizar no template
     for i in itens:
