@@ -3,17 +3,12 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from supabase_client import get_supabase_client
 import os
-import logging
-import uuid
 import secrets
 import re
 from functools import wraps
-from flask_session import Session
 from flask_compress import Compress
-from redis import Redis
 import unicodedata
 from werkzeug.local import LocalProxy
-from werkzeug.middleware.proxy_fix import ProxyFix
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -301,74 +296,30 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 app = Flask(__name__)
 
 # =========================
-# Produção no Render: respeitar headers de proxy (HTTPS, host)
+# Configuracao de sessao/seguranca
 # =========================
-# Render (e outros PaaS) ficam atrás de proxy reverso.
-# Sem ProxyFix o Flask pode interpretar a requisição como HTTP e gerar cookies inconsistentes.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+# NUNCA deixe secret_key hardcoded em producao.
+# Configure FLASK_SECRET_KEY no Render/GitHub secrets.
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true") and not app.secret_key:
+    raise RuntimeError("FLASK_SECRET_KEY nao configurada em producao")
+if not app.secret_key:
+    app.secret_key = os.urandom(32)
+from datetime import timedelta
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
-# =========================
-# Configuração de sessão / segurança
-# =========================
-def _env_bool(name: str, default: bool = False) -> bool:
-    v = os.getenv(name)
-    if v is None:
-        return default
-    return str(v).strip().lower() in ("1", "true", "t", "yes", "y", "on")
-
-_in_render = _env_bool("RENDER", False) or bool(os.getenv("RENDER_EXTERNAL_URL"))
-_in_prod = _env_bool("FLASK_PRODUCTION", False) or (os.getenv("FLASK_ENV") == "production") or _in_render
-
-_secret = (os.getenv("FLASK_SECRET_KEY") or "").strip()
-if _in_prod and not _secret:
-    raise RuntimeError("FLASK_SECRET_KEY não configurada no ambiente (obrigatória em produção).")
-app.secret_key = _secret or os.urandom(32)
-
-# Sessão server-side (evita estourar cookie e reduz risco de vazamento de tokens)
-_session_dir = (os.getenv("SESSION_FILE_DIR") or "").strip() or os.path.join(os.getcwd(), ".flask_session")
-try:
-    os.makedirs(_session_dir, exist_ok=True)
-except Exception:
-    # fallback seguro (Render)
-    _session_dir = "/tmp/flask_session"
-    os.makedirs(_session_dir, exist_ok=True)
-
-# Preferir Redis em produção para não perder sessão quando o container reinicia/hiberna.
-# - No Render Free, o serviço pode "dormir" e acordar com um filesystem limpo (/tmp).
-# - Com Redis externo, a sessão sobrevive e evita voltar para /login de forma intermitente.
-_redis_url = (os.getenv("REDIS_URL") or os.getenv("SESSION_REDIS_URL") or "").strip()
-
-_session_type = os.getenv("SESSION_TYPE", "").strip().lower()
-if _redis_url and (_session_type in ("", "redis")):
-    app.config["SESSION_TYPE"] = "redis"
-    app.config["SESSION_REDIS"] = Redis.from_url(_redis_url, decode_responses=False)
-else:
-    app.config["SESSION_TYPE"] = _session_type or "filesystem"
-    app.config["SESSION_FILE_DIR"] = _session_dir
-
-# Cookie de sessão (ID) + settings
-_lifetime_days = int(os.getenv("SESSION_LIFETIME_DAYS", "14") or "14")
+# Sessao server-side (evita estourar cookie e reduz risco de vazamento de tokens)
 app.config.update(
-    SESSION_USE_SIGNER=True,
-    SESSION_PERMANENT=_env_bool("SESSION_PERMANENT", True),
-    PERMANENT_SESSION_LIFETIME=timedelta(days=_lifetime_days),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
-    SESSION_COOKIE_SECURE=_env_bool("SESSION_COOKIE_SECURE", _in_prod),
 )
+# Se estiver em producao, force Secure (HTTPS)
+if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
+    app.config["SESSION_COOKIE_SECURE"] = True
 
-Session(app)
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
 Compress(app)
-
-# =========================
-# Logging básico (Render)
-# =========================
-logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-logger = logging.getLogger("treino-tracker")
-
-# Habilita compressão gzip/br (reduz tempo de transferência do HTML)
 
 
 # =========================
@@ -476,23 +427,18 @@ def _get_grupos_cached():
     if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
         return _GRUPOS_CACHE["data"]
 
-    # Fonte da verdade: public.grupos_musculares
-    try:
-        rows = supabase.table("grupos_musculares").select("nome").order("nome").execute().data or []
-        grupos_unicos = [r["nome"] for r in rows if r.get("nome")]
-    except Exception:
-        # fallback legado: exercicios.grupo (texto)
-        rows = supabase.table("exercicios").select("grupo").execute().data or []
-        mapa = {}
-        for r in rows:
-            gname = (r.get("grupo") or "").strip()
-            if not gname:
-                continue
-            key = gname.casefold()
-            if key not in mapa:
-                mapa[key] = gname
-        grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
+    rows = supabase.table("exercicios").select("grupo").execute().data or []
 
+    mapa = {}  # key: casefold -> valor bonito
+    for r in rows:
+        g = (r.get("grupo") or "").strip()
+        if not g:
+            continue
+        key = g.casefold()
+        if key not in mapa:
+            mapa[key] = g
+
+    grupos_unicos = sorted(mapa.values(), key=lambda x: x.casefold())
     _GRUPOS_CACHE["data"] = grupos_unicos
     _GRUPOS_CACHE["ts"] = now
     return grupos_unicos
@@ -928,9 +874,9 @@ def login():
         session["access_token"] = access_token
         session["refresh_token"] = refresh_token
         session["usuario_id"] = user_id
+        session.permanent = True
 
-        
-        session.permanent = True# busca o nome no perfil (RLS permite apenas o próprio)
+        # busca o nome no perfil (RLS permite apenas o próprio)
         try:
             sb = get_supabase_client(access_token)
             p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
@@ -1018,8 +964,6 @@ def esqueci_senha():
         expires_dt = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(minutes=30)
 
         try:
-            # invalida tokens antigos desse usuário (evita vários links válidos)
-            admin_sb.table("password_resets").delete().eq("user_id", user_id).execute()
             admin_sb.table("password_resets").insert({
                 "token": _hash_reset_token(token),
                 "user_id": user_id,
@@ -1663,10 +1607,10 @@ def cadastro():
         session["access_token"] = access_token
         session["refresh_token"] = refresh_token
         session["usuario_id"] = user_id
+        session.permanent = True
         session["nome"] = nome
 
-        
-        session.permanent = Trueflash("Conta criada com sucesso!", "success")
+        flash("Conta criada com sucesso!", "success")
         return redirect("/menu")
 
     return render_template("cadastro.html")
@@ -2028,7 +1972,8 @@ def adicionar_exercicios_treino(treino_id):
         q = q.eq("grupo", grupo)
 
     exercicios = q.execute().data or []
-    grupos = _get_grupos_cached()
+    grupos = supabase.table("exercicios").select("grupo").execute().data or []
+    grupos = sorted(list({g["grupo"] for g in grupos if g.get("grupo")}))
 
     treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
 
@@ -2113,14 +2058,6 @@ def vincular_exercicio():
         }, on_conflict="sessao_id,exercicio_id").execute()
 
     return redirect(url_for('editar_treino', id=treino_id))
-
-
-@app.route('/exercicios')
-@login_required
-def exercicios_index():
-    # Compatibilidade: alguns links antigos apontam para /exercicios (sem grupo).
-    # O fluxo correto no app é começar pela seleção de grupos.
-    return redirect(url_for('grupos'))
 
 @app.route('/exercicios/<grupo>')
 @login_required
@@ -2590,6 +2527,7 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
+
 
 
 
