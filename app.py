@@ -10,6 +10,7 @@ import re
 from functools import wraps
 from flask_session import Session
 from flask_compress import Compress
+from redis import Redis
 import unicodedata
 from werkzeug.local import LocalProxy
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -332,11 +333,25 @@ except Exception:
     _session_dir = "/tmp/flask_session"
     os.makedirs(_session_dir, exist_ok=True)
 
+# Preferir Redis em produção para não perder sessão quando o container reinicia/hiberna.
+# - No Render Free, o serviço pode "dormir" e acordar com um filesystem limpo (/tmp).
+# - Com Redis externo, a sessão sobrevive e evita voltar para /login de forma intermitente.
+_redis_url = (os.getenv("REDIS_URL") or os.getenv("SESSION_REDIS_URL") or "").strip()
+
+_session_type = os.getenv("SESSION_TYPE", "").strip().lower()
+if _redis_url and (_session_type in ("", "redis")):
+    app.config["SESSION_TYPE"] = "redis"
+    app.config["SESSION_REDIS"] = Redis.from_url(_redis_url, decode_responses=False)
+else:
+    app.config["SESSION_TYPE"] = _session_type or "filesystem"
+    app.config["SESSION_FILE_DIR"] = _session_dir
+
+# Cookie de sessão (ID) + settings
+_lifetime_days = int(os.getenv("SESSION_LIFETIME_DAYS", "14") or "14")
 app.config.update(
-    SESSION_TYPE=os.getenv("SESSION_TYPE", "filesystem"),
-    SESSION_FILE_DIR=_session_dir,
     SESSION_USE_SIGNER=True,
-    SESSION_PERMANENT=False,
+    SESSION_PERMANENT=_env_bool("SESSION_PERMANENT", True),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=_lifetime_days),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
     SESSION_COOKIE_SECURE=_env_bool("SESSION_COOKIE_SECURE", _in_prod),
@@ -354,7 +369,6 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("treino-tracker")
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
-Compress(app)
 
 
 # =========================
@@ -915,7 +929,8 @@ def login():
         session["refresh_token"] = refresh_token
         session["usuario_id"] = user_id
 
-        # busca o nome no perfil (RLS permite apenas o próprio)
+        
+        session.permanent = True# busca o nome no perfil (RLS permite apenas o próprio)
         try:
             sb = get_supabase_client(access_token)
             p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
@@ -1650,7 +1665,8 @@ def cadastro():
         session["usuario_id"] = user_id
         session["nome"] = nome
 
-        flash("Conta criada com sucesso!", "success")
+        
+        session.permanent = Trueflash("Conta criada com sucesso!", "success")
         return redirect("/menu")
 
     return render_template("cadastro.html")
@@ -2097,6 +2113,14 @@ def vincular_exercicio():
         }, on_conflict="sessao_id,exercicio_id").execute()
 
     return redirect(url_for('editar_treino', id=treino_id))
+
+
+@app.route('/exercicios')
+@login_required
+def exercicios_index():
+    # Compatibilidade: alguns links antigos apontam para /exercicios (sem grupo).
+    # O fluxo correto no app é começar pela seleção de grupos.
+    return redirect(url_for('grupos'))
 
 @app.route('/exercicios/<grupo>')
 @login_required
@@ -2566,7 +2590,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
 
 
 
