@@ -9,6 +9,9 @@ from functools import wraps
 from flask_compress import Compress
 import unicodedata
 from werkzeug.local import LocalProxy
+from flask_session import Session
+from werkzeug.middleware.proxy_fix import ProxyFix
+import pathlib
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -171,18 +174,18 @@ def _auth_refresh(refresh_token: str):
 def _ensure_fresh_session_tokens():
     """Renova tokens se estiverem perto de expirar.
 
-    IMPORTANTE (produção): múltiplos requests simultâneos podem tentar refresh ao mesmo tempo
-    (ex.: autosave + prefetch + aba voltando do background). Como o Supabase pode rotacionar
-    refresh_token, isso pode causar race e "deslogar" o usuário no meio do treino.
+    Problema comum em produção (Render + aba em background):
+    quando o usuário volta para a tela, podem ocorrer vários requests ao mesmo tempo.
+    Se 2 requests tentarem dar refresh simultaneamente, o Supabase pode rotacionar o
+    refresh_token e um deles falha — derrubando a sessão e causando "volta pro login".
 
-    Estratégia aqui:
-    - lock curto em session para evitar refresh concorrente
-    - se refresh falhar, NÃO limpamos a sessão imediatamente; apenas marcamos falha e seguimos
-      (na prática, o usuário continua na página e só será redirecionado se realmente fizer
-      uma navegação protegida e ainda estiver inválido).
+    Estratégia:
+    - Usa um lock curto dentro da própria sessão para evitar refresh concorrente.
+    - Se o refresh falhar, NÃO limpa a sessão imediatamente (evita quebrar o treino).
+      Apenas deixa para tentar novamente em requests futuros.
     """
-    access_token = session.get("access_token")
-    refresh_token = session.get("refresh_token")
+    access_token = session.get('access_token')
+    refresh_token = session.get('refresh_token')
     if not access_token or not refresh_token:
         return
 
@@ -192,8 +195,8 @@ def _ensure_fresh_session_tokens():
 
     now = int(datetime.now(timezone.utc).timestamp())
 
-    # Se já houve um refresh muito recente (ou em andamento), evita concorrência
-    lock_until = int(session.get("_refresh_lock_until") or 0)
+    # Evita refresh concorrente por alguns segundos
+    lock_until = int(session.get('_rt_lock_until', 0) or 0)
     if lock_until and now < lock_until:
         return
 
@@ -201,31 +204,27 @@ def _ensure_fresh_session_tokens():
     if exp - now > 120:
         return
 
-    # lock por poucos segundos (tempo de um request)
-    session["_refresh_lock_until"] = now + 10
+    # trava por 10s (suficiente para terminar o refresh)
+    session['_rt_lock_until'] = now + 10
 
-    r = _auth_refresh(refresh_token)
-    if r.status_code >= 400:
-        # NÃO derruba a sessão no meio do treino.
-        # Marca falha e libera lock mais curto para tentar novamente mais tarde.
-        session["_refresh_failed_at"] = now
-        session["_refresh_lock_until"] = now + 30
-        return
+    try:
+        r = _auth_refresh(refresh_token)
+        if r.status_code >= 400:
+            # NÃO derruba a sessão no meio do treino: apenas marca falha
+            session['_rt_last_fail'] = now
+            return
 
-    payload = r.json() or {}
-    new_access = payload.get("access_token")
-    new_refresh = payload.get("refresh_token") or refresh_token
-    if new_access:
-        session["access_token"] = new_access
-        session["refresh_token"] = new_refresh
-        session.pop("_refresh_failed_at", None)
-
-    # mantém o lock por um instante (evita 2 refresh seguidos na volta da aba)
-    session["_refresh_lock_until"] = now + 10
-
-
-
-
+        payload = r.json() or {}
+        new_access = payload.get('access_token')
+        new_refresh = payload.get('refresh_token') or refresh_token
+        if new_access:
+            session['access_token'] = new_access
+            session['refresh_token'] = new_refresh
+            # sucesso => limpa marcadores de falha
+            session.pop('_rt_last_fail', None)
+    finally:
+        # libera o lock mais cedo para não bloquear requests normais
+        session['_rt_lock_until'] = now
 
 def _auth_recover(email: str):
     url = f"{_SUPABASE_URL}/auth/v1/recover"
@@ -318,6 +317,10 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 app = Flask(__name__)
 
+# Render/Proxy (garante que o Flask reconheça HTTPS atrás do proxy)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+
 # =========================
 # Configuracao de sessao/seguranca
 # =========================
@@ -339,6 +342,25 @@ app.config.update(
 # Se estiver em producao, force Secure (HTTPS)
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
+
+
+# =========================
+# Sessão server-side (Flask-Session)
+# - Evita estourar limite de cookie (tokens do Supabase são grandes)
+# - Evita perder sessão/CSRF e aparecer "Falha" ao concluir durante o treino
+# =========================
+app.config.setdefault("SESSION_TYPE", os.getenv("SESSION_TYPE", "filesystem"))
+app.config.setdefault("SESSION_FILE_DIR", os.getenv("SESSION_FILE_DIR", "/tmp/treino_tracker_sessions"))
+app.config.setdefault("SESSION_USE_SIGNER", True)
+app.config.setdefault("SESSION_PERMANENT", True)
+
+# Garante que o diretório exista (Render permite /tmp)
+try:
+    pathlib.Path(app.config["SESSION_FILE_DIR"]).mkdir(parents=True, exist_ok=True)
+except Exception:
+    pass
+
+Session(app)
 
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
@@ -1148,6 +1170,7 @@ def atualizar_treino_exercicio(te_id):
     return jsonify({"ok": True})
 
 @app.post("/sessao_serie/<serie_id>/concluir")
+@login_required
 def concluir_sessao_serie(serie_id):
     """Marca/desmarca uma série como concluída.
     Espera JSON: {"concluida": true/false} (se não vier, faz toggle).
