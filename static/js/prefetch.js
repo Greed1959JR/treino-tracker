@@ -6,6 +6,10 @@
 // Para desligar: remova a inclusão em templates/base.html.
 
 (function () {
+  // Desliga prefetch em telas sensíveis (ex.: treino em andamento)
+  if (document.querySelector('meta[name="tt-disable-prefetch"]')) return;
+
+
   const seen = new Set();
 
   function normalize(url) {
@@ -49,6 +53,7 @@
   // Prefetch básico (bem leve) após o load/idle
   const COMMON = ["/menu", "/ver_treinos", "/grupos", "/historico", "/exercicios", "/analytics"];
   schedule(() => {
+    if (document.hidden) return;
     const conn = navigator.connection;
     if (conn && (conn.saveData || String(conn.effectiveType || "").includes("2g"))) return;
     COMMON.forEach((u) => prefetch(u));
@@ -69,4 +74,9 @@
 
   document.addEventListener("mouseover", onIntent, { passive: true });
   document.addEventListener("touchstart", onIntent, { passive: true });
+
+  document.addEventListener("visibilitychange", () => {
+    // quando voltar para a aba, não dispare prefetch automaticamente
+    // (evita chamadas concorrentes que podem derrubar a sessão)
+  });
 })();
