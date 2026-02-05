@@ -171,11 +171,18 @@ def _auth_refresh(refresh_token: str):
 def _ensure_fresh_session_tokens():
     """Renova tokens se estiverem perto de expirar.
 
-    - Se faltar <= 2 minutos para expirar, tenta refresh.
-    - Se falhar, limpa a sessão (força login).
+    IMPORTANTE (produção): múltiplos requests simultâneos podem tentar refresh ao mesmo tempo
+    (ex.: autosave + prefetch + aba voltando do background). Como o Supabase pode rotacionar
+    refresh_token, isso pode causar race e "deslogar" o usuário no meio do treino.
+
+    Estratégia aqui:
+    - lock curto em session para evitar refresh concorrente
+    - se refresh falhar, NÃO limpamos a sessão imediatamente; apenas marcamos falha e seguimos
+      (na prática, o usuário continua na página e só será redirecionado se realmente fizer
+      uma navegação protegida e ainda estiver inválido).
     """
-    access_token = session.get('access_token')
-    refresh_token = session.get('refresh_token')
+    access_token = session.get("access_token")
+    refresh_token = session.get("refresh_token")
     if not access_token or not refresh_token:
         return
 
@@ -184,22 +191,38 @@ def _ensure_fresh_session_tokens():
         return
 
     now = int(datetime.now(timezone.utc).timestamp())
+
+    # Se já houve um refresh muito recente (ou em andamento), evita concorrência
+    lock_until = int(session.get("_refresh_lock_until") or 0)
+    if lock_until and now < lock_until:
+        return
+
     # renova se estiver para expirar nos próximos 120s
     if exp - now > 120:
         return
 
+    # lock por poucos segundos (tempo de um request)
+    session["_refresh_lock_until"] = now + 10
+
     r = _auth_refresh(refresh_token)
     if r.status_code >= 400:
-        # sessão inválida/expirada -> força login
-        session.clear()
+        # NÃO derruba a sessão no meio do treino.
+        # Marca falha e libera lock mais curto para tentar novamente mais tarde.
+        session["_refresh_failed_at"] = now
+        session["_refresh_lock_until"] = now + 30
         return
 
     payload = r.json() or {}
-    new_access = payload.get('access_token')
-    new_refresh = payload.get('refresh_token') or refresh_token
+    new_access = payload.get("access_token")
+    new_refresh = payload.get("refresh_token") or refresh_token
     if new_access:
-        session['access_token'] = new_access
-        session['refresh_token'] = new_refresh
+        session["access_token"] = new_access
+        session["refresh_token"] = new_refresh
+        session.pop("_refresh_failed_at", None)
+
+    # mantém o lock por um instante (evita 2 refresh seguidos na volta da aba)
+    session["_refresh_lock_until"] = now + 10
+
 
 
 
