@@ -11,7 +11,6 @@ import unicodedata
 from werkzeug.local import LocalProxy
 from flask_session import Session
 from werkzeug.middleware.proxy_fix import ProxyFix
-import pathlib
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -174,18 +173,16 @@ def _auth_refresh(refresh_token: str):
 def _ensure_fresh_session_tokens():
     """Renova tokens se estiverem perto de expirar.
 
-    Problema comum em produção (Render + aba em background):
-    quando o usuário volta para a tela, podem ocorrer vários requests ao mesmo tempo.
-    Se 2 requests tentarem dar refresh simultaneamente, o Supabase pode rotacionar o
-    refresh_token e um deles falha — derrubando a sessão e causando "volta pro login".
+    Problema comum em produção: ao voltar do background (tela bloqueada/aba suspensa),
+    o browser dispara várias requests em paralelo. Se duas tentarem refresh ao mesmo tempo,
+    o Supabase pode rotacionar o refresh_token e uma delas falha, derrubando a sessão.
 
-    Estratégia:
-    - Usa um lock curto dentro da própria sessão para evitar refresh concorrente.
-    - Se o refresh falhar, NÃO limpa a sessão imediatamente (evita quebrar o treino).
-      Apenas deixa para tentar novamente em requests futuros.
+    Solução:
+    - aplica um lock simples por sessão para evitar refresh concorrente
+    - em falha de refresh, NÃO limpa a sessão imediatamente (evita 'voltar pro login' no meio do treino)
     """
-    access_token = session.get('access_token')
-    refresh_token = session.get('refresh_token')
+    access_token = session.get("access_token")
+    refresh_token = session.get("refresh_token")
     if not access_token or not refresh_token:
         return
 
@@ -195,8 +192,8 @@ def _ensure_fresh_session_tokens():
 
     now = int(datetime.now(timezone.utc).timestamp())
 
-    # Evita refresh concorrente por alguns segundos
-    lock_until = int(session.get('_rt_lock_until', 0) or 0)
+    # Lock anti-concorrência (10s)
+    lock_until = int(session.get("_refresh_lock_until") or 0)
     if lock_until and now < lock_until:
         return
 
@@ -204,27 +201,35 @@ def _ensure_fresh_session_tokens():
     if exp - now > 120:
         return
 
-    # trava por 10s (suficiente para terminar o refresh)
-    session['_rt_lock_until'] = now + 10
-
+    session["_refresh_lock_until"] = now + 10
     try:
         r = _auth_refresh(refresh_token)
+
         if r.status_code >= 400:
-            # NÃO derruba a sessão no meio do treino: apenas marca falha
-            session['_rt_last_fail'] = now
+            # Não force logout aqui: pode ser race/aba retomando.
+            # Mantém o que existe e tenta de novo em requests futuras.
+            session["_last_refresh_error"] = {"ts": now, "status": r.status_code}
             return
 
         payload = r.json() or {}
-        new_access = payload.get('access_token')
-        new_refresh = payload.get('refresh_token') or refresh_token
+        new_access = payload.get("access_token")
+        new_refresh = payload.get("refresh_token") or refresh_token
+
         if new_access:
-            session['access_token'] = new_access
-            session['refresh_token'] = new_refresh
-            # sucesso => limpa marcadores de falha
-            session.pop('_rt_last_fail', None)
+            session["access_token"] = new_access
+        if new_refresh:
+            session["refresh_token"] = new_refresh
+
+        session.pop("_last_refresh_error", None)
+
     finally:
-        # libera o lock mais cedo para não bloquear requests normais
-        session['_rt_lock_until'] = now
+        # libera lock
+        session["_refresh_lock_until"] = 0
+
+
+
+
+
 
 def _auth_recover(email: str):
     url = f"{_SUPABASE_URL}/auth/v1/recover"
@@ -317,20 +322,39 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 app = Flask(__name__)
 
-# Render/Proxy (garante que o Flask reconheça HTTPS atrás do proxy)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
-
-
 # =========================
 # Configuracao de sessao/seguranca
 # =========================
+# Render roda atras de proxy (HTTPS). ProxyFix ajuda Flask a detectar o esquema correto.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+# Aceita FLASK_SECRET_KEY (padrao do projeto) ou SECRET_KEY (compatibilidade).
+_secret = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
+_is_prod = (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true")
+
 # NUNCA deixe secret_key hardcoded em producao.
-# Configure FLASK_SECRET_KEY no Render/GitHub secrets.
-app.secret_key = os.getenv("FLASK_SECRET_KEY")
-if (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true") and not app.secret_key:
-    raise RuntimeError("FLASK_SECRET_KEY nao configurada em producao")
-if not app.secret_key:
-    app.secret_key = os.urandom(32)
+if _is_prod and not _secret:
+    raise RuntimeError("Defina FLASK_SECRET_KEY (ou SECRET_KEY) nas variáveis de ambiente em produção")
+
+app.secret_key = _secret or os.urandom(32)
+
+# =========================
+# Sessao server-side (Flask-Session)
+# - Evita gravar tokens (JWT/refresh) no cookie do browser (cookie grande => perde sessão/CSRF => 'Falha')
+# =========================
+app.config["SESSION_TYPE"] = os.getenv("SESSION_TYPE", "filesystem")
+app.config["SESSION_FILE_DIR"] = os.getenv("SESSION_FILE_DIR", "/tmp/flask_session")
+app.config["SESSION_USE_SIGNER"] = True
+app.config["SESSION_PERMANENT"] = True
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+
+# Cookies
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = True if _is_prod else False
+
+Session(app)
+
 from datetime import timedelta
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
@@ -342,25 +366,6 @@ app.config.update(
 # Se estiver em producao, force Secure (HTTPS)
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
-
-
-# =========================
-# Sessão server-side (Flask-Session)
-# - Evita estourar limite de cookie (tokens do Supabase são grandes)
-# - Evita perder sessão/CSRF e aparecer "Falha" ao concluir durante o treino
-# =========================
-app.config.setdefault("SESSION_TYPE", os.getenv("SESSION_TYPE", "filesystem"))
-app.config.setdefault("SESSION_FILE_DIR", os.getenv("SESSION_FILE_DIR", "/tmp/treino_tracker_sessions"))
-app.config.setdefault("SESSION_USE_SIGNER", True)
-app.config.setdefault("SESSION_PERMANENT", True)
-
-# Garante que o diretório exista (Render permite /tmp)
-try:
-    pathlib.Path(app.config["SESSION_FILE_DIR"]).mkdir(parents=True, exist_ok=True)
-except Exception:
-    pass
-
-Session(app)
 
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
@@ -1182,6 +1187,9 @@ def concluir_sessao_serie(serie_id):
 
         cur = supabase.table("treino_sessao_series")             .select("concluida")             .eq("id", serie_id)             .limit(1)             .execute()
 
+        if not getattr(cur, "data", None) or len(cur.data) == 0:
+            return jsonify({"ok": False, "error": "Série não encontrada"}), 404
+
         atual = False
         if getattr(cur, "data", None) and len(cur.data) > 0:
             atual = bool(cur.data[0].get("concluida", False))
@@ -1193,7 +1201,7 @@ def concluir_sessao_serie(serie_id):
         return jsonify({"ok": True, "concluida": novo}), 200
 
     except Exception as e:
-        return jsonify({"ok": False, "error": "Falha ao concluir série"}), 500
+        return jsonify({"ok": False, "error": "Falha ao concluir série", "detail": str(e)}), 500
 
 
 
