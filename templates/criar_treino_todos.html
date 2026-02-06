@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Criar novo treino{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h2 class="text-center text-purple mb-4">Criar novo treino</h2>
+
+  <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <div class="mb-4">
+      <label for="nome_treino" class="form-label">Nome do treino:</label>
+      <input type="text" name="nome_treino" id="nome_treino" class="form-control" required>
+    </div>
+
+    {% for grupo in grupos %}
+    <h4 class="mt-5 text-capitalize text-purple">{{ grupo[0] }}</h4>
+    <div class="row">
+      {% for e in Exercicio.query.filter_by(grupo=grupo[0]).all() %}
+      <div class="col-md-4 mb-4">
+        <div class="card h-100 shadow-sm">
+          <img src="{{ e.gif }}" class="card-img-top p-2" style="max-height: 200px; object-fit: contain;">
+          <div class="card-body">
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" name="exercicios" value="{{ e.id }}" id="ex_{{ e.id }}">
+              <label class="form-check-label fw-bold" for="ex_{{ e.id }}">{{ e.nome }}</label>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">Peso:</label>
+              <input type="text" name="carga_{{ e.id }}" class="form-control">
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label">Comentário:</label>
+              <input type="text" name="comentario_{{ e.id }}" class="form-control">
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+
+    <div class="text-center mt-4">
+      <button type="submit" class="btn btn-lg text-white px-5" style="background-color: #7b2cbf;">
+        💪 Salvar Treino
+      </button>
+    </div>
+  </form>
+</div>
+
+<style>
+  .text-purple {
+    color: #7b2cbf;
+  }
+</style>
+{% endblock %}
