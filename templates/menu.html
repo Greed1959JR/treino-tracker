@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Menu · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="py-4">
+  <div class="text-center mb-4">
+    <h2 class="mb-0 text-purple fw-semibold">Bem-vindo ao seu painel de treino, {{ session['nome'] }}!</h2>
+  </div>
+
+  <div class="menu-actions d-grid gap-3">
+    <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('grupos') }}">Criar Treino</a>
+    <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
+    <a class="btn btn-outline-danger btn-lg menu-btn" href="{{ url_for('logout') }}">Sair</a>
+  </div>
+</div>
+<a href="{{ url_for('historico') }}" class="menu-card">
+  <div class="menu-icon">📅</div>
+  <div class="menu-title">Histórico</div>
+</a>
+
+<a href="{{ url_for('analytics') }}" class="menu-card">
+  <div class="menu-icon">📈</div>
+  <div class="menu-title">Gráficos</div>
+</a>
+
+
+{% endblock %}
+
+
