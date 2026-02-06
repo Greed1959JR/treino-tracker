@@ -1622,6 +1622,13 @@ def menu():
     return render_template('menu.html')
 
 
+@app.get('/exercicios')
+@login_required
+def exercicios_alias():
+    # Algumas versões antigas/prefetch chamam /exercicios. Mantemos um alias para evitar 404.
+    return redirect(url_for('menu'))
+
+
 @app.route('/analytics')
 @login_required
 def analytics():
