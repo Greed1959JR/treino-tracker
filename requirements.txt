@@ -6,3 +6,5 @@ Pillow
 requests
 Flask-Compress==1.15
 Flask-Session==0.6.0
+
+gunicorn==22.0.0
