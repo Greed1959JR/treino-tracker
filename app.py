@@ -1354,10 +1354,6 @@ def _sync_sessao_exercicios_ordem(sessao_id: str, treino_id: str):
     except Exception:
         return
 
-@app.route("/treino/<treino_id>/iniciar", methods=["POST"])
-@login_required
-
-
 def _ensure_sessao_series(sessao_id: str):
     """Garante que existam linhas em treino_sessao_series para cada exercício da sessão.
     Idempotente se existir UNIQUE(treino_sessao_exercicio_id, numero_serie) e usarmos UPSERT.
@@ -1399,6 +1395,8 @@ def _ensure_sessao_series(sessao_id: str):
             inserts,
             on_conflict="treino_sessao_exercicio_id,numero_serie",
         ).execute()
+@app.route("/treino/<treino_id>/iniciar", methods=["POST"])
+@login_required
 def iniciar_treino(treino_id):
     usuario_id = session["usuario_id"]
     assert_treino_owner(treino_id)
