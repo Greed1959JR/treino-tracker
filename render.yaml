@@ -3,5 +3,5 @@ services:
     name: treino-tracker
     env: python
     buildCommand: ""
-    startCommand: python app.py
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
     autoDeploy: false
