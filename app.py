@@ -1131,6 +1131,46 @@ def concluir_sessao_serie(serie_id):
     Retorna JSON: {ok:true, concluida:true/false}
     """
     try:
+        # Segurança: confere se essa série pertence ao usuário logado
+        usuario_id = session["usuario_id"]
+
+        serie_row = (
+            supabase.table("treino_sessao_series")
+            .select("treino_sessao_exercicio_id")
+            .eq("id", serie_id)
+            .single()
+            .execute()
+            .data
+        )
+        if not serie_row or not serie_row.get("treino_sessao_exercicio_id"):
+            return jsonify({"ok": False, "error": "Série não encontrada."}), 404
+
+        sxe_id = serie_row["treino_sessao_exercicio_id"]
+
+        sxe_row = (
+            supabase.table("treino_sessao_exercicios")
+            .select("sessao_id")
+            .eq("id", sxe_id)
+            .single()
+            .execute()
+            .data
+        )
+        if not sxe_row or not sxe_row.get("sessao_id"):
+            return jsonify({"ok": False, "error": "Exercício da sessão não encontrado."}), 404
+
+        sessao_id = sxe_row["sessao_id"]
+
+        sessao_row = (
+            supabase.table("treino_sessoes")
+            .select("usuario_id")
+            .eq("id", sessao_id)
+            .single()
+            .execute()
+            .data
+        )
+        if not sessao_row or sessao_row.get("usuario_id") != usuario_id:
+            return jsonify({"ok": False, "error": "Acesso negado."}), 403
+
         payload = request.get_json(silent=True) or {}
         desejado = payload.get("concluida", None)
 
@@ -1316,6 +1356,49 @@ def _sync_sessao_exercicios_ordem(sessao_id: str, treino_id: str):
 
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
+
+
+def _ensure_sessao_series(sessao_id: str):
+    """Garante que existam linhas em treino_sessao_series para cada exercício da sessão.
+    Idempotente se existir UNIQUE(treino_sessao_exercicio_id, numero_serie) e usarmos UPSERT.
+    """
+    itens = (
+        supabase.table("treino_sessao_exercicios")
+        .select("id, series, carga, repeticoes")
+        .eq("sessao_id", sessao_id)
+        .execute()
+        .data
+    ) or []
+
+    inserts = []
+    for it in itens:
+        sxe_id = it.get("id")
+        if not sxe_id:
+            continue
+
+        try:
+            total = int(it.get("series") or 0)
+        except Exception:
+            total = 0
+
+        if total <= 0:
+            total = 1
+
+        for n in range(1, total + 1):
+            inserts.append({
+                "treino_sessao_exercicio_id": sxe_id,
+                "numero_serie": n,
+                "carga": it.get("carga"),
+                "repeticoes": it.get("repeticoes"),
+                "concluida": False,
+            })
+
+    if inserts:
+        # UPSERT: depende de UNIQUE(treino_sessao_exercicio_id, numero_serie)
+        supabase.table("treino_sessao_series").upsert(
+            inserts,
+            on_conflict="treino_sessao_exercicio_id,numero_serie",
+        ).execute()
 def iniciar_treino(treino_id):
     usuario_id = session["usuario_id"]
     assert_treino_owner(treino_id)
@@ -1333,6 +1416,8 @@ def iniciar_treino(treino_id):
     if aberta:
         sessao_id = aberta[0]["id"]
         _sync_sessao_exercicios_ordem(sessao_id, treino_id)
+        # Gera (ou garante) as séries por exercício na sessão (idempotente)
+        _ensure_sessao_series(sessao_id)
         return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
     # 2) Cria nova sessão
@@ -1398,6 +1483,10 @@ def iniciar_treino(treino_id):
             inserts,
             on_conflict="sessao_id,exercicio_id",
         ).execute()
+
+    # Gera (ou garante) as séries por exercício na sessão (idempotente)
+    _ensure_sessao_series(sessao_id)
+
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
