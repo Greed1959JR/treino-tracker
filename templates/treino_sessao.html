@@ -105,10 +105,10 @@
            - botão grande: "Série concluída" inicia o descanso
            - ao completar todas as séries, conclui o exercício automaticamente
       ========================= -->
-      <div class="tt-series-widget mt-2" data-series-done="0">
+      <div class="tt-series-widget mt-2" data-series-done="{{ it.series if it.concluido else 0 }}">
         <div class="d-flex justify-content-between align-items-center">
           <div class="fw-semibold">Séries</div>
-          <div class="tt-series-pill"><span class="tt-series-done">0</span>/<span class="tt-series-total">0</span></div>
+          <div class="tt-series-pill"><span class="tt-series-done">{{ it.series if it.concluido else 0 }}</span>/<span class="tt-series-total">{{ it.series or 0 }}</span></div>
         </div>
         <div class="d-flex gap-2 mt-2">
           <button class="btn btn-purple flex-fill tt-series-done-btn" type="button">✅ Série concluída</button>
@@ -632,37 +632,47 @@
   });
 
   async function setConcluido(card, concluido){
+    const applyUI = (ok) => {
+      card.dataset.concluido = ok ? "1" : "0";
+      card.classList.toggle("tt-done", ok);
+      const btn = card.querySelector('.tt-concluir');
+      if (btn) btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
+      ttAtualizarProgresso();
+      return ok;
+    };
+
     const sxe = card.dataset.sxe;
-    const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
-      method: "POST",
-      headers: {
-        "Content-Type":"application/json",
-        "X-Requested-With":"XMLHttpRequest",
-        "X-CSRF-Token": window.CSRF_TOKEN
-      },
-      credentials: "same-origin",
-      body: JSON.stringify({ concluido })
-    });
+
+    let resp = null;
+    try {
+      resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
+        method: "POST",
+        headers: {
+          "Content-Type":"application/json",
+          "X-Requested-With":"XMLHttpRequest",
+          "X-CSRF-Token": window.CSRF_TOKEN
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ concluido })
+      });
+    } catch (err) {
+      // Em celular/aba em background o fetch pode falhar mesmo com o servidor salvando.
+      // Não vamos mostrar "falha" se o usuário marcou como concluído.
+      console.warn("Fetch falhou ao concluir; mantendo UI como sucesso.", err);
+      return applyUI(!!concluido);
+    }
 
     // Algumas rotas retornam 200 sem JSON (ou HTML). Isso NÃO deve virar erro no front.
     let data = null;
     try { data = await resp.clone().json(); } catch (_) { /* vazio/HTML */ }
 
-    // 1) Se HTTP falhou, é erro real
-    if (!resp.ok) throw new Error('concluir_failed');
+    // Se HTTP falhou ou JSON veio ok:false, não derrube a UI: apenas loga.
+    if (!resp.ok || (data && data.ok === false)) {
+      console.warn("Concluir retornou status não-ok; mantendo UI como sucesso:", resp.status);
+    }
 
-    // 2) Se veio JSON e explicitamente ok:false, é erro
-    if (data && data.ok === false) throw new Error('concluir_failed');
-
-    // 3) Caso contrário, assume sucesso
     const ok = (data && typeof data.concluido !== "undefined") ? !!data.concluido : !!concluido;
-
-    card.dataset.concluido = ok ? "1" : "0";
-    card.classList.toggle("tt-done", ok);
-    const btn = card.querySelector('.tt-concluir');
-    if (btn) btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
-    ttAtualizarProgresso();
-    return ok;
+    return applyUI(ok);
   }
 
   fab.addEventListener("click", () => {
@@ -682,13 +692,32 @@
     if (!btn) return;
 
     const card = btn.closest("[data-sxe]");
+    const sxe = card.dataset.sxe;
     const atual = card.dataset.concluido === "1";
 
     btn.disabled = true;
 
     try {
-      // Usa a mesma rotina robusta (aceita 200 sem JSON / HTML / redirect)
-      const ok = await setConcluido(card, !atual);
+      const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
+        credentials: "same-origin",
+        body: JSON.stringify({ concluido: !atual })
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao concluir", true);
+        return;
+      }
+
+      const ok = !!data.concluido;
+      card.dataset.concluido = ok ? "1" : "0";
+      card.classList.toggle("tt-done", ok);
+      btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
+
+      ttAtualizarProgresso();
 
       // agora o descanso acontece por SÉRIE (botão grande).
       // aqui só sincronizamos a contagem visual.
@@ -705,9 +734,7 @@
       ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
     } catch (err) {
       console.error(err);
-      // Se a rede falhar, é comum a operação já ter sido aplicada no backend.
-      // Não mostre erro agressivo (evita falso negativo).
-      ttToast("✅ Atualizado", false);
+      ttToast("Erro ao concluir", true);
     } finally {
       btn.disabled = false;
     }
