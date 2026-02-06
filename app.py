@@ -9,8 +9,6 @@ from functools import wraps
 from flask_compress import Compress
 import unicodedata
 from werkzeug.local import LocalProxy
-from flask_session import Session
-from werkzeug.middleware.proxy_fix import ProxyFix
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -173,16 +171,11 @@ def _auth_refresh(refresh_token: str):
 def _ensure_fresh_session_tokens():
     """Renova tokens se estiverem perto de expirar.
 
-    Problema comum em produção: ao voltar do background (tela bloqueada/aba suspensa),
-    o browser dispara várias requests em paralelo. Se duas tentarem refresh ao mesmo tempo,
-    o Supabase pode rotacionar o refresh_token e uma delas falha, derrubando a sessão.
-
-    Solução:
-    - aplica um lock simples por sessão para evitar refresh concorrente
-    - em falha de refresh, NÃO limpa a sessão imediatamente (evita 'voltar pro login' no meio do treino)
+    - Se faltar <= 2 minutos para expirar, tenta refresh.
+    - Se falhar, limpa a sessão (força login).
     """
-    access_token = session.get("access_token")
-    refresh_token = session.get("refresh_token")
+    access_token = session.get('access_token')
+    refresh_token = session.get('refresh_token')
     if not access_token or not refresh_token:
         return
 
@@ -191,42 +184,22 @@ def _ensure_fresh_session_tokens():
         return
 
     now = int(datetime.now(timezone.utc).timestamp())
-
-    # Lock anti-concorrência (10s)
-    lock_until = int(session.get("_refresh_lock_until") or 0)
-    if lock_until and now < lock_until:
-        return
-
     # renova se estiver para expirar nos próximos 120s
     if exp - now > 120:
         return
 
-    session["_refresh_lock_until"] = now + 10
-    try:
-        r = _auth_refresh(refresh_token)
+    r = _auth_refresh(refresh_token)
+    if r.status_code >= 400:
+        # sessão inválida/expirada -> força login
+        session.clear()
+        return
 
-        if r.status_code >= 400:
-            # Não force logout aqui: pode ser race/aba retomando.
-            # Mantém o que existe e tenta de novo em requests futuras.
-            session["_last_refresh_error"] = {"ts": now, "status": r.status_code}
-            return
-
-        payload = r.json() or {}
-        new_access = payload.get("access_token")
-        new_refresh = payload.get("refresh_token") or refresh_token
-
-        if new_access:
-            session["access_token"] = new_access
-        if new_refresh:
-            session["refresh_token"] = new_refresh
-
-        session.pop("_last_refresh_error", None)
-
-    finally:
-        # libera lock
-        session["_refresh_lock_until"] = 0
-
-
+    payload = r.json() or {}
+    new_access = payload.get('access_token')
+    new_refresh = payload.get('refresh_token') or refresh_token
+    if new_access:
+        session['access_token'] = new_access
+        session['refresh_token'] = new_refresh
 
 
 
@@ -325,36 +298,13 @@ app = Flask(__name__)
 # =========================
 # Configuracao de sessao/seguranca
 # =========================
-# Render roda atras de proxy (HTTPS). ProxyFix ajuda Flask a detectar o esquema correto.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
-
-# Aceita FLASK_SECRET_KEY (padrao do projeto) ou SECRET_KEY (compatibilidade).
-_secret = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
-_is_prod = (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true")
-
 # NUNCA deixe secret_key hardcoded em producao.
-if _is_prod and not _secret:
-    raise RuntimeError("Defina FLASK_SECRET_KEY (ou SECRET_KEY) nas variáveis de ambiente em produção")
-
-app.secret_key = _secret or os.urandom(32)
-
-# =========================
-# Sessao server-side (Flask-Session)
-# - Evita gravar tokens (JWT/refresh) no cookie do browser (cookie grande => perde sessão/CSRF => 'Falha')
-# =========================
-app.config["SESSION_TYPE"] = os.getenv("SESSION_TYPE", "filesystem")
-app.config["SESSION_FILE_DIR"] = os.getenv("SESSION_FILE_DIR", "/tmp/flask_session")
-app.config["SESSION_USE_SIGNER"] = True
-app.config["SESSION_PERMANENT"] = True
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
-
-# Cookies
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = True if _is_prod else False
-
-Session(app)
-
+# Configure FLASK_SECRET_KEY no Render/GitHub secrets.
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true") and not app.secret_key:
+    raise RuntimeError("FLASK_SECRET_KEY nao configurada em producao")
+if not app.secret_key:
+    app.secret_key = os.urandom(32)
 from datetime import timedelta
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
@@ -1175,7 +1125,6 @@ def atualizar_treino_exercicio(te_id):
     return jsonify({"ok": True})
 
 @app.post("/sessao_serie/<serie_id>/concluir")
-@login_required
 def concluir_sessao_serie(serie_id):
     """Marca/desmarca uma série como concluída.
     Espera JSON: {"concluida": true/false} (se não vier, faz toggle).
@@ -1186,9 +1135,6 @@ def concluir_sessao_serie(serie_id):
         desejado = payload.get("concluida", None)
 
         cur = supabase.table("treino_sessao_series")             .select("concluida")             .eq("id", serie_id)             .limit(1)             .execute()
-
-        if not getattr(cur, "data", None) or len(cur.data) == 0:
-            return jsonify({"ok": False, "error": "Série não encontrada"}), 404
 
         atual = False
         if getattr(cur, "data", None) and len(cur.data) > 0:
@@ -1201,7 +1147,7 @@ def concluir_sessao_serie(serie_id):
         return jsonify({"ok": True, "concluida": novo}), 200
 
     except Exception as e:
-        return jsonify({"ok": False, "error": "Falha ao concluir série", "detail": str(e)}), 500
+        return jsonify({"ok": False, "error": "Falha ao concluir série"}), 500
 
 
 
@@ -2267,7 +2213,7 @@ def treino_em_andamento(sessao_id):
     itens = (
         supabase
         .table("treino_sessao_exercicios")
-        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem")
+        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem, concluido, concluido_em")
         .eq("sessao_id", sessao_id)
         .order("ordem")
         .execute()
