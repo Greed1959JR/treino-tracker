@@ -532,8 +532,9 @@ def _load_current_profile():
 
 
 
-# Contagem de notas não lidas (para o aluno)
-g.unread_notes_count = 0
+# Contagem de notas não lidas
+g.unread_notes_count = 0          # para aluno (sino)
+g.coach_unread_total = 0          # para personal (sino)
 try:
     if uid and row.get("active_role") == "student":
         notes = (
@@ -547,14 +548,29 @@ try:
             or []
         )
         g.unread_notes_count = len(notes)
+
+    if uid and row.get("active_role") == "coach":
+        notes = (
+            supabase.table("personal_notes")
+            .select("id")
+            .eq("personal_id", uid)
+            .is_("student_read_at", "null")
+            .limit(500)
+            .execute()
+            .data
+            or []
+        )
+        g.coach_unread_total = len(notes)
 except Exception:
     g.unread_notes_count = 0
+    g.coach_unread_total = 0
 
 @app.context_processor
 def _inject_current_profile():
     return {
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
+        "coach_unread_total": getattr(g, "coach_unread_total", 0),
     }
 
 # =========================
@@ -2108,12 +2124,155 @@ def coach_dashboard():
         )
         invite_students_by_id = {r["id"]: r for r in rows if r.get("id")}
 
+# contagem de notas não lidas por aluno (para badge no painel)
+unread_by_student = {}
+unread_total = 0
+try:
+    notes = (
+        supabase.table("personal_notes")
+        .select("id,student_id")
+        .eq("personal_id", coach_id)
+        .is_("student_read_at", "null")
+        .limit(1000)
+        .execute()
+        .data
+        or []
+    )
+    for n in notes:
+        sid = n.get("student_id")
+        if not sid:
+            continue
+        unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
+    unread_total = sum(unread_by_student.values())
+except Exception:
+    unread_by_student = {}
+    unread_total = 0
+
     return render_template(
         "coach_dashboard.html",
         links=links,
         students_by_id=students_by_id,
         invites=invites,
         invite_students_by_id=invite_students_by_id,
+        unread_by_student=unread_by_student,
+        unread_total=unread_total,
+    )
+
+
+
+@app.route("/coach/notas")
+@coach_mode_required
+def coach_notas():
+    """Central de notificações do personal (por aluno / treino / sessão)."""
+    coach_id = session.get("usuario_id")
+    student_filter = (request.args.get("student_id") or "").strip() or None
+
+    # alunos vinculados
+    links = (
+        supabase.table("personal_student_links")
+        .select("student_id,created_at,permissions")
+        .eq("personal_id", coach_id)
+        .is_("revoked_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+    student_ids = [l.get("student_id") for l in links if l.get("student_id")]
+    students_by_id = {}
+    if student_ids:
+        rows = (
+            supabase.table("perfis")
+            .select("id,nome")
+            .in_("id", student_ids)
+            .execute()
+            .data
+            or []
+        )
+        students_by_id = {r["id"]: r for r in rows if r.get("id")}
+
+    # notas do personal (últimas 300)
+    q = (
+        supabase.table("personal_notes")
+        .select("id,student_id,treino_id,sessao_id,note,created_at,student_read_at")
+        .eq("personal_id", coach_id)
+        .order("created_at", desc=True)
+        .limit(300)
+    )
+    if student_filter:
+        q = q.eq("student_id", student_filter)
+    notes = q.execute().data or []
+
+    # contadores por aluno (total e não lidas)
+    unread_by_student = {}
+    total_by_student = {}
+    for n in notes:
+        sid = n.get("student_id")
+        if not sid:
+            continue
+        total_by_student[sid] = total_by_student.get(sid, 0) + 1
+        if not n.get("student_read_at"):
+            unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
+
+    # map treino_id -> nome
+    treino_ids = sorted({n.get("treino_id") for n in notes if n.get("treino_id")})
+    treinos_by_id = {}
+    if treino_ids:
+        rows = (
+            supabase.table("treinos")
+            .select("id,nome,usuario_id")
+            .in_("id", treino_ids)
+            .execute()
+            .data
+            or []
+        )
+        treinos_by_id = {r["id"]: r for r in rows if r.get("id")}
+
+    # map sessao_id -> {iniciado_em, treino_id, treino_nome}
+    sessao_ids = sorted({n.get("sessao_id") for n in notes if n.get("sessao_id")})
+    sessoes_by_id = {}
+    if sessao_ids:
+        rows = (
+            supabase.table("treino_sessoes")
+            .select("id,iniciado_em,treino_id,usuario_id")
+            .in_("id", sessao_ids)
+            .execute()
+            .data
+            or []
+        )
+        # pega nomes dos treinos das sessões
+        sessao_treino_ids = sorted({r.get("treino_id") for r in rows if r.get("treino_id")})
+        treino_nome_by_id = {}
+        if sessao_treino_ids:
+            trows = (
+                supabase.table("treinos")
+                .select("id,nome")
+                .in_("id", sessao_treino_ids)
+                .execute()
+                .data
+                or []
+            )
+            treino_nome_by_id = {t["id"]: t.get("nome") for t in trows if t.get("id")}
+        for r in rows:
+            tid = r.get("treino_id")
+            r["treino_nome"] = treino_nome_by_id.get(tid) if tid else None
+            sessoes_by_id[r["id"]] = r
+
+    # separa por tipo
+    notes_treinos = [n for n in notes if n.get("treino_id")]
+    notes_sessoes = [n for n in notes if n.get("sessao_id")]
+
+    return render_template(
+        "coach_notas.html",
+        links=links,
+        students_by_id=students_by_id,
+        student_filter=student_filter,
+        notes_treinos=notes_treinos,
+        notes_sessoes=notes_sessoes,
+        treinos_by_id=treinos_by_id,
+        sessoes_by_id=sessoes_by_id,
+        unread_by_student=unread_by_student,
+        total_by_student=total_by_student,
     )
 
 
