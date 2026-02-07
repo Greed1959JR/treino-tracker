@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Histórico · Treino Tracker{% endblock %}
+{% block topbar_title %}Histórico{% endblock %}
+
+{% block content %}
+<div class="tt-page">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <h3 class="mb-0 fw-semibold">Histórico</h3>
+      <small class="text-muted">Veja seus treinos finalizados e acesse os detalhes.</small>
+    </div>
+  </div>
+
+  {% if not sessoes %}
+    <div class="tt-card p-4">
+      <div class="text-muted">Você ainda não possui treinos no histórico.</div>
+    </div>
+  {% else %}
+    <div class="tt-list">
+      {% for s in sessoes %}
+        <a class="tt-item" href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
+          <div class="tt-item-main">
+            <div class="tt-item-title">{{ s.treino_nome or "Treino" }}</div>
+            <div class="tt-item-sub">
+              <span>Início: {{ s.iniciado_em|dt_br }}</span>
+              {% if s.finalizado_em %}
+                <span class="mx-2">•</span>
+                <span>Fim: {{ s.finalizado_em|dt_br }}</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="tt-item-chevron" aria-hidden="true">›</div>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
