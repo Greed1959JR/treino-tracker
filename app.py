@@ -2149,15 +2149,15 @@ except Exception:
     unread_by_student = {}
     unread_total = 0
 
-    return render_template(
-        "coach_dashboard.html",
-        links=links,
-        students_by_id=students_by_id,
-        invites=invites,
-        invite_students_by_id=invite_students_by_id,
-        unread_by_student=unread_by_student,
-        unread_total=unread_total,
-    )
+return render_template(
+"coach_dashboard.html",
+links=links,
+students_by_id=students_by_id,
+invites=invites,
+invite_students_by_id=invite_students_by_id,
+unread_by_student=unread_by_student,
+unread_total=unread_total,
+)
 
 
 
@@ -4321,7 +4321,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
 
 
 
