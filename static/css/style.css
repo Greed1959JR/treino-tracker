@@ -166,7 +166,7 @@ body{
   overflow: hidden;
   flex: 0 0 auto;
 }
-.tt-brand-logo img{ width: 170%; height: 170%; object-fit: contain; }
+.tt-brand-logo img{ width: 100%; height: 100%; object-fit: contain; }
 
 .tt-brand-text{
   font-weight: 700;
@@ -682,52 +682,35 @@ body{
 
 
 
-/* ====== UI polish (mobile menu button + brand badge) ====== */
-.tt-brand-logo{
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  letter-spacing: .5px;
-  background: rgba(255,255,255,.14);
-  border: 1px solid rgba(255,255,255,.18);
-  color: #fff;
-  flex: 0 0 auto;
+/* =======================
+   SIDEBAR COLLAPSE (DESKTOP)
+   - Usa o checkbox #ttNavToggle: unchecked = colapsado no desktop
+======================= */
+@media (min-width: 901px){
+  /* quando checkbox NÃO está marcado, colapsa */
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-sidebar{
+    width: 88px;
+    flex-basis: 88px;
+    padding: 16px 10px;
+  }
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-brand{ justify-content: center; }
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-brand-text{ display:none; }
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item span{ display:none; }
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item{ justify-content:center; }
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item i{ margin:0; }
+  /* separador e ações */
+  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-sep{ margin: 10px 8px; }
 }
 
-.tt-burger{
-  background: transparent;
-  border: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+/* =======================
+   MOBILE OFF-CANVAS
+======================= */
+@media (max-width: 900px){
+  .tt-sidebar{ position: fixed; left:0; top:0; z-index: 2000; transform: translateX(-105%); transition: transform .18s ease; width: 280px; }
+  .tt-main{ flex: 1 1 auto; }
+  /* backdrop */
+  .tt-backdrop{ display:none; position: fixed; inset:0; background: rgba(0,0,0,.45); z-index: 1500; }
+  #ttNavToggle:checked ~ .tt-shell .tt-sidebar{ transform: translateX(0); }
+  #ttNavToggle:checked ~ .tt-shell .tt-backdrop{ display:block; }
+  .tt-close{ display:inline-flex; margin-left:auto; }
 }
-.tt-burger:hover{ background: rgba(0,0,0,.08); }
-:root[data-theme="dark"] .tt-burger:hover{ background: rgba(255,255,255,.08); }
-
-.tt-burger span{
-  width: 20px;
-  height: 2px;
-}
-
-/* list for historico */
-.tt-list{ display: flex; flex-direction: column; gap: 10px; }
-.tt-item{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid var(--tt-border);
-  background: rgba(255,255,255,.55);
-  text-decoration: none;
-}
-:root[data-theme="dark"] .tt-item{ background: rgba(18,18,18,.55); }
-.tt-item:hover{ transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0,0,0,.10); }
-.tt-item-title{ font-weight: 800; color: var(--tt-text); }
-.tt-item-sub{ color: var(--tt-muted); font-size: 12.5px; }
-.tt-item-chevron{ font-size: 22px; color: var(--tt-muted); line-height: 1; }
