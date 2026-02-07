@@ -217,31 +217,146 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-def assert_treino_owner(treino_id: str):
+
+# =========================
+# Perfis / Papéis (Aluno x Coach)
+# =========================
+
+def _current_user_id() -> str | None:
+    return session.get("usuario_id")
+
+def _current_profile() -> dict:
+    """Perfil carregado no request (ver _load_current_profile)."""
+    return getattr(g, "profile", None) or {}
+
+def _is_personal() -> bool:
+    return bool(_current_profile().get("is_personal"))
+
+def _active_role() -> str:
+    return (_current_profile().get("active_role") or "student").strip().lower()
+
+def _is_coach_mode() -> bool:
+    return _is_personal() and _active_role() == "coach"
+
+def _ensure_role_allowed():
+    """Normaliza o papel ativo em memória (evita estado inválido)."""
+    p = _current_profile()
+    if not p:
+        return
+    role = (p.get("active_role") or "student").strip().lower()
+    if role == "coach" and not p.get("is_personal"):
+        p["active_role"] = "student"
+    elif role not in ("student", "coach"):
+        p["active_role"] = "student"
+
+def coach_mode_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not _current_user_id():
+            return redirect(url_for("login"))
+        if not _is_coach_mode():
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated
+
+def student_mode_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not _current_user_id():
+            return redirect(url_for("login"))
+        if _active_role() != "student":
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated
+
+def _coach_has_permission(student_id: str, perm_key: str = "manage_workouts") -> bool:
+    """Verifica vínculo ativo e permissão do coach sobre um aluno.
+
+    Requer RLS na tabela personal_student_links:
+    - coach consegue ler linhas onde personal_id = auth.uid()
     """
-    Garante que o treino pertence ao usuário logado; caso contrário, 403.
+    coach_id = _current_user_id()
+    if not coach_id or not student_id:
+        return False
+    try:
+        row = (supabase.table("personal_student_links")
+            .select("permissions,revoked_at")
+            .eq("personal_id", coach_id)
+            .eq("student_id", student_id)
+            .is_("revoked_at", "null")
+            .single()
+            .execute()
+        ).data or {}
+        perms = row.get("permissions") or {}
+        return bool(perms.get(perm_key))
+    except Exception:
+        return False
+def assert_treino_owner(treino_id: str):
+    """Garante acesso ao treino.
+
+    - Dono do treino (treinos.usuario_id == auth.uid()) sempre tem acesso.
+    - Em modo Coach, permite acesso se existir vínculo ativo com permissão
+      'manage_workouts' entre coach e o aluno dono do treino.
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for('login'))
-    res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
-    if not res or not res.data:
-        abort(403)
+        return redirect(url_for("login"))
+
+    try:
+        row = (
+            supabase.table("treinos")
+            .select("id,usuario_id")
+            .eq("id", treino_id)
+            .single()
+            .execute()
+        ).data
+    except Exception:
+        row = None
+
+    if not row:
+        abort(404)
+
+    owner_id = row.get("usuario_id")
+    if owner_id == usuario_id:
+        return
+
+    # Coach pode editar treino do aluno se autorizado
+    if _is_coach_mode() and _coach_has_permission(owner_id, "manage_workouts"):
+        return
+
+    abort(403)
+
 
 def assert_te_owner(te_id: str):
-    """
-    Garante que um item de treinos_exercicios pertence a um treino do usuário.
+    """Garante acesso a um item de treinos_exercicios.
+
+    Regras iguais ao assert_treino_owner, derivando o treino_id do item.
     """
     usuario_id = session.get("usuario_id")
     if not usuario_id:
-        return redirect(url_for('login'))
-    te = supabase.table("treinos_exercicios").select("treino_id").eq("id", te_id).single().execute()
-    if not te or not te.data:
+        return redirect(url_for("login"))
+
+    try:
+        te = (
+            supabase.table("treinos_exercicios")
+            .select("treino_id")
+            .eq("id", te_id)
+            .single()
+            .execute()
+        ).data
+    except Exception:
+        te = None
+
+    if not te:
         abort(404)
-    treino_id = te.data["treino_id"]
-    res = supabase.table("treinos").select("id").eq("id", treino_id).eq("usuario_id", usuario_id).single().execute()
-    if not res or not res.data:
-        abort(403)
+
+    treino_id = te.get("treino_id")
+    if not treino_id:
+        abort(404)
+
+    # Reaproveita a regra de acesso do treino
+    assert_treino_owner(treino_id)
+
 
 def assert_sessao_owner(sessao_id: str):
     """
@@ -369,6 +484,56 @@ def _attach_supabase_client_to_request():
     access_token = session.get("access_token")
     g.sb = get_supabase_client(access_token)
 
+
+@app.before_request
+def _load_current_profile():
+    """Carrega o perfil do usuário logado (public.perfis) para o request.
+
+    Mantemos isso em g.profile para:
+    - controlar menu (Aluno x Coach)
+    - controlar permissões do Coach
+    """
+    g.profile = None
+    uid = session.get("usuario_id")
+    if not uid:
+        return
+
+    try:
+        row = (
+            supabase.table("perfis")
+            .select(
+                "id,nome,email_recuperacao,is_personal,active_role,"
+                "personal_display_name,personal_bio,personal_contact"
+            )
+            .eq("id", uid)
+            .single()
+            .execute()
+        ).data or {}
+    except Exception:
+        row = {}
+
+    if not row:
+        row = {"id": uid, "nome": session.get("nome") or ""}
+
+    # Normaliza campos
+    row["is_personal"] = bool(row.get("is_personal"))
+    role = (row.get("active_role") or "student").strip().lower()
+    if role not in ("student", "coach"):
+        role = "student"
+    if role == "coach" and not row["is_personal"]:
+        role = "student"
+    row["active_role"] = role
+
+    # Sincroniza nome em sessão (usado em várias telas)
+    if row.get("nome"):
+        session["nome"] = row["nome"]
+
+    g.profile = row
+
+
+@app.context_processor
+def _inject_current_profile():
+    return {"current_profile": getattr(g, "profile", None)}
 
 # =========================
 # Filtros/Jinja: datas no padrão BR (DD/MM/AAAA HH:MM) e fuso de São Paulo
@@ -1065,11 +1230,18 @@ def resetar_senha():
 @app.route("/perfil", methods=["GET", "POST"])
 @login_required
 def perfil():
-    """Tela simples para o usuário salvar/alterar email de recuperação."""
+    """Perfil do usuário.
+
+    - Email de recuperação
+    - Ativar modo Personal (coach)
+    - Trocar modo ativo (Aluno x Coach)
+    - Convites recebidos (aluno)
+    """
     user_id = session.get("usuario_id")
-    if request.method == "POST":
+
+    # Atualiza email de recuperação (form antigo)
+    if request.method == "POST" and request.form.get("form_name") == "recovery_email":
         email = (request.form.get("email_recuperacao") or "").strip()
-        # salva no perfil (RLS garante que só o próprio altere)
         supabase.table("perfis").upsert({
             "id": user_id,
             "nome": session.get("nome") or "",
@@ -1078,10 +1250,66 @@ def perfil():
         flash("Email de recuperação atualizado!", "success")
         return redirect(url_for("perfil"))
 
-    # GET
-    p = supabase.table("perfis").select("nome,email_recuperacao").eq("id", user_id).single().execute()
-    perfil = p.data or {}
-    return render_template("perfil.html", perfil=perfil)
+    # GET (ou POST de outros forms que vão para rotas específicas)
+    p = supabase.table("perfis").select(
+        "id,nome,email_recuperacao,is_personal,active_role,"
+        "personal_display_name,personal_bio,personal_contact"
+    ).eq("id", user_id).single().execute()
+    perfil_row = p.data or {}
+
+    # Convites pendentes (aluno)
+    invites = []
+    personal_by_id = {}
+    try:
+        invites = (
+            supabase.table("personal_invites")
+            .select("id,personal_id,status,created_at")
+            .eq("student_id", user_id)
+            .eq("status", "pending")
+            .order("created_at", desc=True)
+            .execute()
+            .data
+            or []
+        )
+        personal_ids = [i.get("personal_id") for i in invites if i.get("personal_id")]
+        if personal_ids:
+            rows = (
+                supabase.table("perfis")
+                .select("id,nome,personal_display_name,personal_contact")
+                .in_("id", personal_ids)
+                .execute()
+                .data
+                or []
+            )
+            personal_by_id = {r["id"]: r for r in rows if r.get("id")}
+    except Exception:
+        invites = []
+        personal_by_id = {}
+
+    # Personals vinculados (para o aluno ver e revogar no futuro — por enquanto só exibe)
+    links_as_student = []
+    try:
+        links_as_student = (
+            supabase.table("personal_student_links")
+            .select("id,personal_id,permissions,created_at")
+            .eq("student_id", user_id)
+            .is_("revoked_at", "null")
+            .order("created_at", desc=True)
+            .execute()
+            .data
+            or []
+        )
+    except Exception:
+        links_as_student = []
+
+    return render_template(
+        "perfil.html",
+        perfil=perfil_row,
+        invites=invites,
+        personal_by_id=personal_by_id,
+        links_as_student=links_as_student,
+        current_profile=getattr(g, "profile", None),
+    )
 
 @app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
 @login_required
@@ -1706,7 +1934,10 @@ def cadastro():
 @app.route('/menu')
 @login_required
 def menu():
-    return render_template('menu.html')
+    # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
+    if _is_coach_mode():
+        return redirect(url_for("coach_dashboard"))
+    return render_template("menu.html")
 
 
 @app.get('/exercicios')
@@ -1715,6 +1946,739 @@ def exercicios_alias():
     # Algumas versões antigas/prefetch chamam /exercicios. Mantemos um alias para evitar 404.
     return redirect(url_for('menu'))
 
+
+# =========================
+# Modo Personal (Personal)
+# =========================
+
+@app.route("/perfil/modo", methods=["POST"])
+@login_required
+def alternar_modo_perfil():
+    """Alterna entre modo Aluno e Coach (somente se is_personal=true)."""
+    uid = session.get("usuario_id")
+    if not uid:
+        return redirect(url_for("login"))
+
+    alvo = (request.form.get("alvo") or "").strip().lower()
+    if alvo not in ("student", "coach"):
+        alvo = "student"
+
+    # Só pode entrar em coach se for personal
+    prof = _current_profile()
+    is_personal = bool((prof or {}).get("is_personal"))
+    if alvo == "coach" and not is_personal:
+        flash("Ative o modo Personal antes de usar o painel de Coach.", "warning")
+        return redirect(url_for("perfil"))
+
+    # Atualiza no banco (RLS permite apenas o próprio)
+    try:
+        supabase.table("perfis").update({"active_role": alvo}).eq("id", uid).execute()
+    except Exception:
+        flash("Não foi possível trocar o modo agora. Tente novamente.", "danger")
+        return redirect(url_for("perfil"))
+
+    flash("Modo atualizado!", "success")
+    return redirect(url_for("menu"))
+
+
+@app.route("/perfil/virar-coach", methods=["POST"])
+@login_required
+def virar_coach():
+    """Ativa o usuário como personal/coach (uma vez)."""
+    uid = session.get("usuario_id")
+    if not uid:
+        return redirect(url_for("login"))
+
+    display = (request.form.get("personal_display_name") or "").strip()
+    contact = (request.form.get("personal_contact") or "").strip()
+    bio = (request.form.get("personal_bio") or "").strip()
+
+    # validações leves
+    if len(display) < 2:
+        flash("Informe um nome profissional (mín. 2 caracteres).", "warning")
+        return redirect(url_for("perfil"))
+
+    payload = {
+        "id": uid,
+        "nome": session.get("nome") or "",
+        "is_personal": True,
+        "active_role": "coach",
+        "personal_display_name": display,
+        "personal_contact": contact or None,
+        "personal_bio": bio or None,
+    }
+
+    try:
+        supabase.table("perfis").upsert(payload).execute()
+    except Exception:
+        flash("Não foi possível ativar o modo Personal agora.", "danger")
+        return redirect(url_for("perfil"))
+
+    flash("Modo Personal ativado! Você já está no modo Coach.", "success")
+    return redirect(url_for("coach_dashboard"))
+
+
+@app.route("/coach")
+@coach_mode_required
+def coach_dashboard():
+    """Dashboard do coach: lista alunos e convites pendentes."""
+    coach_id = session.get("usuario_id")
+
+    # alunos ativos
+    links = (
+        supabase.table("personal_student_links")
+        .select("student_id,permissions,created_at")
+        .eq("personal_id", coach_id)
+        .is_("revoked_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+    student_ids = [l.get("student_id") for l in links if l.get("student_id")]
+    students_by_id = {}
+    if student_ids:
+        rows = (
+            supabase.table("perfis")
+            .select("id,nome")
+            .in_("id", student_ids)
+            .execute()
+            .data
+            or []
+        )
+        students_by_id = {r["id"]: r for r in rows if r.get("id")}
+
+    # convites pendentes enviados
+    invites = (
+        supabase.table("personal_invites")
+        .select("id,student_id,status,created_at")
+        .eq("personal_id", coach_id)
+        .eq("status", "pending")
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+    invite_student_ids = [i.get("student_id") for i in invites if i.get("student_id")]
+    invite_students_by_id = {}
+    if invite_student_ids:
+        rows = (
+            supabase.table("perfis")
+            .select("id,nome")
+            .in_("id", invite_student_ids)
+            .execute()
+            .data
+            or []
+        )
+        invite_students_by_id = {r["id"]: r for r in rows if r.get("id")}
+
+    return render_template(
+        "coach_dashboard.html",
+        links=links,
+        students_by_id=students_by_id,
+        invites=invites,
+        invite_students_by_id=invite_students_by_id,
+    )
+
+
+@app.route("/coach/invite", methods=["POST"])
+@coach_mode_required
+def coach_invite_student():
+    """Coach envia convite para um aluno (por nome exato)."""
+    coach_id = session.get("usuario_id")
+    student_name = (request.form.get("student_name") or "").strip()
+    if not student_name:
+        flash("Informe o nome do aluno.", "warning")
+        return redirect(url_for("coach_dashboard"))
+
+    # Busca aluno por nome usando service_role (evita depender de policy e evita enumerar por client)
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        res = (
+            admin_sb.table("perfis")
+            .select("id,nome")
+            .eq("nome", student_name)
+            .limit(1)
+            .execute()
+        )
+        row = (res.data or [None])[0]
+    except Exception:
+        row = None
+
+    if not row:
+        flash("Aluno não encontrado. Peça para ele se cadastrar com esse nome.", "danger")
+        return redirect(url_for("coach_dashboard"))
+
+    student_id = row.get("id")
+    if not student_id:
+        flash("Aluno inválido.", "danger")
+        return redirect(url_for("coach_dashboard"))
+
+    if student_id == coach_id:
+        flash("Você não pode convidar a si mesmo.", "warning")
+        return redirect(url_for("coach_dashboard"))
+
+    # Verifica se já existe vínculo ativo
+    try:
+        existing = (
+            supabase.table("personal_student_links")
+            .select("id")
+            .eq("personal_id", coach_id)
+            .eq("student_id", student_id)
+            .is_("revoked_at", "null")
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if existing:
+            flash("Esse aluno já está vinculado a você.", "info")
+            return redirect(url_for("coach_dashboard"))
+    except Exception:
+        pass
+
+    # Cria convite (RLS: personal_id=auth.uid)
+    try:
+        supabase.table("personal_invites").insert({
+            "personal_id": coach_id,
+            "student_id": student_id,
+            "status": "pending",
+        }).execute()
+    except Exception:
+        flash("Não foi possível enviar o convite agora. Tente novamente.", "danger")
+        return redirect(url_for("coach_dashboard"))
+
+    flash(f"Convite enviado para {student_name}!", "success")
+    return redirect(url_for("coach_dashboard"))
+
+
+@app.route("/coach/aluno/<student_id>")
+@coach_mode_required
+def coach_aluno(student_id):
+    """Página do aluno: lista treinos do aluno."""
+    coach_id = session.get("usuario_id")
+
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # dados do aluno
+    aluno = (
+        supabase.table("perfis")
+        .select("id,nome")
+        .eq("id", student_id)
+        .single()
+        .execute()
+        .data
+        or {}
+    )
+
+    treinos = (
+        supabase.table("treinos")
+        .select("id,nome,criado_em,ordem,created_by")
+        .eq("usuario_id", student_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+    return render_template("coach_aluno.html", aluno=aluno, treinos=treinos)
+
+
+@app.route("/coach/aluno/<student_id>/criar-treino", methods=["GET", "POST"])
+@coach_mode_required
+def coach_criar_treino(student_id):
+    """Coach cria um treino para um aluno (o aluno é o owner/usuario_id)."""
+    coach_id = session.get("usuario_id")
+
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    aluno = (
+        supabase.table("perfis")
+        .select("id,nome")
+        .eq("id", student_id)
+        .single()
+        .execute()
+        .data
+        or {}
+    )
+
+    if request.method == "POST":
+        nome = (request.form.get("nome") or "").strip()
+        if not nome:
+            flash("Nome do treino é obrigatório.", "warning")
+            return render_template("coach_criar_treino.html", aluno=aluno), 400
+
+        # ordem: último + 1
+        try:
+            ult = (
+                supabase.table("treinos")
+                .select("ordem")
+                .eq("usuario_id", student_id)
+                .order("ordem", desc=True)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            ultima_ordem = int(ult[0].get("ordem") or 0) if ult else 0
+        except Exception:
+            ultima_ordem = 0
+
+        payload = {
+            "usuario_id": student_id,
+            "nome": nome,
+            "ordem": ultima_ordem + 1,
+            "created_by": coach_id,
+            "assigned_by_personal_id": coach_id,
+        }
+
+        try:
+            treino = supabase.table("treinos").insert(payload).execute().data
+            treino_id = (treino or [{}])[0].get("id")
+        except Exception as e:
+            flash(f"Erro ao criar treino: {e}", "danger")
+            return render_template("coach_criar_treino.html", aluno=aluno), 400
+
+        flash("Treino criado! Agora adicione exercícios.", "success")
+        return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
+
+    return render_template("coach_criar_treino.html", aluno=aluno)
+
+
+@app.route("/coach/aluno/<student_id>/treino/<treino_id>/adicionar", methods=["GET"])
+@coach_mode_required
+def coach_adicionar_exercicios_treino(student_id, treino_id):
+    """Coach adiciona exercícios ao treino do aluno."""
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # garante que o treino realmente é do aluno
+    try:
+        t = (
+            supabase.table("treinos")
+            .select("id,usuario_id,nome")
+            .eq("id", treino_id)
+            .single()
+            .execute()
+        ).data
+    except Exception:
+        t = None
+
+    if not t or t.get("usuario_id") != student_id:
+        abort(404)
+
+    grupo = (request.args.get("grupo") or "").strip()
+
+    grupos = _get_grupos_cached()
+    exercicios = _get_exercicios_cached()
+
+    if grupo:
+        exercicios = [e for e in exercicios if (e.get("grupo") or "") == grupo]
+
+    return render_template(
+        "coach_adicionar_exercicios_treino.html",
+        treino=t,
+        grupos=grupos,
+        exercicios=exercicios,
+        grupo_atual=grupo,
+        aluno_id=student_id,
+    )
+
+@app.route("/coach/aluno/<student_id>/treino/<treino_id>/adicionar", methods=["POST"])
+@coach_mode_required
+def coach_adicionar_exercicios_treino_post(student_id, treino_id):
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # garantir treino do aluno
+    try:
+        t = (
+            supabase.table("treinos")
+            .select("id,usuario_id")
+            .eq("id", treino_id)
+            .single()
+            .execute()
+        ).data
+    except Exception:
+        t = None
+    if not t or t.get("usuario_id") != student_id:
+        abort(404)
+
+    exercicios_ids = request.form.getlist("exercicios") or []
+    exercicios_ids = [e for e in exercicios_ids if (e or "").strip()]
+    if not exercicios_ids:
+        flash("Selecione pelo menos um exercício.", "warning")
+        return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
+
+    # ordem inicial: último + 1
+    try:
+        ult = (
+            supabase.table("treinos_exercicios")
+            .select("ordem")
+            .eq("treino_id", treino_id)
+            .order("ordem", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        ordem_atual = int(ult[0].get("ordem") or 0) if ult else 0
+    except Exception:
+        ordem_atual = 0
+
+    # insere em lote
+    rows = []
+    for ex_id in exercicios_ids:
+        ordem_atual += 1
+        rows.append({
+            "treino_id": treino_id,
+            "exercicio_id": ex_id,
+            "ordem": ordem_atual,
+        })
+
+    try:
+        supabase.table("treinos_exercicios").insert(rows).execute()
+        flash(f"{len(rows)} exercício(s) adicionados!", "success")
+    except Exception as e:
+        flash(f"Erro ao adicionar exercícios: {e}", "danger")
+
+    return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
+
+
+@app.route("/coach/aluno/<student_id>/vinculo/revogar", methods=["POST"])
+@coach_mode_required
+def coach_revogar_vinculo(student_id):
+    """Coach revoga (desvincula) um aluno."""
+    coach_id = session.get("usuario_id")
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    try:
+        supabase.table("personal_student_links").update({
+            "revoked_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        }).eq("personal_id", coach_id).eq("student_id", student_id).execute()
+        flash("Aluno desvinculado.", "success")
+    except Exception:
+        flash("Não foi possível desvincular agora.", "danger")
+
+    return redirect(url_for("coach_dashboard"))
+
+
+
+@app.route("/coach/aluno/<student_id>/treino/<treino_id>", methods=["GET"])
+@coach_mode_required
+def coach_ver_treino(student_id, treino_id):
+    """Visualiza e gerencia um treino de um aluno (lista de exercícios, editar, remover, reordenar)."""
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # treino precisa ser do aluno
+    treino = (
+        supabase.table("treinos")
+        .select("*")
+        .eq("id", treino_id)
+        .eq("usuario_id", student_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not treino:
+        abort(404)
+
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("id, carga, series, repeticoes, comentario, ordem, exercicio_id, exercicios!fk_exercicio(nome, gif, grupo)")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+
+    for a in associados:
+        ex = a.get("exercicios")
+        if isinstance(ex, list):
+            a["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            a["exercicios"] = {}
+
+    aluno = (
+        supabase.table("perfis")
+        .select("id,nome")
+        .eq("id", student_id)
+        .single()
+        .execute()
+        .data
+    ) or {"id": student_id, "nome": "Aluno"}
+
+    return render_template(
+        "coach_ver_treino.html",
+        aluno=aluno,
+        treino=treino,
+        associados=associados,
+    )
+
+
+@app.route("/coach/treino_exercicio/<te_id>/atualizar", methods=["POST"])
+@coach_mode_required
+def coach_atualizar_treino_exercicio(te_id):
+    """Atualiza parâmetros de um exercício dentro de um treino do aluno."""
+    student_id = request.form.get("student_id")
+    treino_id = request.form.get("treino_id")
+    if not student_id or not treino_id:
+        abort(400)
+
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # Confere se o item pertence ao treino do aluno (defesa extra)
+    te = (
+        supabase.table("treinos_exercicios")
+        .select("id,treino_id")
+        .eq("id", te_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not te or te.get("treino_id") != treino_id:
+        abort(404)
+
+    # treino precisa ser do aluno
+    t = (
+        supabase.table("treinos")
+        .select("id,usuario_id")
+        .eq("id", treino_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not t or t.get("usuario_id") != student_id:
+        abort(403)
+
+    def _to_int(v):
+        try:
+            return int(v)
+        except Exception:
+            return None
+
+    carga = (request.form.get("carga") or "").strip()
+    repeticoes = _to_int((request.form.get("repeticoes") or "").strip())
+    series = _to_int((request.form.get("series") or "").strip())
+    comentario = (request.form.get("comentario") or "").strip()
+
+    # normaliza carga: se vazio, salva null
+    carga_val = None
+    if carga != "":
+        # mantém string (pode ser "40" ou "40kg" dependendo de como você usa)
+        carga_val = carga
+
+    update = {
+        "carga": carga_val,
+        "repeticoes": repeticoes,
+        "series": series,
+        "comentario": comentario if comentario != "" else None,
+    }
+
+    try:
+        supabase.table("treinos_exercicios").update(update).eq("id", te_id).execute()
+        flash("Exercício atualizado!", "success")
+    except Exception as e:
+        flash(f"Erro ao atualizar: {e}", "danger")
+
+    return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+
+@app.route("/coach/treino_exercicio/<te_id>/remover", methods=["POST"])
+@coach_mode_required
+def coach_remover_treino_exercicio(te_id):
+    """Remove um exercício do treino do aluno."""
+    student_id = request.form.get("student_id")
+    treino_id = request.form.get("treino_id")
+    if not student_id or not treino_id:
+        abort(400)
+
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # Confere se é mesmo do treino
+    te = (
+        supabase.table("treinos_exercicios")
+        .select("id,treino_id")
+        .eq("id", te_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not te or te.get("treino_id") != treino_id:
+        abort(404)
+
+    # Confere dono do treino
+    t = (
+        supabase.table("treinos")
+        .select("id,usuario_id")
+        .eq("id", treino_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not t or t.get("usuario_id") != student_id:
+        abort(403)
+
+    try:
+        supabase.table("treinos_exercicios").delete().eq("id", te_id).execute()
+        flash("Exercício removido.", "success")
+    except Exception as e:
+        flash(f"Erro ao remover: {e}", "danger")
+
+    return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+
+@app.route("/coach/treino/<treino_id>/mover", methods=["POST"])
+@coach_mode_required
+def coach_mover_exercicio_treino(treino_id):
+    """Move um exercício para cima/baixo dentro do treino do aluno (swap de ordem)."""
+    student_id = request.form.get("student_id")
+    te_id = request.form.get("te_id")
+    direction = (request.form.get("direction") or "").lower()
+    if not student_id or not te_id or direction not in ("up", "down"):
+        abort(400)
+
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    # Confere dono do treino
+    t = (
+        supabase.table("treinos")
+        .select("id,usuario_id")
+        .eq("id", treino_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not t or t.get("usuario_id") != student_id:
+        abort(403)
+
+    itens = (
+        supabase.table("treinos_exercicios")
+        .select("id,ordem")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+    # encontra índice
+    idx = next((i for i,x in enumerate(itens) if x.get("id")==te_id), None)
+    if idx is None:
+        abort(404)
+
+    swap_idx = idx - 1 if direction=="up" else idx + 1
+    if swap_idx < 0 or swap_idx >= len(itens):
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+    a = itens[idx]
+    b = itens[swap_idx]
+    ordem_a = a.get("ordem")
+    ordem_b = b.get("ordem")
+    if ordem_a is None or ordem_b is None:
+        # fallback: reordena por index se ordem estiver nula
+        for i,x in enumerate(itens, start=1):
+            supabase.table("treinos_exercicios").update({"ordem": i}).eq("id", x["id"]).execute()
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+    # swap
+    try:
+        supabase.table("treinos_exercicios").update({"ordem": ordem_b}).eq("id", a["id"]).execute()
+        supabase.table("treinos_exercicios").update({"ordem": ordem_a}).eq("id", b["id"]).execute()
+    except Exception as e:
+        flash(f"Erro ao reordenar: {e}", "danger")
+
+    return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+
+
+
+@app.route("/perfil/invites/<invite_id>/accept", methods=["POST"])
+@login_required
+@student_mode_required
+def accept_invite(invite_id):
+    """Aluno aceita um convite de personal."""
+    student_id = session.get("usuario_id")
+
+    # busca o convite (RLS: student_id=auth.uid)
+    inv = (
+        supabase.table("personal_invites")
+        .select("id,personal_id,student_id,status")
+        .eq("id", invite_id)
+        .single()
+        .execute()
+        .data
+        or {}
+    )
+    if not inv or inv.get("student_id") != student_id:
+        abort(404)
+
+    if inv.get("status") != "pending":
+        flash("Esse convite já foi respondido.", "info")
+        return redirect(url_for("perfil"))
+
+    personal_id = inv.get("personal_id")
+
+    # cria vínculo (permissions padrão)
+    default_perms = {"manage_workouts": True, "view_history": False, "coach_notes": False}
+    try:
+        supabase.table("personal_student_links").insert({
+            "personal_id": personal_id,
+            "student_id": student_id,
+            "permissions": default_perms,
+        }).execute()
+        supabase.table("personal_invites").update({
+            "status": "accepted",
+            "responded_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        }).eq("id", invite_id).execute()
+    except Exception:
+        flash("Não foi possível aceitar o convite agora.", "danger")
+        return redirect(url_for("perfil"))
+
+    flash("Convite aceito! Seu personal já pode criar treinos para você.", "success")
+    return redirect(url_for("perfil"))
+
+
+@app.route("/perfil/invites/<invite_id>/reject", methods=["POST"])
+@login_required
+@student_mode_required
+def reject_invite(invite_id):
+    """Aluno recusa um convite de personal."""
+    student_id = session.get("usuario_id")
+
+    inv = (
+        supabase.table("personal_invites")
+        .select("id,student_id,status")
+        .eq("id", invite_id)
+        .single()
+        .execute()
+        .data
+        or {}
+    )
+    if not inv or inv.get("student_id") != student_id:
+        abort(404)
+
+    if inv.get("status") != "pending":
+        flash("Esse convite já foi respondido.", "info")
+        return redirect(url_for("perfil"))
+
+    try:
+        supabase.table("personal_invites").update({
+            "status": "rejected",
+            "responded_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        }).eq("id", invite_id).execute()
+    except Exception:
+        flash("Não foi possível recusar o convite agora.", "danger")
+        return redirect(url_for("perfil"))
+
+    flash("Convite recusado.", "success")
+    return redirect(url_for("perfil"))
 
 @app.route('/analytics')
 @login_required
