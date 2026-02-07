@@ -4080,7 +4080,7 @@ def historico():
     for s in sessoes:
         s["treino_nome"] = treinos_map.get(s["treino_id"], "Treino")
 
-    return render_template("historico.html", sessoes=sessoes)
+    return render_template("historico_lista.html", sessoes=sessoes)
 
 
 @app.route("/historico/<sessao_id>")
