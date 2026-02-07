@@ -3428,6 +3428,111 @@ def analytics_exercicio(exercicio_id):
     )
 
 
+
+
+@app.route("/prs")
+@login_required
+def prs():
+    """Recordes pessoais (PRs) por exercício, calculados a partir das séries concluídas."""
+    usuario_id = session["usuario_id"]
+
+    # sessões finalizadas
+    sessoes = (
+        supabase.table("treino_sessoes")
+        .select("id, finalizado_em")
+        .eq("usuario_id", usuario_id)
+        .not_.is_("finalizado_em", "null")
+        .order("finalizado_em", desc=True)
+        .limit(1000)
+        .execute()
+        .data
+    ) or []
+
+    sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
+    if not sessao_ids:
+        return render_template("prs.html", prs=[], last_updated=None)
+
+    # exercícios da sessão (mapeia sxe -> exercicio)
+    sxes = (
+        supabase.table("treino_sessao_exercicios")
+        .select("id, sessao_id, exercicio_id")
+        .in_("sessao_id", sessao_ids)
+        .execute()
+        .data
+    ) or []
+
+    sxe_ids = [r.get("id") for r in sxes if r.get("id")]
+    if not sxe_ids:
+        return render_template("prs.html", prs=[], last_updated=None)
+
+    sxe_to_ex = {r["id"]: r.get("exercicio_id") for r in sxes if r.get("id")}
+    sxe_to_sessao = {r["id"]: r.get("sessao_id") for r in sxes if r.get("id")}
+    sessao_to_date = {s["id"]: s.get("finalizado_em") for s in sessoes if s.get("id")}
+
+    # séries concluídas
+    series = (
+        supabase.table("treino_sessao_series")
+        .select("treino_sessao_exercicio_id, carga, repeticoes, concluida")
+        .in_("treino_sessao_exercicio_id", sxe_ids)
+        .execute()
+        .data
+    ) or []
+
+    # nomes dos exercícios
+    ex_ids = sorted({ex_id for ex_id in sxe_to_ex.values() if ex_id})
+    ex_map = {}
+    if ex_ids:
+        ex_rows = (
+            supabase.table("exercicios")
+            .select("id, nome, grupo")
+            .in_("id", ex_ids)
+            .execute()
+            .data
+        ) or []
+        ex_map = {r["id"]: r for r in ex_rows if r.get("id")}
+
+    # agrega
+    agg = {}
+    for row in series:
+        if row.get("concluida") is False:
+            continue
+        sxe_id = row.get("treino_sessao_exercicio_id")
+        ex_id = sxe_to_ex.get(sxe_id)
+        if not ex_id:
+            continue
+        carga = float(row.get("carga") or 0)
+        reps = int(row.get("repeticoes") or 0)
+        vol = carga * reps
+
+        sessao_id = sxe_to_sessao.get(sxe_id)
+        done_at = sessao_to_date.get(sessao_id)
+
+        a = agg.setdefault(ex_id, {
+            "exercicio_id": ex_id,
+            "nome": (ex_map.get(ex_id) or {}).get("nome", "Exercício"),
+            "grupo": (ex_map.get(ex_id) or {}).get("grupo"),
+            "pr_carga": 0.0,
+            "pr_reps": 0,
+            "pr_volume": 0.0,
+            "last_done": done_at,
+        })
+
+        if carga > a["pr_carga"]:
+            a["pr_carga"] = carga
+        if reps > a["pr_reps"]:
+            a["pr_reps"] = reps
+        if vol > a["pr_volume"]:
+            a["pr_volume"] = vol
+
+        # mantém a data mais recente
+        if done_at and (a["last_done"] is None or str(done_at) > str(a["last_done"])):
+            a["last_done"] = done_at
+
+    prs_list = list(agg.values())
+    prs_list.sort(key=lambda x: (x.get("grupo") or "", x.get("nome") or ""))
+
+    last_updated = sessoes[0].get("finalizado_em") if sessoes else None
+    return render_template("prs.html", prs=prs_list, last_updated=last_updated)
 @app.route("/checkins", methods=["GET", "POST"])
 @login_required
 def checkins():
@@ -3898,7 +4003,77 @@ def treino_detalhado(id):
             "comentario": a.get("comentario"),
         })
 
-    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
+    
+    # Sugestão de progressão (bem simples): usa o último treino finalizado desse exercício
+    sugestoes = {}
+    try:
+        usuario_id = session.get("usuario_id")
+        ex_ids = [d.get("exercicio", {}).get("id") for d in detalhes if d.get("exercicio", {}).get("id")]
+        ex_ids = [x for x in ex_ids if x]
+        if usuario_id and ex_ids:
+            sessoes = (supabase.table("treino_sessoes")
+                .select("id, finalizado_em")
+                .eq("usuario_id", usuario_id)
+                .not_.is_("finalizado_em", "null")
+                .order("finalizado_em", desc=True)
+                .limit(30)
+                .execute().data) or []
+            sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
+            if sessao_ids:
+                sxes = (supabase.table("treino_sessao_exercicios")
+                    .select("id, sessao_id, exercicio_id")
+                    .in_("sessao_id", sessao_ids)
+                    .in_("exercicio_id", ex_ids)
+                    .execute().data) or []
+
+                # pega o mais recente por exercício
+                by_ex = {}
+                order_map = {sid:i for i, sid in enumerate(sessao_ids)}
+                for r in sxes:
+                    ex_id = r.get("exercicio_id")
+                    if not ex_id or not r.get("id"):
+                        continue
+                    cur = by_ex.get(ex_id)
+                    if cur is None or order_map.get(r.get("sessao_id"), 999) < order_map.get(cur.get("sessao_id"), 999):
+                        by_ex[ex_id] = r
+
+                # busca séries desses registros
+                sxe_ids = [r.get("id") for r in by_ex.values() if r.get("id")]
+                if sxe_ids:
+                    series = (supabase.table("treino_sessao_series")
+                        .select("treino_sessao_exercicio_id, carga, repeticoes, concluida")
+                        .in_("treino_sessao_exercicio_id", sxe_ids)
+                        .execute().data) or []
+
+                    # agrega por sxe
+                    s_by = {}
+                    for s in series:
+                        if s.get("concluida") is False:
+                            continue
+                        sxe_id = s.get("treino_sessao_exercicio_id")
+                        if not sxe_id: 
+                            continue
+                        s_by.setdefault(sxe_id, []).append(s)
+
+                    for ex_id, r in by_ex.items():
+                        arr = s_by.get(r.get("id"), [])
+                        if not arr:
+                            continue
+                        best = max(arr, key=lambda x: float(x.get("carga") or 0))
+                        best_carga = float(best.get("carga") or 0)
+                        best_reps = int(best.get("repeticoes") or 0)
+
+                        # regra: bateu 10+ reps no melhor set -> +2.5kg, senão mantém
+                        inc = 2.5 if best_reps >= 10 else 0.0
+                        sugestoes[ex_id] = {
+                            "base_carga": best_carga,
+                            "base_reps": best_reps,
+                            "sug_carga": round(best_carga + inc, 2),
+                        }
+    except Exception:
+        sugestoes = {}
+
+    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes, sugestoes=sugestoes)
 
 
 @app.route("/treino/<id>/editar", methods=["GET"])
@@ -4080,7 +4255,7 @@ def historico():
     for s in sessoes:
         s["treino_nome"] = treinos_map.get(s["treino_id"], "Treino")
 
-    return render_template("historico_lista.html", sessoes=sessoes)
+    return render_template("historico.html", sessoes=sessoes)
 
 
 @app.route("/historico/<sessao_id>")
