@@ -680,3 +680,54 @@ body{
   opacity: 0.55 !important;
 }
 
+
+
+/* ====== UI polish (mobile menu button + brand badge) ====== */
+.tt-brand-logo{
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  letter-spacing: .5px;
+  background: rgba(255,255,255,.14);
+  border: 1px solid rgba(255,255,255,.18);
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.tt-burger{
+  background: transparent;
+  border: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.tt-burger:hover{ background: rgba(0,0,0,.08); }
+:root[data-theme="dark"] .tt-burger:hover{ background: rgba(255,255,255,.08); }
+
+.tt-burger span{
+  width: 20px;
+  height: 2px;
+}
+
+/* list for historico */
+.tt-list{ display: flex; flex-direction: column; gap: 10px; }
+.tt-item{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: rgba(255,255,255,.55);
+  text-decoration: none;
+}
+:root[data-theme="dark"] .tt-item{ background: rgba(18,18,18,.55); }
+.tt-item:hover{ transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0,0,0,.10); }
+.tt-item-title{ font-weight: 800; color: var(--tt-text); }
+.tt-item-sub{ color: var(--tt-muted); font-size: 12.5px; }
+.tt-item-chevron{ font-size: 22px; color: var(--tt-muted); line-height: 1; }
