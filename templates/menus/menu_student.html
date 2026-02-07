@@ -1,13 +1,49 @@
-<a class="nav-link" href="{{ url_for('menu') }}">Menu</a>
-<a class="nav-link" href="{{ url_for('grupos') }}">Grupos</a>
-<a class="nav-link" href="{{ url_for('ver_treinos') }}">Treinos</a>
-<a class="nav-link" href="{{ url_for('historico') }}">Histórico</a>
-<a class="nav-link" href="{{ url_for('notas') }}">
-  Notas
+{#
+  Menu do aluno (sidebar).
+  Observação: usamos request.endpoint para marcar item ativo.
+#}
+
+<a class="tt-nav-item {{ 'active' if request.endpoint == 'menu' else '' }}" href="{{ url_for('menu') }}">
+  <span class="tt-ico" aria-hidden="true">🏠</span>
+  <span>Menu</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['grupos','exercicios_grupo'] else '' }}" href="{{ url_for('grupos') }}">
+  <span class="tt-ico" aria-hidden="true">🧩</span>
+  <span>Grupos</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['ver_treinos','ver_treino_detalhado','criar_treino','criar_treino_todos','criar_treino_grupos','editar_treino','adicionar_exercicios_treino'] else '' }}" href="{{ url_for('ver_treinos') }}">
+  <span class="tt-ico" aria-hidden="true">💪</span>
+  <span>Treinos</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['historico','historico_detalhe'] else '' }}" href="{{ url_for('historico') }}">
+  <span class="tt-ico" aria-hidden="true">🕘</span>
+  <span>Histórico</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['notas'] else '' }}" href="{{ url_for('notas') }}">
+  <span class="tt-ico" aria-hidden="true">📝</span>
+  <span>Notas</span>
   {% if unread_notes_count|int > 0 %}
-    <span class="badge rounded-pill bg-danger ms-1">{{ unread_notes_count }}</span>
+    <span class="tt-pill" title="Notas não lidas">{{ unread_notes_count }}</span>
   {% endif %}
 </a>
-<a class="nav-link" href="{{ url_for('analytics') }}">Gráficos</a>
-<a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
-<a class="nav-link nav-link-logout" href="{{ url_for('logout') }}">Logout</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['analytics','analytics_exercicio'] else '' }}" href="{{ url_for('analytics') }}">
+  <span class="tt-ico" aria-hidden="true">📈</span>
+  <span>Gráficos</span>
+</a>
+
+<div class="tt-nav-sep"></div>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint == 'perfil' else '' }}" href="{{ url_for('perfil') }}">
+  <span class="tt-ico" aria-hidden="true">👤</span>
+  <span>Perfil</span>
+</a>
+
+<a class="tt-nav-item danger" href="{{ url_for('logout') }}">
+  <span class="tt-ico" aria-hidden="true">🚪</span>
+  <span>Sair</span>
+</a>
