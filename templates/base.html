@@ -19,39 +19,49 @@
 
 <body class="{% block body_class %}{% endblock %}">
 
-  {# ✅ Navbar só aparece quando estiver logado #}
+  {# ✅ Shell “cara de app” (sidebar + topbar). Só aparece quando estiver logado #}
   {% if 'usuario_id' in session %}
-  <nav class="navbar navbar-expand-lg navbar-custom">
-    <div class="container-fluid">
 
-      {# ✅ Clique no logo/nome vai para "/" (home decide menu/login) #}
-      <a class="navbar-brand d-flex align-items-center" href="{{ url_for('home') }}">
-        <span class="logo-circle">
+  <input class="tt-nav-toggle" type="checkbox" id="ttNavToggle" aria-label="Abrir menu">
+
+  <div class="tt-shell">
+    <aside class="tt-sidebar" aria-label="Navegação">
+      <a class="tt-brand" href="{{ url_for('home') }}">
+        <span class="tt-brand-logo">
           <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="TT">
         </span>
-        <span class="ms-2 fw-semibold text-white">Treino Tracker</span>
+        <span class="tt-brand-text">Treino Tracker</span>
       </a>
 
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
+      <nav class="tt-nav">
+        {% set role = (current_profile.active_role if current_profile else 'student') %}
+        {% if role == 'coach' %}
+          {% include 'menus/menu_coach.html' %}
+        {% else %}
+          {% include 'menus/menu_student.html' %}
+        {% endif %}
+      </nav>
+    </aside>
 
-      <div class="collapse navbar-collapse" id="navbarNav">
-        <div class="navbar-nav ms-auto align-items-lg-center">
-          {% set role = (current_profile.active_role if current_profile else 'student') %}
-          {% if role == 'coach' %}
-            {% include 'menus/menu_coach.html' %}
-          {% else %}
-            {% include 'menus/menu_student.html' %}
-          {% endif %}
+    <div class="tt-main">
+      <header class="tt-topbar">
+        <label class="tt-burger" for="ttNavToggle" aria-label="Abrir/fechar menu">
+          <span></span><span></span><span></span>
+        </label>
+
+        <div class="tt-topbar-title">
+          {% block topbar_title %}{% endblock %}
         </div>
-      </div>
 
-    </div>
-  </nav>
+        <div class="tt-topbar-right">
+          {# reservado (ex.: pesquisa/atalhos) #}
+        </div>
+      </header>
+
+      <main class="tt-content container mt-3 mb-5">
+  {% else %}
+      <main class="container mt-4 mb-5">
   {% endif %}
-
-  <main class="container mt-4 mb-5">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="mb-3">
@@ -66,6 +76,12 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+
+  {% if 'usuario_id' in session %}
+    </div>
+  </div>
+  <label class="tt-overlay" for="ttNavToggle" aria-hidden="true"></label>
+  {% endif %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script>window.CSRF_TOKEN = document.querySelector("meta[name=csrf-token]")?.getAttribute("content");</script>
