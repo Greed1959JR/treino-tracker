@@ -27,10 +27,14 @@
   <div class="tt-shell">
     <aside class="tt-sidebar" aria-label="Navegação">
       <a class="tt-brand" href="{{ url_for('home') }}">
-        <span class="tt-brand-logo">
-          <img src="{{ url_for('static', filename='img/logo_tt.png') }}" alt="TT">
+        <span class="tt-brand-logo" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}" alt="">
         </span>
         <span class="tt-brand-text">Treino Tracker</span>
+        {# Botão de fechar no mobile #}
+        <label class="tt-close" for="ttNavToggle" aria-label="Fechar menu">
+          <span aria-hidden="true">×</span>
+        </label>
       </a>
 
       <nav class="tt-nav">
