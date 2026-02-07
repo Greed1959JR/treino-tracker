@@ -62,7 +62,7 @@
         <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
           <div>
             <div>{{ n.note }}</div>
-            <div class="text-muted small">{{ (n.created_at or '')[:19].replace('T',' ') }}</div>
+            <div class="text-muted small">{{ (n.created_at or '')[:19].replace('T',' ') }} · {% if n.student_read_at %}<span class="badge bg-secondary">Lida</span>{% else %}<span class="badge bg-danger">Não lida</span>{% endif %}</div>
           </div>
           <form method="POST" action="{{ url_for('coach_remover_nota', note_id=n.id) }}" onsubmit="return confirm('Remover esta nota?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
