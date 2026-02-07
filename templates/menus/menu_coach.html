@@ -1,14 +1,26 @@
-<a class="nav-link" href="{{ url_for('coach_dashboard') }}">Alunos</a>
+{# Menu do personal/coach (sidebar) #}
 
-<a class="nav-link position-relative" href="{{ url_for('coach_notas') }}" title="Notificações">
-  <span style="font-size: 1.15rem;">🔔</span>
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['coach_dashboard','coach_aluno','coach_ver_treino','coach_criar_treino','coach_copiar_treino','coach_adicionar_exercicios_treino'] else '' }}" href="{{ url_for('coach_dashboard') }}">
+  <span class="tt-ico" aria-hidden="true">🧑‍🏫</span>
+  <span>Alunos</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['coach_notas'] else '' }}" href="{{ url_for('coach_notas') }}">
+  <span class="tt-ico" aria-hidden="true">🔔</span>
+  <span>Notas</span>
   {% if coach_unread_total and coach_unread_total > 0 %}
-    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-      {{ coach_unread_total }}
-      <span class="visually-hidden">notificações não lidas</span>
-    </span>
+    <span class="tt-pill" title="Notas não lidas">{{ coach_unread_total }}</span>
   {% endif %}
 </a>
 
-<a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
-<a class="nav-link nav-link-logout" href="{{ url_for('logout') }}">Logout</a>
+<div class="tt-nav-sep"></div>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint == 'perfil' else '' }}" href="{{ url_for('perfil') }}">
+  <span class="tt-ico" aria-hidden="true">👤</span>
+  <span>Perfil</span>
+</a>
+
+<a class="tt-nav-item danger" href="{{ url_for('logout') }}">
+  <span class="tt-ico" aria-hidden="true">🚪</span>
+  <span>Sair</span>
+</a>
