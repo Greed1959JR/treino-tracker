@@ -4059,14 +4059,19 @@ def finalizar_sessao(sessao_id):
 @app.route("/historico")
 @login_required
 def historico():
-    sessoes = supabase.table("treino_sessoes") \
-        .select("*") \
-        .eq("usuario_id", session["usuario_id"]) \
-        .order("iniciado_em", desc=True) \
-        .execute().data or []
+    try:
+        sessoes = (
+            supabase.table("treino_sessoes")
+            .select("*")
+            .eq("usuario_id", session.get("usuario_id"))
+            .order("iniciado_em", desc=True)
+            .execute()
+        ).data or []
+    except Exception:
+        sessoes = []
 
     # pegar nomes dos treinos (map)
-    treino_ids = list({s["treino_id"] for s in sessoes})
+    treino_ids = list({s.get("treino_id") for s in sessoes if s.get("treino_id")})
     treinos_map = {}
     if treino_ids:
         treinos = supabase.table("treinos").select("id, nome").in_("id", treino_ids).execute().data or []
