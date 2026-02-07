@@ -38,11 +38,12 @@
 
       <div class="collapse navbar-collapse" id="navbarNav">
         <div class="navbar-nav ms-auto align-items-lg-center">
-          <a class="nav-link" href="{{ url_for('menu') }}">Menu</a>
-          <a class="nav-link" href="{{ url_for('grupos') }}">Grupos</a>
-          <a class="nav-link" href="{{ url_for('ver_treinos') }}">Treinos</a>
-          <a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
-          <a class="nav-link nav-link-logout" href="{{ url_for('logout') }}">Logout</a>
+          {% set role = (current_profile.active_role if current_profile else 'student') %}
+          {% if role == 'coach' %}
+            {% include 'menus/menu_coach.html' %}
+          {% else %}
+            {% include 'menus/menu_student.html' %}
+          {% endif %}
         </div>
       </div>
 
