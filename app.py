@@ -2028,7 +2028,7 @@ def virar_coach():
         flash("Não foi possível ativar o modo Personal agora.", "danger")
         return redirect(url_for("perfil"))
 
-    flash("Modo Personal ativado! Você já está no modo Coach.", "success")
+    flash("Modo Personal ativado! Você já está no modo Personal.", "success")
     return redirect(url_for("coach_dashboard"))
 
 
@@ -2195,7 +2195,29 @@ def coach_aluno(student_id):
         .data
         or []
     )
-    return render_template("coach_aluno.html", aluno=aluno, treinos=treinos)
+    sessoes = []
+    if _coach_has_permission(student_id, "coach_notes"):
+        try:
+            sessoes = (
+                supabase.table("treino_sessoes")
+                .select("id,treino_id,iniciado_em,finalizado_em,observacao, treinos(nome)")
+                .eq("usuario_id", student_id)
+                .order("iniciado_em", desc=True)
+                .limit(10)
+                .execute()
+                .data
+                or []
+            )
+            for s in sessoes:
+                tr = s.get("treinos")
+                if isinstance(tr, list):
+                    s["treinos"] = tr[0] if tr else {}
+                elif tr is None:
+                    s["treinos"] = {}
+        except Exception:
+            sessoes = []
+
+    return render_template("coach_aluno.html", aluno=aluno, treinos=treinos, sessoes=sessoes)
 
 
 @app.route("/coach/aluno/<student_id>/criar-treino", methods=["GET", "POST"])
@@ -2426,12 +2448,395 @@ def coach_ver_treino(student_id, treino_id):
         .data
     ) or {"id": student_id, "nome": "Aluno"}
 
+    notas = (
+        supabase.table("personal_notes")
+        .select("id,note,created_at")
+        .eq("treino_id", treino_id)
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+
     return render_template(
         "coach_ver_treino.html",
         aluno=aluno,
         treino=treino,
         associados=associados,
+        notas=notas,
     )
+
+
+
+
+@app.route("/coach/aluno/<student_id>/treino/<treino_id>/duplicar", methods=["POST"])
+@coach_mode_required
+def coach_duplicar_treino(student_id, treino_id):
+    """Duplica um treino do aluno (com todos os exercícios)."""
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    coach_id = session.get("usuario_id")
+
+    treino = (
+        supabase.table("treinos")
+        .select("*")
+        .eq("id", treino_id)
+        .eq("usuario_id", student_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not treino:
+        abort(404)
+
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("exercicio_id,carga,series,repeticoes,comentario,ordem")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+
+    # nova ordem no fim da lista de treinos do aluno
+    try:
+        last = (
+            supabase.table("treinos")
+            .select("ordem")
+            .eq("usuario_id", student_id)
+            .order("ordem", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        )
+        last_ordem = (last[0].get("ordem") if last else 0) or 0
+    except Exception:
+        last_ordem = 0
+
+    novo_nome = f"{treino.get('nome','Treino')} (Cópia)"
+
+    novo = (
+        supabase.table("treinos")
+        .insert({
+            "usuario_id": student_id,
+            "nome": novo_nome,
+            "ordem": int(last_ordem) + 1,
+            "created_by": coach_id,
+            "assigned_by_personal_id": coach_id,
+        })
+        .execute()
+        .data
+    )
+    if not novo:
+        flash("Não foi possível duplicar o treino agora.", "danger")
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+    novo_treino_id = novo[0]["id"]
+
+    if associados:
+        payload = []
+        for a in associados:
+            payload.append({
+                "treino_id": novo_treino_id,
+                "exercicio_id": a.get("exercicio_id"),
+                "carga": a.get("carga"),
+                "series": a.get("series"),
+                "repeticoes": a.get("repeticoes"),
+                "comentario": a.get("comentario"),
+                "ordem": a.get("ordem"),
+            })
+        try:
+            supabase.table("treinos_exercicios").insert(payload).execute()
+        except Exception:
+            # se falhar, ainda deixa o treino duplicado sem itens
+            pass
+
+    flash("Treino duplicado com sucesso.", "success")
+    return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=novo_treino_id))
+
+
+@app.route("/coach/aluno/<student_id>/treino/<treino_id>/copiar", methods=["GET", "POST"])
+@coach_mode_required
+def coach_copiar_treino(student_id, treino_id):
+    """Copia um treino de um aluno para outro aluno do mesmo Personal."""
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    coach_id = session.get("usuario_id")
+
+    treino = (
+        supabase.table("treinos")
+        .select("*")
+        .eq("id", treino_id)
+        .eq("usuario_id", student_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not treino:
+        abort(404)
+
+    # alunos vinculados ao coach
+    alunos_links = (
+        supabase.table("personal_student_links")
+        .select("student_id,permissions,revoked_at")
+        .eq("personal_id", coach_id)
+        .is_("revoked_at", "null")
+        .execute()
+        .data
+        or []
+    )
+    aluno_ids = [l["student_id"] for l in alunos_links if (l.get("permissions") or {}).get("manage_workouts")]
+
+    alunos = []
+    if aluno_ids:
+        alunos = (
+            supabase.table("perfis")
+            .select("id,nome")
+            .in_("id", aluno_ids)
+            .order("nome")
+            .execute()
+            .data
+            or []
+        )
+
+    # Remove o aluno origem da lista de destino
+    alunos_destino = [a for a in alunos if a.get("id") != student_id]
+
+    aluno_origem = (
+        supabase.table("perfis")
+        .select("id,nome")
+        .eq("id", student_id)
+        .single()
+        .execute()
+        .data
+    ) or {"id": student_id, "nome": "Aluno"}
+
+    if request.method == "GET":
+        return render_template(
+            "coach_copiar_treino.html",
+            aluno_origem=aluno_origem,
+            treino=treino,
+            alunos_destino=alunos_destino,
+        )
+
+    target_student_id = request.form.get("target_student_id")
+    if not target_student_id:
+        flash("Selecione um aluno de destino.", "warning")
+        return redirect(url_for("coach_copiar_treino", student_id=student_id, treino_id=treino_id))
+
+    if not _coach_has_permission(target_student_id, "manage_workouts"):
+        abort(403)
+
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("exercicio_id,carga,series,repeticoes,comentario,ordem")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+
+    # nova ordem no fim da lista de treinos do aluno destino
+    try:
+        last = (
+            supabase.table("treinos")
+            .select("ordem")
+            .eq("usuario_id", target_student_id)
+            .order("ordem", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        )
+        last_ordem = (last[0].get("ordem") if last else 0) or 0
+    except Exception:
+        last_ordem = 0
+
+    novo_nome = f"{treino.get('nome','Treino')} (Copiado)"
+    novo = (
+        supabase.table("treinos")
+        .insert({
+            "usuario_id": target_student_id,
+            "nome": novo_nome,
+            "ordem": int(last_ordem) + 1,
+            "created_by": coach_id,
+            "assigned_by_personal_id": coach_id,
+        })
+        .execute()
+        .data
+    )
+    if not novo:
+        flash("Não foi possível copiar o treino agora.", "danger")
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+    novo_treino_id = novo[0]["id"]
+
+    if associados:
+        payload = []
+        for a in associados:
+            payload.append({
+                "treino_id": novo_treino_id,
+                "exercicio_id": a.get("exercicio_id"),
+                "carga": a.get("carga"),
+                "series": a.get("series"),
+                "repeticoes": a.get("repeticoes"),
+                "comentario": a.get("comentario"),
+                "ordem": a.get("ordem"),
+            })
+        try:
+            supabase.table("treinos_exercicios").insert(payload).execute()
+        except Exception:
+            pass
+
+    flash("Treino copiado para o aluno selecionado.", "success")
+    return redirect(url_for("coach_aluno", student_id=target_student_id))
+
+
+@app.route("/coach/treino/<treino_id>/notas", methods=["POST"])
+@coach_mode_required
+def coach_adicionar_nota_treino(treino_id):
+    """Adiciona uma nota do Personal para um treino."""
+    student_id = request.form.get("student_id")
+    if not student_id:
+        abort(400)
+    if not _coach_has_permission(student_id, "manage_workouts"):
+        abort(403)
+
+    note = (request.form.get("note") or "").strip()
+    if not note:
+        flash("Escreva uma nota antes de salvar.", "warning")
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+    coach_id = session.get("usuario_id")
+
+    try:
+        supabase.table("personal_notes").insert({
+            "personal_id": coach_id,
+            "student_id": student_id,
+            "treino_id": treino_id,
+            "note": note,
+        }).execute()
+        flash("Nota salva.", "success")
+    except Exception:
+        flash("Não foi possível salvar a nota.", "danger")
+
+    return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
+
+
+@app.route("/coach/nota/<note_id>/remover", methods=["POST"])
+@coach_mode_required
+def coach_remover_nota(note_id):
+    """Remove uma nota do Personal (treino ou sessão)."""
+    redirect_url = request.form.get("redirect_url") or url_for("coach_dashboard")
+    try:
+        supabase.table("personal_notes").delete().eq("id", note_id).execute()
+        flash("Nota removida.", "success")
+    except Exception:
+        flash("Não foi possível remover a nota.", "danger")
+    return redirect(redirect_url)
+
+
+@app.route("/coach/aluno/<student_id>/sessao/<sessao_id>", methods=["GET"])
+@coach_mode_required
+def coach_ver_sessao(student_id, sessao_id):
+    """Visualiza sessão do aluno (resumo) e permite adicionar notas."""
+    if not _coach_has_permission(student_id, "coach_notes"):
+        abort(403)
+
+    sessao = (
+        supabase.table("treino_sessoes")
+        .select("id,treino_id,iniciado_em,finalizado_em,observacao, treinos(nome)")
+        .eq("id", sessao_id)
+        .eq("usuario_id", student_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not sessao:
+        abort(404)
+
+    # normaliza join treinos(nome)
+    tr = sessao.get("treinos")
+    if isinstance(tr, list):
+        sessao["treinos"] = tr[0] if tr else {}
+    elif tr is None:
+        sessao["treinos"] = {}
+
+    itens = (
+        supabase.table("treino_sessao_exercicios")
+        .select("id, exercicio_id, carga, repeticoes, comentario, ordem, concluido, exercicios!fk_exercicio(nome,grupo)")
+        .eq("sessao_id", sessao_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
+    for it in itens:
+        ex = it.get("exercicios")
+        if isinstance(ex, list):
+            it["exercicios"] = ex[0] if ex else {}
+        elif ex is None:
+            it["exercicios"] = {}
+
+    notas = (
+        supabase.table("personal_notes")
+        .select("id,note,created_at")
+        .eq("sessao_id", sessao_id)
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+
+    aluno = (
+        supabase.table("perfis")
+        .select("id,nome")
+        .eq("id", student_id)
+        .single()
+        .execute()
+        .data
+    ) or {"id": student_id, "nome": "Aluno"}
+
+    return render_template(
+        "coach_ver_sessao.html",
+        aluno=aluno,
+        sessao=sessao,
+        itens=itens,
+        notas=notas,
+    )
+
+
+@app.route("/coach/sessao/<sessao_id>/notas", methods=["POST"])
+@coach_mode_required
+def coach_adicionar_nota_sessao(sessao_id):
+    """Adiciona uma nota do Personal para uma sessão."""
+    student_id = request.form.get("student_id")
+    if not student_id:
+        abort(400)
+    if not _coach_has_permission(student_id, "coach_notes"):
+        abort(403)
+
+    note = (request.form.get("note") or "").strip()
+    if not note:
+        flash("Escreva uma nota antes de salvar.", "warning")
+        return redirect(url_for("coach_ver_sessao", student_id=student_id, sessao_id=sessao_id))
+
+    coach_id = session.get("usuario_id")
+    try:
+        supabase.table("personal_notes").insert({
+            "personal_id": coach_id,
+            "student_id": student_id,
+            "sessao_id": sessao_id,
+            "note": note,
+        }).execute()
+        flash("Nota salva.", "success")
+    except Exception:
+        flash("Não foi possível salvar a nota.", "danger")
+
+    return redirect(url_for("coach_ver_sessao", student_id=student_id, sessao_id=sessao_id))
 
 
 @app.route("/coach/treino_exercicio/<te_id>/atualizar", methods=["POST"])
@@ -2640,7 +3045,7 @@ def accept_invite(invite_id):
     personal_id = inv.get("personal_id")
 
     # cria vínculo (permissions padrão)
-    default_perms = {"manage_workouts": True, "view_history": False, "coach_notes": False}
+    default_perms = {"manage_workouts": True, "view_history": False, "coach_notes": True}
     try:
         supabase.table("personal_student_links").insert({
             "personal_id": personal_id,
@@ -3468,7 +3873,17 @@ def historico_detalhe(sessao_id):
         prev_pr = pr_prev_by_ex.get(ex_id)
         it['is_pr'] = bool(carga_atual is not None and (prev_pr is None or carga_atual > prev_pr))
 
-    return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens)
+    notas_personal = (
+        supabase.table("personal_notes")
+        .select("id,note,created_at, personal_id")
+        .eq("sessao_id", sessao.get("id"))
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+
+    return render_template("historico_detalhe.html", sessao=sessao, treino=treino, itens=itens, notas_personal=notas_personal)
 
 
 @app.route("/criar_treino", methods=["GET", "POST"])
