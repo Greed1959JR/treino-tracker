@@ -571,6 +571,20 @@ def _dt_br(value) -> str:
 def jinja_dt_br(value):
     return _dt_br(value)
 
+
+@app.template_filter("mask_email")
+def jinja_mask_email(value: str):
+    """Mascara email para exibição (ex: jo***@gmail.com)."""
+    if not value or "@" not in value:
+        return value or ""
+    user, domain = value.split("@", 1)
+    if len(user) <= 2:
+        masked_user = user[0] + "*"
+    else:
+        masked_user = user[:2] + "*" * max(1, len(user) - 2)
+    return masked_user + "@" + domain
+
+
 # =========================
 # Cache simples em memória (por processo)
 # - Ajuda a reduzir latência de rede para dados quase estáticos (catálogo de exercícios).
@@ -2040,7 +2054,7 @@ def coach_dashboard():
     if student_ids:
         rows = (
             supabase.table("perfis")
-            .select("id,nome")
+            .select("id,nome,email_recuperacao")
             .in_("id", student_ids)
             .execute()
             .data
@@ -2064,7 +2078,7 @@ def coach_dashboard():
     if invite_student_ids:
         rows = (
             supabase.table("perfis")
-            .select("id,nome")
+            .select("id,nome,email_recuperacao")
             .in_("id", invite_student_ids)
             .execute()
             .data
