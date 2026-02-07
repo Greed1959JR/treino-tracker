@@ -1,3 +1,14 @@
 <a class="nav-link" href="{{ url_for('coach_dashboard') }}">Alunos</a>
+
+<a class="nav-link position-relative" href="{{ url_for('coach_notas') }}" title="Notificações">
+  <span style="font-size: 1.15rem;">🔔</span>
+  {% if coach_unread_total and coach_unread_total > 0 %}
+    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+      {{ coach_unread_total }}
+      <span class="visually-hidden">notificações não lidas</span>
+    </span>
+  {% endif %}
+</a>
+
 <a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
 <a class="nav-link nav-link-logout" href="{{ url_for('logout') }}">Logout</a>
