@@ -19,6 +19,14 @@
           <div class="card-body text-center">
             <h5 class="card-title">{{ item.exercicio.nome }}</h5>
 
+            {% set sug = (sugestoes.get(item.exercicio.id) if sugestoes else None) %}
+            {% if sug %}
+              <div class="small text-muted mb-2">
+                Sugestão: <strong>{{ sug.sug_carga }} kg</strong>
+                <span class="opacity-75">(base {{ sug.base_carga }} kg × {{ sug.base_reps }} reps)</span>
+              </div>
+            {% endif %}
+
             <!-- Botão Remover exercício -->
             <form method="POST" action="{{ url_for('remover_exercicio', id=item.id) }}" class="d-inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
