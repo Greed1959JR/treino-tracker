@@ -687,19 +687,19 @@ body{
    - Usa o checkbox #ttNavToggle: unchecked = colapsado no desktop
 ======================= */
 @media (min-width: 901px){
-  /* quando checkbox NÃO está marcado, colapsa */
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-sidebar{
+  /* quando checkbox ESTÁ marcado, colapsa */
+  #ttNavToggle:checked ~ .tt-shell .tt-sidebar{
     width: 88px;
     flex-basis: 88px;
     padding: 16px 10px;
   }
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-brand{ justify-content: center; }
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-brand-text{ display:none; }
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item span{ display:none; }
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item{ justify-content:center; }
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-item i{ margin:0; }
+  #ttNavToggle:checked ~ .tt-shell .tt-brand{ justify-content: center; }
+  #ttNavToggle:checked ~ .tt-shell .tt-brand-text{ display:none; }
+  #ttNavToggle:checked ~ .tt-shell .tt-nav-item span{ display:none; }
+  #ttNavToggle:checked ~ .tt-shell .tt-nav-item{ justify-content:center; }
+  #ttNavToggle:checked ~ .tt-shell .tt-nav-item i{ margin:0; }
   /* separador e ações */
-  #ttNavToggle:not(:checked) ~ .tt-shell .tt-nav-sep{ margin: 10px 8px; }
+  #ttNavToggle:checked ~ .tt-shell .tt-nav-sep{ margin: 10px 8px; }
 }
 
 /* =======================
@@ -714,3 +714,11 @@ body{
   #ttNavToggle:checked ~ .tt-shell .tt-backdrop{ display:block; }
   .tt-close{ display:inline-flex; margin-left:auto; }
 }
+
+
+/* TT badge logo (fallback) */
+.tt-brand-logo{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);flex:0 0 42px;overflow:hidden}
+.tt-logo-badge{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:800;letter-spacing:.5px;color:#fff;font-size:14px;}
+.tt-brand-link{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none;}
+.tt-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+@media (max-width:900px){.tt-brand{padding-right:6px;}}
