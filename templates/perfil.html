@@ -2,26 +2,29 @@
 {% block title %}Perfil · Treino Tracker{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-md-8 col-lg-6">
+<div class="row g-4">
+
+  <!-- Coluna: Perfil / Email -->
+  <div class="col-12 col-lg-6">
     <div class="card shadow-sm border-0 p-4">
       <h2 class="mb-1 text-purple fw-semibold">Perfil</h2>
-      <p class="text-muted mb-4">Defina um email para recuperar sua senha, caso esqueça.</p>
+      <p class="text-muted mb-4">Configurações da sua conta.</p>
 
       <div class="mb-3">
         <label class="form-label">Nome</label>
         <input type="text" class="form-control" value="{{ perfil.get('nome','') }}" disabled>
       </div>
 
-      <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <form method="POST" action="{{ url_for('perfil') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <input type="hidden" name="form_name" value="recovery_email">
         <div class="mb-3">
           <label for="email_recuperacao" class="form-label">Email de recuperação</label>
           <input type="email" class="form-control" id="email_recuperacao" name="email_recuperacao"
                  value="{{ perfil.get('email_recuperacao','') }}" placeholder="seuemail@exemplo.com">
           <div class="form-text">Use um email que você realmente acessa.</div>
         </div>
-        <button type="submit" class="btn btn-purple w-100">Salvar</button>
+        <button type="submit" class="btn btn-purple w-100">Salvar email</button>
       </form>
 
       <hr class="my-4">
@@ -44,6 +47,129 @@
         })();
       </script>
     </div>
+  </div>
+
+  <!-- Coluna: Modo Coach / Convites -->
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm border-0 p-4 mb-4">
+      <h5 class="mb-1 fw-semibold">Modo</h5>
+      {% set is_personal = perfil.get('is_personal') %}
+      {% set role = perfil.get('active_role') or 'student' %}
+
+      {% if is_personal %}
+        <p class="text-muted mb-3">
+          Você está com o modo <b>{{ 'Coach' if role == 'coach' else 'Aluno' }}</b> ativo.
+        </p>
+
+        <div class="d-flex flex-wrap gap-2">
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="student">
+            <button class="btn btn-outline-secondary" type="submit" {% if role == 'student' %}disabled{% endif %}>
+              Entrar no modo Aluno
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="coach">
+            <button class="btn btn-outline-purple" type="submit" {% if role == 'coach' %}disabled{% endif %}>
+              Entrar no modo Coach
+            </button>
+          </form>
+        </div>
+
+        <div class="form-text mt-2">
+          No modo Coach você vê seus alunos e cria treinos para eles. No modo Aluno, você treina normalmente.
+        </div>
+
+      {% else %}
+        <p class="text-muted mb-3">
+          Quer criar treinos para alunos? Ative o modo <b>Personal</b>.
+        </p>
+
+        <form method="POST" action="{{ url_for('virar_coach') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+          <div class="mb-3">
+            <label class="form-label">Nome profissional</label>
+            <input class="form-control" name="personal_display_name" placeholder="Ex: Coach João" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Contato (opcional)</label>
+            <input class="form-control" name="personal_contact" placeholder="WhatsApp / Instagram / Email">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Bio (opcional)</label>
+            <textarea class="form-control" name="personal_bio" rows="3" placeholder="Fale um pouco do seu trabalho"></textarea>
+          </div>
+
+          <button class="btn btn-purple w-100" type="submit">Ativar modo Personal</button>
+          <div class="form-text mt-2">
+            Você poderá alternar entre modo Aluno e Coach quando quiser.
+          </div>
+        </form>
+      {% endif %}
+    </div>
+
+    <!-- Convites pendentes -->
+    <div class="card shadow-sm border-0 p-4 mb-4">
+      <h5 class="mb-2 fw-semibold">Convites de personal</h5>
+
+      {% if invites and invites|length > 0 %}
+        <div class="list-group">
+          {% for inv in invites %}
+            {% set p = personal_by_id.get(inv.personal_id) if personal_by_id else None %}
+            <div class="list-group-item d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div class="fw-semibold">
+                  {{ (p.personal_display_name if p and p.personal_display_name else (p.nome if p else 'Personal')) }}
+                </div>
+                <div class="text-muted small">Recebido em {{ inv.created_at|dt_br }}</div>
+                {% if p and p.personal_contact %}
+                  <div class="small">Contato: {{ p.personal_contact }}</div>
+                {% endif %}
+              </div>
+
+              <div class="d-flex gap-2">
+                <form method="POST" action="{{ url_for('accept_invite', invite_id=inv.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button class="btn btn-sm btn-outline-success" type="submit">Aceitar</button>
+                </form>
+                <form method="POST" action="{{ url_for('reject_invite', invite_id=inv.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Recusar</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Nenhum convite pendente.</p>
+      {% endif %}
+    </div>
+
+    <!-- Personals vinculados -->
+    <div class="card shadow-sm border-0 p-4">
+      <h5 class="mb-2 fw-semibold">Seus personals</h5>
+      {% if links_as_student and links_as_student|length > 0 %}
+        <ul class="mb-0">
+          {% for link in links_as_student %}
+            <li class="text-muted">
+              Personal ID: {{ link.personal_id }} · desde {{ link.created_at|dt_br }}
+            </li>
+          {% endfor %}
+        </ul>
+        <div class="form-text mt-2">
+          (Por enquanto, a revogação pelo aluno será adicionada na próxima etapa.)
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Você ainda não está vinculado a nenhum personal.</p>
+      {% endif %}
+    </div>
+
   </div>
 </div>
 {% endblock %}
