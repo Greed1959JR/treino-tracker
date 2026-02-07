@@ -7,7 +7,10 @@
     <h2 class="mb-0 text-purple fw-semibold">Painel do Personal</h2>
     <div class="text-muted">Gerencie seus alunos e crie treinos para eles.</div>
   </div>
-  <a class="btn btn-outline-secondary" href="{{ url_for('perfil') }}">Configurações</a>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('coach_notas') }}">Notificações{% if unread_total and unread_total>0 %} <span class="badge text-bg-danger ms-1">{{ unread_total }}</span>{% endif %}</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('perfil') }}">Configurações</a>
+  </div>
 </div>
 
 <div class="row g-4">
@@ -34,12 +37,7 @@
             {% set aluno = invite_students_by_id.get(inv.student_id) if invite_students_by_id else None %}
             <div class="list-group-item d-flex justify-content-between align-items-center">
               <div>
-                                <div class="fw-semibold">
-                  {{ aluno.nome if aluno else inv.student_id }}
-                  {% if aluno and aluno.email_recuperacao %}
-                    <span class="text-muted fw-normal">({{ aluno.email_recuperacao|mask_email }})</span>
-                  {% endif %}
-                </div>
+                <div class="fw-semibold">{{ aluno.nome if aluno else inv.student_id }}</div>
                 <div class="text-muted small">Enviado em {{ inv.created_at|dt_br }}</div>
               </div>
               <span class="badge text-bg-secondary">Pendente</span>
@@ -67,7 +65,13 @@
                 <div class="fw-semibold">{{ aluno.nome if aluno else link.student_id }}</div>
                 <div class="text-muted small">Vínculo desde {{ link.created_at|dt_br }}</div>
               </div>
-              <span class="badge text-bg-primary">Abrir</span>
+              {% set n_unread = (unread_by_student.get(link.student_id, 0) if unread_by_student else 0) %}
+              <div class="d-flex align-items-center gap-2">
+                {% if n_unread > 0 %}
+                  <span class="badge text-bg-danger">{{ n_unread }} não lida{{ "s" if n_unread != 1 else "" }}</span>
+                {% endif %}
+                <span class="badge text-bg-primary">Abrir</span>
+              </div>
             </a>
           {% endfor %}
         </div>
