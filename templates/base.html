@@ -15,6 +15,23 @@
 
   <!-- CSS do projeto -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <script>
+    // Dark/Light automático: segue o sistema
+    (function(){
+      try{
+        const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => {
+          if (!mq) return;
+          document.documentElement.setAttribute('data-theme', mq.matches ? 'dark' : 'light');
+        };
+        apply();
+        if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+        else if (mq && mq.addListener) mq.addListener(apply);
+      }catch(e){}
+    })();
+  </script>
+
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -54,9 +71,9 @@
     <div class="tt-main">
       <header class="tt-topbar">
         <label class="tt-burger" for="ttNavToggle" aria-label="Abrir/fechar menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-          </svg>
+          <span class="tt-burger-lines" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
         </label>
 
         <div class="tt-topbar-title">
