@@ -140,10 +140,11 @@
       },
       options: {
         responsive: true,
+        animation: { duration: 900, easing: "easeOutQuart" },
         interaction: { mode: "index", intersect: false },
-        scales: {
-          y: { beginAtZero: false }
-        }
+        elements: { point: { radius: 2, hoverRadius: 4 }, line: { borderWidth: 2 } },
+        plugins: { legend: { position: "bottom" }, tooltip: { enabled: true } },
+        scales: { y: { beginAtZero: false } }
       }
     });
   }
