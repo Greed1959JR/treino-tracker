@@ -22,12 +22,14 @@
   {# ✅ Shell “cara de app” (sidebar + topbar). Só aparece quando estiver logado #}
   {% if 'usuario_id' in session %}
 
-  <input class="tt-nav-toggle" type="checkbox" id="ttNavToggle" aria-label="Abrir menu">
+  <input class="tt-nav-toggle" type="checkbox" id="ttNavToggle" checked aria-label="Abrir menu">
 
   <div class="tt-shell">
     <aside class="tt-sidebar" aria-label="Navegação">
       <a class="tt-brand" href="{{ url_for('home') }}">
-        <span class="tt-brand-logo" aria-hidden="true">TT</span>
+        <span class="tt-brand-logo" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}" alt="">
+        </span>
         <span class="tt-brand-text">Treino Tracker</span>
         {# Botão de fechar no mobile #}
         <label class="tt-close" for="ttNavToggle" aria-label="Fechar menu">
@@ -44,6 +46,8 @@
         {% endif %}
       </nav>
     </aside>
+
+    <label class="tt-backdrop" for="ttNavToggle" aria-label="Fechar menu"></label>
 
     <div class="tt-main">
       <header class="tt-topbar">
