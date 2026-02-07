@@ -4,27 +4,27 @@
 #}
 
 <a class="tt-nav-item {{ 'active' if request.endpoint == 'menu' else '' }}" href="{{ url_for('menu') }}">
-  <span class="tt-ico" aria-hidden="true">🏠</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 19.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 21V12h6v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
   <span>Menu</span>
 </a>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint in ['grupos','exercicios_grupo'] else '' }}" href="{{ url_for('grupos') }}">
-  <span class="tt-ico" aria-hidden="true">🧩</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
   <span>Grupos</span>
 </a>
 
-<a class="tt-nav-item {{ 'active' if request.endpoint in ['ver_treinos','ver_treino_detalhado','criar_treino','criar_treino_todos','criar_treino_grupos','editar_treino','adicionar_exercicios_treino'] else '' }}" href="{{ url_for('ver_treinos') }}">
-  <span class="tt-ico" aria-hidden="true">💪</span>
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['ver_treinos','treino_detalhado','editar_treino','criar_treino','criar_treino_todos','criar_treino_grupos','adicionar_exercicios_treino'] else '' }}" href="{{ url_for('ver_treinos') }}">
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8v8M18 8v8M8 10v4M16 10v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4.5 9.5v5a1 1 0 0 0 1 1H6V8H5.5a1 1 0 0 0-1 1zM19.5 9.5v5a1 1 0 0 1-1 1H18V8h.5a1 1 0 0 1 1 1z" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
   <span>Treinos</span>
 </a>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint in ['historico','historico_detalhe'] else '' }}" href="{{ url_for('historico') }}">
-  <span class="tt-ico" aria-hidden="true">🕘</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6l4 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <span>Histórico</span>
 </a>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint in ['notas'] else '' }}" href="{{ url_for('notas') }}">
-  <span class="tt-ico" aria-hidden="true">📝</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a2 2 0 0 1 2 2v14l-4-2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 7h8M8 11h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
   <span>Notas</span>
   {% if unread_notes_count|int > 0 %}
     <span class="tt-pill" title="Notas não lidas">{{ unread_notes_count }}</span>
@@ -32,18 +32,23 @@
 </a>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint in ['analytics','analytics_exercicio'] else '' }}" href="{{ url_for('analytics') }}">
-  <span class="tt-ico" aria-hidden="true">📈</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 15l3-3 3 2 4-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <span>Gráficos</span>
+</a>
+
+<a class="tt-nav-item {{ 'active' if request.endpoint in ['prs'] else '' }}" href="{{ url_for('prs') }}">
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 6H4a2 2 0 0 0 2 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 6h2a2 2 0 0 1-2 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 12v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10 15h4v3h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+  <span>PRs</span>
 </a>
 
 <div class="tt-nav-sep"></div>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint == 'perfil' else '' }}" href="{{ url_for('perfil') }}">
-  <span class="tt-ico" aria-hidden="true">👤</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
   <span>Perfil</span>
 </a>
 
 <a class="tt-nav-item danger" href="{{ url_for('logout') }}">
-  <span class="tt-ico" aria-hidden="true">🚪</span>
+  <span class="tt-ico" aria-hidden="true"><svg class="tt-ico-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l-1 4h10l-1-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 3v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   <span>Sair</span>
 </a>
