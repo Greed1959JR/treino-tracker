@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Coach · Alunos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="mb-0 text-purple fw-semibold">Painel do Coach</h2>
+    <div class="text-muted">Gerencie seus alunos e crie treinos para eles.</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('perfil') }}">Configurações</a>
+</div>
+
+<div class="row g-4">
+  <!-- Coluna: convidar -->
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm border-0 p-4">
+      <h5 class="mb-3 fw-semibold">Convidar aluno</h5>
+      <form method="POST" action="{{ url_for('coach_invite_student') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <div class="mb-3">
+          <label class="form-label">Nome do aluno (exato)</label>
+          <input class="form-control" name="student_name" placeholder="Ex: maria" required>
+          <div class="form-text">O aluno precisa ter se cadastrado com esse nome.</div>
+        </div>
+        <button class="btn btn-purple w-100" type="submit">Enviar convite</button>
+      </form>
+
+      <hr class="my-4">
+
+      <h6 class="mb-2 fw-semibold">Convites pendentes</h6>
+      {% if invites and invites|length > 0 %}
+        <div class="list-group">
+          {% for inv in invites %}
+            {% set aluno = invite_students_by_id.get(inv.student_id) if invite_students_by_id else None %}
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold">{{ aluno.nome if aluno else inv.student_id }}</div>
+                <div class="text-muted small">Enviado em {{ inv.created_at|dt_br }}</div>
+              </div>
+              <span class="badge text-bg-secondary">Pendente</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Nenhum convite pendente.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Coluna: alunos -->
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-sm border-0 p-4">
+      <h5 class="mb-3 fw-semibold">Meus alunos</h5>
+
+      {% if links and links|length > 0 %}
+        <div class="list-group">
+          {% for link in links %}
+            {% set aluno = students_by_id.get(link.student_id) if students_by_id else None %}
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+               href="{{ url_for('coach_aluno', student_id=link.student_id) }}">
+              <div>
+                <div class="fw-semibold">{{ aluno.nome if aluno else link.student_id }}</div>
+                <div class="text-muted small">Vínculo desde {{ link.created_at|dt_br }}</div>
+              </div>
+              <span class="badge text-bg-primary">Abrir</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Você ainda não tem alunos vinculados.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
