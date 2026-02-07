@@ -739,3 +739,73 @@ body{
 }
 :root[data-theme="dark"] .tt-burger svg{ color: rgba(255,255,255,.92); }
 
+
+
+/* =======================
+   NAV ICONS (SVG) + BURGER ANIMATION
+======================= */
+.tt-ico-svg{
+  width: 18px;
+  height: 18px;
+  display: block;
+  color: inherit;
+}
+
+/* Burger now uses 3 spans (animates to X) */
+.tt-burger .tt-burger-lines{
+  width: 22px;
+  height: 16px;
+  display: inline-block;
+  position: relative;
+}
+
+.tt-burger .tt-burger-lines span{
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: center;
+  transition: transform .22s ease, top .22s ease, opacity .18s ease;
+}
+
+.tt-burger .tt-burger-lines span:nth-child(1){ top: 2px; }
+.tt-burger .tt-burger-lines span:nth-child(2){ top: 7px; }
+.tt-burger .tt-burger-lines span:nth-child(3){ top: 12px; }
+
+#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(1){
+  top: 7px;
+  transform: rotate(45deg);
+}
+#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(2){
+  opacity: 0;
+}
+#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(3){
+  top: 7px;
+  transform: rotate(-45deg);
+}
+
+/* Remove any old burger svg styling */
+.tt-burger svg{ display:none !important; }
+
+/* =======================
+   AUTO THEME (system)
+======================= */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme]){
+    /* if JS hasn't set data-theme, default to dark vars */
+  }
+}
+
+/* =======================
+   BOOTSTRAP TEXT in DARK THEME
+======================= */
+:root[data-theme="dark"] .text-muted{ color: rgba(255,255,255,.65) !important; }
+:root[data-theme="dark"] .btn-outline-secondary{
+  color: rgba(255,255,255,.88) !important;
+  border-color: rgba(255,255,255,.22) !important;
+}
+:root[data-theme="dark"] .btn-outline-secondary:hover{
+  background: rgba(255,255,255,.12) !important;
+}
