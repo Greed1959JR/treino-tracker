@@ -34,7 +34,12 @@
             {% set aluno = invite_students_by_id.get(inv.student_id) if invite_students_by_id else None %}
             <div class="list-group-item d-flex justify-content-between align-items-center">
               <div>
-                <div class="fw-semibold">{{ aluno.nome if aluno else inv.student_id }}</div>
+                                <div class="fw-semibold">
+                  {{ aluno.nome if aluno else inv.student_id }}
+                  {% if aluno and aluno.email_recuperacao %}
+                    <span class="text-muted fw-normal">({{ aluno.email_recuperacao|mask_email }})</span>
+                  {% endif %}
+                </div>
                 <div class="text-muted small">Enviado em {{ inv.created_at|dt_br }}</div>
               </div>
               <span class="badge text-bg-secondary">Pendente</span>
