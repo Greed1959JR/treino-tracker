@@ -528,42 +528,43 @@ def _load_current_profile():
     if row.get("nome"):
         session["nome"] = row["nome"]
 
+    # Contagem de notas não lidas (para sinos de notificações)
+    g.unread_notes_count = 0          # aluno
+    g.coach_unread_total = 0          # personal
+    try:
+        if uid and role == "student":
+            notes = (
+                supabase.table("personal_notes")
+                .select("id")
+                .eq("student_id", uid)
+                .is_("student_read_at", "null")
+                .limit(200)
+                .execute()
+                .data
+                or []
+            )
+            g.unread_notes_count = len(notes)
+
+        if uid and role == "coach":
+            notes = (
+                supabase.table("personal_notes")
+                .select("id")
+                .eq("personal_id", uid)
+                .is_("student_read_at", "null")
+                .limit(500)
+                .execute()
+                .data
+                or []
+            )
+            g.coach_unread_total = len(notes)
+    except Exception:
+        g.unread_notes_count = 0
+        g.coach_unread_total = 0
+
     g.profile = row
 
 
 
-# Contagem de notas não lidas
-g.unread_notes_count = 0          # para aluno (sino)
-g.coach_unread_total = 0          # para personal (sino)
-try:
-    if uid and row.get("active_role") == "student":
-        notes = (
-            supabase.table("personal_notes")
-            .select("id")
-            .eq("student_id", uid)
-            .is_("student_read_at", "null")
-            .limit(200)
-            .execute()
-            .data
-            or []
-        )
-        g.unread_notes_count = len(notes)
-
-    if uid and row.get("active_role") == "coach":
-        notes = (
-            supabase.table("personal_notes")
-            .select("id")
-            .eq("personal_id", uid)
-            .is_("student_read_at", "null")
-            .limit(500)
-            .execute()
-            .data
-            or []
-        )
-        g.coach_unread_total = len(notes)
-except Exception:
-    g.unread_notes_count = 0
-    g.coach_unread_total = 0
 
 @app.context_processor
 def _inject_current_profile():
@@ -4080,28 +4081,28 @@ def historico_detalhe(sessao_id):
         prev_pr = pr_prev_by_ex.get(ex_id)
         it['is_pr'] = bool(carga_atual is not None and (prev_pr is None or carga_atual > prev_pr))
 
-    
-notas_sessao = (
-    supabase.table("personal_notes")
-    .select("id,note,created_at, personal_id, student_read_at")
-    .eq("student_id", usuario_id)
-    .eq("sessao_id", sessao.get("id"))
-    .order("created_at", desc=True)
-    .execute()
-    .data
-    or []
-)
 
-notas_treino = (
-    supabase.table("personal_notes")
-    .select("id,note,created_at, personal_id, student_read_at")
-    .eq("student_id", usuario_id)
-    .eq("treino_id", treino.get("id"))
-    .order("created_at", desc=True)
-    .execute()
-    .data
-    or []
-)
+    notas_sessao = (
+        supabase.table("personal_notes")
+        .select("id,note,created_at, personal_id, student_read_at")
+        .eq("student_id", usuario_id)
+        .eq("sessao_id", sessao.get("id"))
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+
+    notas_treino = (
+        supabase.table("personal_notes")
+        .select("id,note,created_at, personal_id, student_read_at")
+        .eq("student_id", usuario_id)
+        .eq("treino_id", treino.get("id"))
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
 
 
     # Marca automaticamente como lidas as notas dessa sessão ao abrir o detalhe
@@ -4112,14 +4113,14 @@ notas_treino = (
     except Exception:
         pass
 
-return render_template(
-    "historico_detalhe.html",
-    sessao=sessao,
-    treino=treino,
-    itens=itens,
-    notas_sessao=notas_sessao,
-    notas_treino=notas_treino,
-)
+    return render_template(
+        "historico_detalhe.html",
+        sessao=sessao,
+        treino=treino,
+        itens=itens,
+        notas_sessao=notas_sessao,
+        notas_treino=notas_treino,
+    )
 
 
 
@@ -4320,7 +4321,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
 
 
 
