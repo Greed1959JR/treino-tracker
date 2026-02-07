@@ -44,4 +44,34 @@
 {% else %}
   <p class="text-muted">Nenhum treino ainda. Clique em “Criar treino”.</p>
 {% endif %}
+
+<hr class="my-4">
+
+<div class="card shadow-sm border-0 p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h5 class="mb-0 fw-semibold">Sessões recentes</h5>
+    <div class="text-muted small">Notas podem ser adicionadas em cada sessão.</div>
+  </div>
+
+  {% if sessoes and sessoes|length > 0 %}
+    <div class="list-group mt-3">
+      {% for s in sessoes %}
+        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center flex-wrap gap-2"
+           href="{{ url_for('coach_ver_sessao', student_id=aluno.id, sessao_id=s.id) }}">
+          <div>
+            <div class="fw-semibold">{{ (s.treinos.nome if s.treinos else 'Sessão') }}</div>
+            <div class="text-muted small">
+              Início: {{ (s.iniciado_em or '')[:19].replace('T',' ') }}
+              {% if s.finalizado_em %} · Fim: {{ (s.finalizado_em or '')[:19].replace('T',' ') }}{% endif %}
+            </div>
+          </div>
+          <span class="badge bg-secondary">Abrir</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-muted mt-3">Nenhuma sessão encontrada (ou você não tem permissão para ver).</div>
+  {% endif %}
+</div>
+
 {% endblock %}
