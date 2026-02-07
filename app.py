@@ -2472,7 +2472,7 @@ def coach_ver_treino(student_id, treino_id):
 
     notas = (
         supabase.table("personal_notes")
-        .select("id,note,created_at")
+        .select("id,note,created_at,student_read_at")
         .eq("treino_id", treino_id)
         .order("created_at", desc=True)
         .execute()
@@ -2831,7 +2831,7 @@ def coach_ver_sessao(student_id, sessao_id):
 
     notas = (
         supabase.table("personal_notes")
-        .select("id,note,created_at")
+        .select("id,note,created_at,student_read_at")
         .eq("sessao_id", sessao_id)
         .order("created_at", desc=True)
         .execute()
@@ -3943,6 +3943,15 @@ notas_treino = (
     .data
     or []
 )
+
+
+    # Marca automaticamente como lidas as notas dessa sessão ao abrir o detalhe
+    try:
+        supabase.table("personal_notes").update(
+            {"student_read_at": datetime.now(timezone.utc).isoformat()}
+        ).eq("student_id", usuario_id).eq("sessao_id", sessao_id).is_("student_read_at", "null").execute()
+    except Exception:
+        pass
 
 return render_template(
     "historico_detalhe.html",
