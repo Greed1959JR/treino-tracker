@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Notas · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="mb-0 fw-semibold">Notas</h2>
+    <div class="text-muted">Mensagens e observações do seu Personal.</div>
+  </div>
+
+  <form method="POST" action="{{ url_for('notas_marcar_todas') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <button class="btn btn-outline-secondary btn-sm">Marcar todas como lidas</button>
+  </form>
+</div>
+
+{% if notes and notes|length > 0 %}
+  <div class="list-group shadow-sm">
+    {% for n in notes %}
+      <div class="list-group-item">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="w-100">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="fw-semibold">{{ n.personal_nome }}</span>
+              {% if n.is_unread %}
+                <span class="badge bg-danger">Nova</span>
+              {% endif %}
+              <small class="text-muted">{{ n.created_at|dt_br }}</small>
+            </div>
+
+            <div class="mt-2">{{ n.note }}</div>
+
+            <div class="mt-2 d-flex gap-2 flex-wrap">
+              {% if n.sessao_id %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('historico_detalhe', sessao_id=n.sessao_id) }}">Ver sessão</a>
+              {% endif %}
+              {% if n.treino_id %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('treino_detalhado', id=n.treino_id) }}">Ver treino</a>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if n.is_unread %}
+            <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+              <button class="btn btn-sm btn-success">Marcar como lida</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info">Você ainda não tem notas.</div>
+{% endif %}
+{% endblock %}
