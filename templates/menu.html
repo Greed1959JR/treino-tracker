@@ -10,20 +10,10 @@
   <div class="menu-actions d-grid gap-3">
     <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('grupos') }}">Criar Treino</a>
     <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('ver_treinos') }}">Ver Treinos</a>
+    <a class="btn btn-outline-purple btn-lg menu-btn" href="{{ url_for('checkins') }}">Check-in (peso e medidas)</a>
     <a class="btn btn-outline-danger btn-lg menu-btn" href="{{ url_for('logout') }}">Sair</a>
   </div>
 </div>
-<a href="{{ url_for('historico') }}" class="menu-card">
-  <div class="menu-icon">📅</div>
-  <div class="menu-title">Histórico</div>
-</a>
-
-<a href="{{ url_for('analytics') }}" class="menu-card">
-  <div class="menu-icon">📈</div>
-  <div class="menu-title">Gráficos</div>
-</a>
-
-
 {% endblock %}
 
 
