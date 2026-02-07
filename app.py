@@ -2128,22 +2128,22 @@ def coach_dashboard():
     unread_by_student = {}
     unread_total = 0
     try:
-    notes = (
-        supabase.table("personal_notes")
-        .select("id,student_id")
-        .eq("personal_id", coach_id)
-        .is_("student_read_at", "null")
-        .limit(1000)
-        .execute()
-        .data
-        or []
-    )
-    for n in notes:
-        sid = n.get("student_id")
-        if not sid:
-            continue
-        unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
-    unread_total = sum(unread_by_student.values())
+        notes = (
+            supabase.table("personal_notes")
+            .select("id,student_id")
+            .eq("personal_id", coach_id)
+            .is_("student_read_at", "null")
+            .limit(1000)
+            .execute()
+            .data
+            or []
+        )
+        for n in notes:
+            sid = n.get("student_id")
+            if not sid:
+                continue
+            unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
+        unread_total = sum(unread_by_student.values())
     except Exception:
     unread_by_student = {}
     unread_total = 0
@@ -4320,7 +4320,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
 
 
 
