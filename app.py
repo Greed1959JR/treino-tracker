@@ -2095,34 +2095,34 @@ def coach_dashboard():
     unread_by_student = {}
     unread_total = 0
     try:
-    notes = (
-        supabase.table("personal_notes")
-        .select("id,student_id")
-        .eq("personal_id", coach_id)
-        .is_("student_read_at", "null")
-        .limit(1000)
-        .execute()
-        .data
-        or []
-    )
-    for n in notes:
-        sid = n.get("student_id")
-        if not sid:
-            continue
-        unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
-    unread_total = sum(unread_by_student.values())
+        notes = (
+            supabase.table("personal_notes")
+            .select("id,student_id")
+            .eq("personal_id", coach_id)
+            .is_("student_read_at", "null")
+            .limit(1000)
+            .execute()
+            .data
+            or []
+        )
+        for n in notes:
+            sid = n.get("student_id")
+            if not sid:
+                continue
+            unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
+        unread_total = sum(unread_by_student.values())
     except Exception:
-    unread_by_student = {}
-    unread_total = 0
-    
+        unread_by_student = {}
+        unread_total = 0
+
     return render_template(
-    "coach_dashboard.html",
-    links=links,
-    students_by_id=students_by_id,
-    invites=invites,
-    invite_students_by_id=invite_students_by_id,
-    unread_by_student=unread_by_student,
-    unread_total=unread_total,
+        "coach_dashboard.html",
+        links=links,
+        students_by_id=students_by_id,
+        invites=invites,
+        invite_students_by_id=invite_students_by_id,
+        unread_by_student=unread_by_student,
+        unread_total=unread_total,
     )
 
 
@@ -2710,7 +2710,7 @@ def coach_duplicar_treino(student_id, treino_id):
 @app.route("/coach/aluno/<student_id>/treino/<treino_id>/copiar", methods=["GET", "POST"])
 @coach_mode_required
 def coach_copiar_treino(student_id, treino_id):
-    """Copia um treino de um aluno para outro aluno do mesmo Personal."""
+    """Copia um treino de um aluno para outro(s) aluno(s) do mesmo Personal."""
     if not _coach_has_permission(student_id, "manage_workouts"):
         abort(403)
 
@@ -2728,7 +2728,7 @@ def coach_copiar_treino(student_id, treino_id):
     if not treino:
         abort(404)
 
-    # alunos vinculados ao coach
+    # alunos vinculados ao coach (para escolher destino)
     alunos_links = (
         supabase.table("personal_student_links")
         .select("student_id,permissions,revoked_at")
@@ -2738,22 +2738,17 @@ def coach_copiar_treino(student_id, treino_id):
         .data
         or []
     )
-    aluno_ids = [l["student_id"] for l in alunos_links if (l.get("permissions") or {}).get("manage_workouts")]
-
+    alunos_ids = [a.get("student_id") for a in alunos_links if a.get("student_id")]
     alunos = []
-    if aluno_ids:
+    if alunos_ids:
         alunos = (
             supabase.table("perfis")
             .select("id,nome")
-            .in_("id", aluno_ids)
-            .order("nome")
+            .in_("id", alunos_ids)
             .execute()
             .data
             or []
         )
-
-    # Remove o aluno origem da lista de destino
-    alunos_destino = [a for a in alunos if a.get("id") != student_id]
 
     aluno_origem = (
         supabase.table("perfis")
@@ -2762,113 +2757,115 @@ def coach_copiar_treino(student_id, treino_id):
         .single()
         .execute()
         .data
-    ) or {"id": student_id, "nome": "Aluno"}
+        or {"id": student_id, "nome": "Aluno"}
+    )
 
     if request.method == "GET":
         return render_template(
             "coach_copiar_treino.html",
             aluno_origem=aluno_origem,
             treino=treino,
-            alunos_destino=alunos_destino,
+            alunos=alunos,
         )
 
-    
-target_ids = request.form.getlist("target_student_ids")
-# Compatibilidade com versão antiga (single)
-if not target_ids:
+    # POST: destinos selecionados
+    target_ids = request.form.getlist("target_student_ids")
     single = request.form.get("target_student_id")
     if single:
-        target_ids = [single]
+        target_ids.append(single)
+    target_ids = [tid for tid in target_ids if tid]
 
-target_ids = [tid for tid in target_ids if tid]
+    if not target_ids:
+        flash("Selecione pelo menos um aluno de destino.", "warning")
+        return redirect(url_for("coach_copiar_treino", student_id=student_id, treino_id=treino_id))
 
-if not target_ids:
-    flash("Selecione pelo menos um aluno de destino.", "warning")
-    return redirect(url_for("coach_copiar_treino", student_id=student_id, treino_id=treino_id))
+    # valida permissão em todos
+    for tid in target_ids:
+        if not _coach_has_permission(tid, "manage_workouts"):
+            abort(403)
 
-# valida permissão em todos
-for tid in target_ids:
-    if not _coach_has_permission(tid, "manage_workouts"):
-        abort(403)
+    associados = (
+        supabase.table("treinos_exercicios")
+        .select("exercicio_id,carga,series,repeticoes,comentario,ordem")
+        .eq("treino_id", treino_id)
+        .order("ordem")
+        .execute()
+        .data
+        or []
+    )
 
-associados = (
-    supabase.table("treinos_exercicios")
-    .select("exercicio_id,carga,series,repeticoes,comentario,ordem")
-    .eq("treino_id", treino_id)
-    .order("ordem")
-    .execute()
-    .data
-    or []
-)
+    data_tag = datetime.now(_SP_TZ).strftime("%d/%m")
+    sucesso = []
 
-data_tag = datetime.now(_SP_TZ).strftime('%d/%m')
+    for target_student_id in target_ids:
+        # nova ordem no fim da lista de treinos do aluno destino
+        try:
+            last = (
+                supabase.table("treinos")
+                .select("ordem")
+                .eq("usuario_id", target_student_id)
+                .order("ordem", desc=True)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            last_ordem = (last[0].get("ordem") if last else 0) or 0
+        except Exception:
+            last_ordem = 0
 
-sucesso = []
-for target_student_id in target_ids:
-    # nova ordem no fim da lista de treinos do aluno destino
-    try:
-        last = (
+        novo_nome = f"{treino.get('nome','Treino')} - {data_tag} (Copiado)"
+        novo = (
             supabase.table("treinos")
-            .select("ordem")
-            .eq("usuario_id", target_student_id)
-            .order("ordem", desc=True)
-            .limit(1)
+            .insert({
+                "usuario_id": target_student_id,
+                "nome": novo_nome,
+                "ordem": int(last_ordem) + 1,
+                "created_by": coach_id,
+                "assigned_by_personal_id": coach_id,
+            })
             .execute()
             .data
         )
-        last_ordem = (last[0].get("ordem") if last else 0) or 0
-    except Exception:
-        last_ordem = 0
+        if not novo:
+            continue
 
-    novo_nome = f"{treino.get('nome','Treino')} - {data_tag} (Copiado)"
-    novo = (
-        supabase.table("treinos")
-        .insert({
-            "usuario_id": target_student_id,
-            "nome": novo_nome,
-            "ordem": int(last_ordem) + 1,
-            "created_by": coach_id,
-            "assigned_by_personal_id": coach_id,
-        })
-        .execute()
-        .data
-    )
-    if not novo:
-        continue
+        novo_treino_id = novo[0]["id"]
 
-    novo_treino_id = novo[0]["id"]
+        if associados:
+            rows = []
+            for a in associados:
+                rows.append({
+                    "treino_id": novo_treino_id,
+                    "exercicio_id": a.get("exercicio_id"),
+                    "carga": a.get("carga"),
+                    "series": a.get("series"),
+                    "repeticoes": a.get("repeticoes"),
+                    "comentario": a.get("comentario"),
+                    "ordem": a.get("ordem"),
+                })
+            try:
+                supabase.table("treinos_exercicios").insert(rows).execute()
+            except Exception:
+                # se falhar copiar exercícios, remove o treino recém criado para evitar lixo
+                try:
+                    supabase.table("treinos").delete().eq("id", novo_treino_id).execute()
+                except Exception:
+                    pass
+                continue
 
-    if associados:
-        payload = []
-        for a in associados:
-            payload.append({
-                "treino_id": novo_treino_id,
-                "exercicio_id": a.get("exercicio_id"),
-                "carga": a.get("carga"),
-                "series": a.get("series"),
-                "repeticoes": a.get("repeticoes"),
-                "comentario": a.get("comentario"),
-                "ordem": a.get("ordem"),
-            })
-        try:
-            supabase.table("treinos_exercicios").insert(payload).execute()
-        except Exception:
-            pass
+        sucesso.append(target_student_id)
 
-    sucesso.append(target_student_id)
+    if not sucesso:
+        flash("Não foi possível copiar o treino agora.", "danger")
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
 
-if not sucesso:
-    flash("Não foi possível copiar o treino agora.", "danger")
+    if len(sucesso) == 1:
+        flash("Treino copiado para o aluno selecionado.", "success")
+    else:
+        flash(f"Treino copiado para {len(sucesso)} alunos.", "success")
+
     return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
-
-if len(sucesso) == 1:
-    flash("Treino copiado para o aluno selecionado.", "success")
-    return redirect(url_for("coach_aluno", student_id=sucesso[0]))
-
-flash(f"Treino copiado para {len(sucesso)} alunos.", "success")
-return redirect(url_for("coach_dashboard"))
-
-
 @app.route("/coach/treino/<treino_id>/notas", methods=["POST"])
 @coach_mode_required
 def coach_adicionar_nota_treino(treino_id):
@@ -2887,13 +2884,13 @@ def coach_adicionar_nota_treino(treino_id):
     coach_id = session.get("usuario_id")
 
     try:
-            supabase.table("personal_notes").insert({
-                "personal_id": coach_id,
-                "student_id": student_id,
-                "treino_id": treino_id,
-                "note": note,
-            }).execute()
-            flash("Nota salva.", "success")
+        supabase.table("personal_notes").insert({
+            "personal_id": coach_id,
+            "student_id": student_id,
+            "treino_id": treino_id,
+            "note": note,
+        }).execute()
+        flash("Nota salva.", "success")
     except Exception:
         flash("Não foi possível salvar a nota.", "danger")
 
@@ -2906,8 +2903,8 @@ def coach_remover_nota(note_id):
     """Remove uma nota do Personal (treino ou sessão)."""
     redirect_url = request.form.get("redirect_url") or url_for("coach_dashboard")
     try:
-            supabase.table("personal_notes").delete().eq("id", note_id).execute()
-            flash("Nota removida.", "success")
+        supabase.table("personal_notes").delete().eq("id", note_id).execute()
+        flash("Nota removida.", "success")
     except Exception:
         flash("Não foi possível remover a nota.", "danger")
     return redirect(redirect_url)
@@ -3000,13 +2997,13 @@ def coach_adicionar_nota_sessao(sessao_id):
 
     coach_id = session.get("usuario_id")
     try:
-            supabase.table("personal_notes").insert({
-                "personal_id": coach_id,
-                "student_id": student_id,
-                "sessao_id": sessao_id,
-                "note": note,
-            }).execute()
-            flash("Nota salva.", "success")
+        supabase.table("personal_notes").insert({
+            "personal_id": coach_id,
+            "student_id": student_id,
+            "sessao_id": sessao_id,
+            "note": note,
+        }).execute()
+        flash("Nota salva.", "success")
     except Exception:
         flash("Não foi possível salvar a nota.", "danger")
 
@@ -4048,7 +4045,7 @@ def historico_detalhe(sessao_id):
         it['is_pr'] = bool(carga_atual is not None and (prev_pr is None or carga_atual > prev_pr))
 
     
-notas_sessao = (
+    notas_sessao = (
     supabase.table("personal_notes")
     .select("id,note,created_at, personal_id, student_read_at")
     .eq("student_id", usuario_id)
@@ -4057,9 +4054,9 @@ notas_sessao = (
     .execute()
     .data
     or []
-)
+    )
 
-notas_treino = (
+    notas_treino = (
     supabase.table("personal_notes")
     .select("id,note,created_at, personal_id, student_read_at")
     .eq("student_id", usuario_id)
@@ -4068,25 +4065,25 @@ notas_treino = (
     .execute()
     .data
     or []
-)
+    )
 
 
     # Marca automaticamente como lidas as notas dessa sessão ao abrir o detalhe
     try:
-            supabase.table("personal_notes").update(
-                {"student_read_at": datetime.now(timezone.utc).isoformat()}
-            ).eq("student_id", usuario_id).eq("sessao_id", sessao_id).is_("student_read_at", "null").execute()
+        supabase.table("personal_notes").update(
+            {"student_read_at": datetime.now(timezone.utc).isoformat()}
+        ).eq("student_id", usuario_id).eq("sessao_id", sessao_id).is_("student_read_at", "null").execute()
     except Exception:
         pass
 
-return render_template(
+    return render_template(
     "historico_detalhe.html",
     sessao=sessao,
     treino=treino,
     itens=itens,
     notas_sessao=notas_sessao,
     notas_treino=notas_treino,
-)
+    )
 
 
 
@@ -4138,7 +4135,7 @@ def notas():
 def notas_marcar_lida(note_id):
     usuario_id = session["usuario_id"]
     try:
-            supabase.table("personal_notes").update({"student_read_at": datetime.now(timezone.utc).isoformat()}).eq("id", note_id).eq("student_id", usuario_id).execute()
+        supabase.table("personal_notes").update({"student_read_at": datetime.now(timezone.utc).isoformat()}).eq("id", note_id).eq("student_id", usuario_id).execute()
     except Exception:
         pass
     # volta para página anterior se possível
@@ -4287,8 +4284,6 @@ def logout():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
-
-
 
 
 
