@@ -532,39 +532,6 @@ def _load_current_profile():
 
 
 
-# Contagem de notas não lidas
-g.unread_notes_count = 0          # para aluno (sino)
-g.coach_unread_total = 0          # para personal (sino)
-try:
-    if uid and row.get("active_role") == "student":
-        notes = (
-            supabase.table("personal_notes")
-            .select("id")
-            .eq("student_id", uid)
-            .is_("student_read_at", "null")
-            .limit(200)
-            .execute()
-            .data
-            or []
-        )
-        g.unread_notes_count = len(notes)
-
-    if uid and row.get("active_role") == "coach":
-        notes = (
-            supabase.table("personal_notes")
-            .select("id")
-            .eq("personal_id", uid)
-            .is_("student_read_at", "null")
-            .limit(500)
-            .execute()
-            .data
-            or []
-        )
-        g.coach_unread_total = len(notes)
-except Exception:
-    g.unread_notes_count = 0
-    g.coach_unread_total = 0
-
 @app.context_processor
 def _inject_current_profile():
     return {
@@ -2128,22 +2095,22 @@ def coach_dashboard():
     unread_by_student = {}
     unread_total = 0
     try:
-        notes = (
-            supabase.table("personal_notes")
-            .select("id,student_id")
-            .eq("personal_id", coach_id)
-            .is_("student_read_at", "null")
-            .limit(1000)
-            .execute()
-            .data
-            or []
-        )
-        for n in notes:
-            sid = n.get("student_id")
-            if not sid:
-                continue
-            unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
-        unread_total = sum(unread_by_student.values())
+    notes = (
+        supabase.table("personal_notes")
+        .select("id,student_id")
+        .eq("personal_id", coach_id)
+        .is_("student_read_at", "null")
+        .limit(1000)
+        .execute()
+        .data
+        or []
+    )
+    for n in notes:
+        sid = n.get("student_id")
+        if not sid:
+            continue
+        unread_by_student[sid] = unread_by_student.get(sid, 0) + 1
+    unread_total = sum(unread_by_student.values())
     except Exception:
     unread_by_student = {}
     unread_total = 0
@@ -2920,13 +2887,13 @@ def coach_adicionar_nota_treino(treino_id):
     coach_id = session.get("usuario_id")
 
     try:
-        supabase.table("personal_notes").insert({
-            "personal_id": coach_id,
-            "student_id": student_id,
-            "treino_id": treino_id,
-            "note": note,
-        }).execute()
-        flash("Nota salva.", "success")
+            supabase.table("personal_notes").insert({
+                "personal_id": coach_id,
+                "student_id": student_id,
+                "treino_id": treino_id,
+                "note": note,
+            }).execute()
+            flash("Nota salva.", "success")
     except Exception:
         flash("Não foi possível salvar a nota.", "danger")
 
@@ -2939,8 +2906,8 @@ def coach_remover_nota(note_id):
     """Remove uma nota do Personal (treino ou sessão)."""
     redirect_url = request.form.get("redirect_url") or url_for("coach_dashboard")
     try:
-        supabase.table("personal_notes").delete().eq("id", note_id).execute()
-        flash("Nota removida.", "success")
+            supabase.table("personal_notes").delete().eq("id", note_id).execute()
+            flash("Nota removida.", "success")
     except Exception:
         flash("Não foi possível remover a nota.", "danger")
     return redirect(redirect_url)
@@ -3033,13 +3000,13 @@ def coach_adicionar_nota_sessao(sessao_id):
 
     coach_id = session.get("usuario_id")
     try:
-        supabase.table("personal_notes").insert({
-            "personal_id": coach_id,
-            "student_id": student_id,
-            "sessao_id": sessao_id,
-            "note": note,
-        }).execute()
-        flash("Nota salva.", "success")
+            supabase.table("personal_notes").insert({
+                "personal_id": coach_id,
+                "student_id": student_id,
+                "sessao_id": sessao_id,
+                "note": note,
+            }).execute()
+            flash("Nota salva.", "success")
     except Exception:
         flash("Não foi possível salvar a nota.", "danger")
 
@@ -4106,9 +4073,9 @@ notas_treino = (
 
     # Marca automaticamente como lidas as notas dessa sessão ao abrir o detalhe
     try:
-        supabase.table("personal_notes").update(
-            {"student_read_at": datetime.now(timezone.utc).isoformat()}
-        ).eq("student_id", usuario_id).eq("sessao_id", sessao_id).is_("student_read_at", "null").execute()
+            supabase.table("personal_notes").update(
+                {"student_read_at": datetime.now(timezone.utc).isoformat()}
+            ).eq("student_id", usuario_id).eq("sessao_id", sessao_id).is_("student_read_at", "null").execute()
     except Exception:
         pass
 
@@ -4171,7 +4138,7 @@ def notas():
 def notas_marcar_lida(note_id):
     usuario_id = session["usuario_id"]
     try:
-        supabase.table("personal_notes").update({"student_read_at": datetime.now(timezone.utc).isoformat()}).eq("id", note_id).eq("student_id", usuario_id).execute()
+            supabase.table("personal_notes").update({"student_read_at": datetime.now(timezone.utc).isoformat()}).eq("id", note_id).eq("student_id", usuario_id).execute()
     except Exception:
         pass
     # volta para página anterior se possível
