@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file, g
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from zoneinfo import ZoneInfo
 from supabase_client import get_supabase_client
 import os
@@ -3425,6 +3425,102 @@ def analytics_exercicio(exercicio_id):
         volumes=volumes,
         has_carga=has_carga,
         has_volume=has_volume,
+    )
+
+
+@app.route("/checkins", methods=["GET", "POST"])
+@login_required
+def checkins():
+    """Check-in de peso e medidas."""
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        data_str = (request.form.get("data") or "").strip()
+        if not data_str:
+            data_str = date.today().isoformat()
+
+        payload = {
+            "usuario_id": usuario_id,
+            "data": data_str,
+            "peso": _num(request.form.get("peso")),
+            "cintura": _num(request.form.get("cintura")),
+            "peito": _num(request.form.get("peito")),
+            "braco": _num(request.form.get("braco")),
+            "quadril": _num(request.form.get("quadril")),
+        }
+
+        # evita gravar linha totalmente vazia (só data)
+        if all(payload.get(k) is None for k in ["peso", "cintura", "peito", "braco", "quadril"]):
+            flash("Preencha pelo menos um campo (peso ou medida).", "warning")
+            return redirect(url_for("checkins"))
+
+        try:
+            # upsert por (usuario_id,data) (requer UNIQUE no banco)
+            supabase.table("checkins").upsert(payload, on_conflict="usuario_id,data").execute()
+            flash("Check-in salvo!", "success")
+        except Exception:
+            flash("Não foi possível salvar o check-in agora.", "danger")
+
+        return redirect(url_for("checkins"))
+
+    # GET: lista + dados para gráfico
+    rows = (
+        supabase.table("checkins")
+        .select("id,data,peso,cintura,peito,braco,quadril")
+        .eq("usuario_id", usuario_id)
+        .order("data", desc=True)
+        .limit(365)
+        .execute()
+        .data
+        or []
+    )
+
+    # para tabela (mais recente primeiro)
+    checkins_desc = rows
+
+    # para gráfico (mais antigo -> mais novo)
+    checkins_asc = list(reversed(rows))
+
+    def _fmt_date_label(d):
+        if not d:
+            return ""
+        try:
+            dt = datetime.fromisoformat(str(d))
+            return dt.strftime("%d/%m")
+        except Exception:
+            s = str(d)
+            if len(s) >= 10 and s[4] == "-":
+                # YYYY-MM-DD
+                return f"{s[8:10]}/{s[5:7]}"
+            return s
+
+    labels = [_fmt_date_label(r.get("data")) for r in checkins_asc]
+    peso = [_num(r.get("peso")) for r in checkins_asc]
+    cintura = [_num(r.get("cintura")) for r in checkins_asc]
+    peito = [_num(r.get("peito")) for r in checkins_asc]
+    braco = [_num(r.get("braco")) for r in checkins_asc]
+    quadril = [_num(r.get("quadril")) for r in checkins_asc]
+
+    # tendência simples (último vs anterior)
+    delta_peso = None
+    if len(checkins_desc) >= 2:
+        a = _num(checkins_desc[0].get("peso"))
+        b = _num(checkins_desc[1].get("peso"))
+        if a is not None and b is not None:
+            delta_peso = a - b
+
+    return render_template(
+        "checkins.html",
+        checkins=checkins_desc,
+        labels=labels,
+        peso=peso,
+        cintura=cintura,
+        peito=peito,
+        braco=braco,
+        quadril=quadril,
+        delta_peso=delta_peso,
     )
 
 @app.route('/grupos', methods=['GET', 'POST'])
