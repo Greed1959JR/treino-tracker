@@ -2,10 +2,59 @@
   const form = document.getElementById("iaForm");
   if (!form) return;
 
+  // ---------- Wizard (steps) ----------
+  const steps = Array.from(document.querySelectorAll(".ia-step"));
+  const stepNowEl = document.getElementById("iaStepNow");
+  const stepTotalEl = document.getElementById("iaStepTotal");
+  const stepBarEl = document.getElementById("iaStepBar");
+  const prevBtn = document.getElementById("iaPrev");
+  const nextBtn = document.getElementById("iaNext");
+  const dots = Array.from(document.querySelectorAll(".ia-stepper__dot"));
+  const labels = Array.from(document.querySelectorAll(".ia-stepper__label"));
+
+  let stepIndex = 0;
+
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  function showStep(idx) {
+    stepIndex = clamp(idx, 0, steps.length - 1);
+
+    steps.forEach((s, i) => s.classList.toggle("is-on", i === stepIndex));
+    dots.forEach((d, i) => d.classList.toggle("is-on", i <= stepIndex));
+    labels.forEach((l, i) => l.classList.toggle("is-on", i <= stepIndex));
+
+    if (stepNowEl) stepNowEl.textContent = String(stepIndex + 1);
+    if (stepTotalEl) stepTotalEl.textContent = String(steps.length);
+
+    const pct = steps.length <= 1 ? 100 : (stepIndex / (steps.length - 1)) * 100;
+    if (stepBarEl) stepBarEl.style.width = `${pct}%`;
+
+    if (prevBtn) prevBtn.disabled = stepIndex === 0;
+    if (nextBtn) {
+      const isLast = stepIndex === steps.length - 1;
+      nextBtn.style.display = isLast ? "none" : "inline-flex";
+    }
+
+    // Scroll suave para o topo do wizard
+    const top = document.querySelector(".ia-stepper");
+    if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  prevBtn?.addEventListener("click", () => showStep(stepIndex - 1));
+  nextBtn?.addEventListener("click", () => showStep(stepIndex + 1));
+
+  labels.forEach((l) => {
+    l.addEventListener("click", () => {
+      const s = parseInt(l.getAttribute("data-step-label") || "0", 10);
+      showStep(s);
+    });
+  });
+
+  showStep(0);
+
+  // ---------- Buttons / status ----------
   const btnGerar = document.getElementById("btnGerar");
-  const btnSalvar = document.getElementById("btnSalvar");
   const statusEl = document.getElementById("iaStatus");
-  const saveStatusEl = document.getElementById("iaSaveStatus");
   const previewSection = document.getElementById("previewSection");
 
   function setBusy(btn, busy) {
@@ -21,18 +70,89 @@
     if (kind) el.classList.add(kind === "ok" ? "is-ok" : kind === "warn" ? "is-warn" : "is-err");
   }
 
-  // Chips: preenche input/textarea com valores separados por vírgula
+  // ---------- Overlay (loading) ----------
+  const overlay = document.getElementById("iaOverlay");
+  const overlayTip = document.getElementById("iaOverlayTip");
+  const progressFill = document.getElementById("iaProgressFill");
+  const progressPct = document.getElementById("iaProgressPct");
+
+  const tips = [
+    "Analisando seu objetivo e nível…",
+    "Escolhendo exercícios do seu banco…",
+    "Ajustando séries e reps para evolução constante…",
+    "Equilibrando volume e recuperação…",
+    "Definindo descansos e observações…",
+    "Montando uma divisão inteligente para a semana…"
+  ];
+
+  let tipTimer = null;
+  let progTimer = null;
+  let fakePct = 0;
+
+  function openOverlay() {
+    if (!overlay) return;
+    overlay.classList.add("is-on");
+    overlay.setAttribute("aria-hidden", "false");
+
+    fakePct = 0;
+    if (progressFill) progressFill.style.width = "0%";
+    if (progressPct) progressPct.textContent = "0%";
+    if (overlayTip) overlayTip.textContent = tips[0];
+
+    // Rotaciona dicas
+    let i = 0;
+    tipTimer = window.setInterval(() => {
+      i = (i + 1) % tips.length;
+      if (overlayTip) overlayTip.textContent = tips[i];
+    }, 1400);
+
+    // Barra fake: sobe rápido até 70%, depois vai devagar até 95%
+    progTimer = window.setInterval(() => {
+      const target = fakePct < 70 ? 70 : 95;
+      const step = fakePct < 70 ? 6 : 1;
+      fakePct = Math.min(target, fakePct + step);
+
+      if (progressFill) progressFill.style.width = `${fakePct}%`;
+      if (progressPct) progressPct.textContent = `${fakePct}%`;
+    }, 350);
+  }
+
+  function closeOverlay(done = false) {
+    if (!overlay) return;
+    window.clearInterval(tipTimer); tipTimer = null;
+    window.clearInterval(progTimer); progTimer = null;
+
+    if (done) {
+      if (progressFill) progressFill.style.width = "100%";
+      if (progressPct) progressPct.textContent = "100%";
+      if (overlayTip) overlayTip.textContent = "Pronto! Preparando a prévia…";
+      // pequena pausa para “sentir” o final
+      setTimeout(() => {
+        overlay.classList.remove("is-on");
+        overlay.setAttribute("aria-hidden", "true");
+      }, 450);
+      return;
+    }
+
+    overlay.classList.remove("is-on");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+
+  // ---------- Chips ----------
   document.querySelectorAll(".ia-chips").forEach((wrap) => {
     wrap.addEventListener("click", (e) => {
       const chip = e.target.closest(".ia-chip");
       if (!chip) return;
+
       const targetId = wrap.getAttribute("data-target");
       const input = document.getElementById(targetId);
       if (!input) return;
 
       const value = chip.getAttribute("data-value") || chip.textContent.trim();
       const cur = (input.value || "").trim();
-      const parts = cur ? cur.split(",").map((p) => p.trim()).filter(Boolean) : [];
+      const parts = cur && cur.toLowerCase() !== "não sei"
+        ? cur.split(",").map((p) => p.trim()).filter(Boolean)
+        : [];
 
       const idx = parts.findIndex((p) => p.toLowerCase() === value.toLowerCase());
       if (idx >= 0) {
@@ -42,10 +162,12 @@
         parts.push(value);
         chip.classList.add("is-on");
       }
-      input.value = parts.join(", ");
+
+      input.value = parts.length ? parts.join(", ") : "Não sei";
     });
   });
 
+  // ---------- Preview rendering ----------
   function escapeHtml(s) {
     return String(s ?? "")
       .replaceAll("&", "&amp;")
@@ -57,6 +179,7 @@
 
   function renderPreview(preview) {
     if (!previewSection) return;
+
     if (!preview) {
       previewSection.innerHTML = "";
       return;
@@ -99,28 +222,29 @@
       </div>
     `;
 
-    // rebind
     const newBtnSalvar = document.getElementById("btnSalvar");
     const newSaveStatus = document.getElementById("iaSaveStatus");
     if (newBtnSalvar) {
       newBtnSalvar.addEventListener("click", () => handleSave(newBtnSalvar, newSaveStatus));
     }
+
+    // Leva usuário até a prévia
+    previewSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // ---------- Generate / Save ----------
   async function handleGenerate() {
     setStatus(statusEl, "", null);
     setBusy(btnGerar, true);
     setStatus(statusEl, "Gerando…", "warn");
+    openOverlay();
 
     try {
       const fd = new FormData(form);
       const resp = await fetch(form.action, {
         method: "POST",
         body: fd,
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-          "Accept": "application/json"
-        }
+        headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
       });
 
       if (!resp.ok) {
@@ -129,10 +253,12 @@
       }
 
       const preview = await resp.json();
+      closeOverlay(true);
       renderPreview(preview);
       setStatus(statusEl, "Pronto! Confira a prévia abaixo.", "ok");
     } catch (err) {
       console.error(err);
+      closeOverlay(false);
       setStatus(statusEl, "Não consegui gerar agora. Tente novamente.", "err");
     } finally {
       setBusy(btnGerar, false);
@@ -143,6 +269,7 @@
     setStatus(el, "", null);
     setBusy(btn, true);
     setStatus(el, "Salvando…", "warn");
+    openOverlay();
 
     try {
       const csrf = (form.querySelector('input[name="csrf_token"]')?.value || "").trim();
@@ -152,24 +279,18 @@
       const resp = await fetch("/ia_treinos/salvar", {
         method: "POST",
         body: fd,
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-          "Accept": "application/json"
-        }
+        headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
       });
 
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.ok) {
-        throw new Error(data.error || `Erro ${resp.status}`);
-      }
+      if (!resp.ok || !data.ok) throw new Error(data.error || `Erro ${resp.status}`);
 
+      closeOverlay(true);
       setStatus(el, `Salvo! (${data.saved} treino(s))`, "ok");
-      if (data.redirect) {
-        // pequena pausa para o usuário ver o feedback
-        setTimeout(() => { window.location.href = data.redirect; }, 650);
-      }
+      if (data.redirect) setTimeout(() => { window.location.href = data.redirect; }, 650);
     } catch (err) {
       console.error(err);
+      closeOverlay(false);
       setStatus(el, "Não consegui salvar. Gere novamente e tente.", "err");
     } finally {
       setBusy(btn, false);
@@ -180,8 +301,4 @@
     e.preventDefault();
     handleGenerate();
   });
-
-  if (btnSalvar) {
-    btnSalvar.addEventListener("click", () => handleSave(btnSalvar, saveStatusEl));
-  }
 })();
