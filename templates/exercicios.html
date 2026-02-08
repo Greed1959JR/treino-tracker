@@ -1,10 +1,38 @@
-{% extends 'base.html' %}
-{% block title %}{{ ex.nome }}{% endblock %}
+{% extends "base.html" %}
+{% block title %}{{ ex.nome }} · Treino Tracker{% endblock %}
+{% block topbar_title %}Exercício{% endblock %}
+
+{% macro gif_src(g) -%}
+  {%- if not g -%}
+    {{ url_for('static', filename='img/logo_tt_nav.png') }}
+  {%- elif g.startswith('http') or g.startswith('/') -%}
+    {{ g }}
+  {%- else -%}
+    {{ url_for('static', filename='gifs/' ~ g) }}
+  {%- endif -%}
+{%- endmacro %}
+
 {% block content %}
-<h2>{{ ex.nome }}</h2>
-<img src="{{ ex.gif }}" class="img-fluid mb-3" style="max-height:400px">
-<p class="text-muted text-capitalize">Grupo: {{ ex.grupo }}</p>
-<a href="{{ url_for('exercicios_por_grupo', grupo=ex.grupo) }}" class="btn btn-secondary">
-  ← Voltar para {{ ex.grupo }}
-</a>
+<div class="tt-page">
+  <div class="tt-card p-3 mb-3">
+    <div class="d-flex align-items-start justify-content-between gap-3">
+      <div>
+        <div class="tt-subtle">Detalhe do exercício</div>
+        <h1 class="tt-h1 mt-1">{{ ex.nome }}</h1>
+        {% if ex.grupo %}<div class="tt-subtle mt-1">Grupo: {{ ex.grupo|capitalize }}</div>{% endif %}
+      </div>
+      {% if ex.grupo %}
+        <a class="tt-btn tt-btn-ghost" href="{{ url_for('exercicios_por_grupo', grupo=ex.grupo) }}">← Voltar</a>
+      {% else %}
+        <a class="tt-btn tt-btn-ghost" href="{{ url_for('grupos') }}">← Voltar</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="tt-card p-3">
+    <div class="tt-ex-thumb" style="width:100%; height: 260px; border-radius: 18px;">
+      <img src="{{ gif_src(ex.gif) }}" alt="{{ ex.nome }}" style="object-fit: contain;">
+    </div>
+  </div>
+</div>
 {% endblock %}
