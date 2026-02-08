@@ -2208,3 +2208,70 @@ body{
 @media (max-width: 992px){
   main.container{ padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
 }
+
+
+/* =======================
+   DARK MODE FIXES (contrast)
+   - evita textos "sumirem" em cards claros
+   ======================= */
+:root[data-theme="dark"]{
+  color-scheme: dark;
+}
+
+/* Home / Hero / KPIs / Cards */
+:root[data-theme="dark"] .tt-hero,
+:root[data-theme="dark"] .tt-kpi,
+:root[data-theme="dark"] .tt-home-card,
+:root[data-theme="dark"] .tt-topbar,
+:root[data-theme="dark"] .tt-card,
+:root[data-theme="dark"] .tt-surface{
+  background: var(--tt-surface) !important;
+  border-color: var(--tt-border) !important;
+  color: var(--tt-text) !important;
+}
+
+:root[data-theme="dark"] .tt-section-title,
+:root[data-theme="dark"] .tt-subtitle,
+:root[data-theme="dark"] .tt-muted,
+:root[data-theme="dark"] .small,
+:root[data-theme="dark"] .text-muted{
+  color: var(--tt-muted) !important;
+}
+
+:root[data-theme="dark"] .tt-hero h1,
+:root[data-theme="dark"] .tt-hero h2,
+:root[data-theme="dark"] .tt-hero h3,
+:root[data-theme="dark"] .tt-hero .h1,
+:root[data-theme="dark"] .tt-hero .h2,
+:root[data-theme="dark"] .tt-hero .h3{
+  color: var(--tt-text) !important;
+}
+
+/* Botões outline no dark ficavam com texto apagado */
+:root[data-theme="dark"] .btn-outline-success{
+  color: rgba(255,255,255,0.92) !important;
+  border-color: rgba(34,197,94,0.55) !important;
+}
+:root[data-theme="dark"] .btn-outline-success:hover{
+  background: rgba(34,197,94,0.18) !important;
+}
+
+/* =======================
+   BOTTOM NAV FIXES
+   - não cobrir conteúdo + contraste no dark
+   ======================= */
+:root{
+  --tt-bottom-nav-h: 72px;
+}
+
+/* empurra o conteúdo acima da nav (com safe-area) */
+body.has-bottom-nav{
+  padding-bottom: calc(var(--tt-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+}
+
+:root[data-theme="dark"] .tt-bottom-nav{
+  background: rgba(0,0,0,0.62) !important;
+  border-top: 1px solid rgba(255,255,255,0.16) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
