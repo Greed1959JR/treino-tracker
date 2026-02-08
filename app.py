@@ -4453,6 +4453,105 @@ def notas_marcar_todas():
 
 
 
+
+@app.route("/notificacoes/painel")
+@login_required
+def notificacoes_painel():
+    """
+    Retorna um HTML (partial) para o drawer de notificações no topo.
+    Abre dentro do app (sem navegar) quando clica no sino.
+    """
+    usuario_id = _current_user_id()
+    perfil = _current_profile()
+    role = perfil.get("active_role") or "student"
+
+    pending_invites = []
+    unread_notes = []
+
+    try:
+        if role == "coach":
+            pending_invites = (
+                supabase.table("personal_invites")
+                .select("id, student_id, status, created_at")
+                .eq("personal_id", usuario_id)
+                .eq("status", "pending")
+                .order("created_at", desc=True)
+                .limit(10)
+                .execute()
+                .data
+                or []
+            )
+            unread_notes = (
+                supabase.table("personal_notes")
+                .select("id, student_id, treino_id, sessao_id, note, created_at, student_read_at")
+                .eq("personal_id", usuario_id)
+                .is_("student_read_at", "null")
+                .order("created_at", desc=True)
+                .limit(10)
+                .execute()
+                .data
+                or []
+            )
+        else:
+            pending_invites = (
+                supabase.table("personal_invites")
+                .select("id, personal_id, status, created_at")
+                .eq("student_id", usuario_id)
+                .eq("status", "pending")
+                .order("created_at", desc=True)
+                .limit(10)
+                .execute()
+                .data
+                or []
+            )
+            unread_notes = (
+                supabase.table("personal_notes")
+                .select("id, personal_id, treino_id, sessao_id, note, created_at, student_read_at")
+                .eq("student_id", usuario_id)
+                .is_("student_read_at", "null")
+                .order("created_at", desc=True)
+                .limit(10)
+                .execute()
+                .data
+                or []
+            )
+    except Exception:
+        pending_invites = []
+        unread_notes = []
+
+    # Mapear nomes (personal ou aluno)
+    perfis_map = {}
+    ids = set()
+    for inv in pending_invites:
+        ids.add(inv.get("personal_id") or inv.get("student_id"))
+    for n in unread_notes:
+        ids.add(n.get("personal_id") or n.get("student_id"))
+    ids = {i for i in ids if i}
+
+    if ids:
+        try:
+            rows = (
+                supabase.table("perfis")
+                .select("id,nome,personal_display_name")
+                .in_("id", list(ids))
+                .execute()
+                .data
+                or []
+            )
+            for r in rows:
+                disp = r.get("personal_display_name") or r.get("nome") or "Usuário"
+                perfis_map[r["id"]] = disp
+        except Exception:
+            perfis_map = {}
+
+    return render_template(
+        "_notificacoes_panel.html",
+        role=role,
+        pending_invites=pending_invites,
+        unread_notes=unread_notes,
+        perfis_map=perfis_map,
+    )
+
 @app.route("/criar_treino", methods=["GET", "POST"])
 @login_required
 def criar_treino():
