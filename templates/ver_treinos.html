@@ -1,57 +1,84 @@
 {% extends "base.html" %}
 {% block title %}Meus Treinos · Treino Tracker{% endblock %}
+{% block topbar_title %}Meus Treinos{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
-  <div>
-    <h2 class="mb-0 text-purple fw-semibold">Meus Treinos</h2>
-    <small class="text-muted">Segure e arraste para organizar</small>
+<div class="tt-page-head">
+  <div class="tt-page-title">
+    <h1 class="tt-h1">Meus Treinos</h1>
+    <div class="tt-subtle">Segure e arraste para organizar. Toque para ver detalhes.</div>
   </div>
-  <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+
+  <div class="tt-page-actions">
+    <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('criar_treino') }}" data-vibrate="12">
+      <span aria-hidden="true">＋</span> Criar
+    </a>
+  </div>
 </div>
 
-<div class="tt-toast" id="ttToast"></div>
+<div class="tt-search">
+  <div class="tt-search-icon" aria-hidden="true">
+    <svg class="tt-icon" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.87 10.6l4.76 4.77 1.41-1.41-4.77-4.76A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1-4 4 4 4 0 0 1 4-4Z"/></svg>
+  </div>
+  <input class="tt-search-input" type="search" placeholder="Buscar treino…" autocomplete="off" data-tt-search>
+</div>
 
-<ul class="list-group" id="treinosList">
+<div class="tt-toast" id="ttToast" aria-live="polite" aria-atomic="true"></div>
+
+<ul class="tt-list" id="treinosList" data-tt-list>
   {% for t in treinos %}
-  <li class="list-group-item tt-treino-item d-flex justify-content-between align-items-center gap-2"
+  <li class="tt-card tt-treino-card tt-press"
       draggable="true"
-      data-id="{{ t.id }}">
+      data-id="{{ t.id }}"
+      data-tt-item
+      data-tt-name="{{ t.nome }}">
 
-    <div class="flex-grow-1">
-      <div class="fw-semibold">{{ t.nome }}</div>
+    <div class="tt-treino-card-main">
+      <a class="tt-treino-link" href="{{ url_for('treino_detalhado', id=t.id) }}">
+        <div class="tt-treino-title">{{ t.nome }}</div>
+        <div class="tt-treino-meta">Toque para detalhes</div>
+      </a>
     </div>
 
-    <div class="d-flex align-items-center gap-2">
-      <!-- Botão principal -->
+    <div class="tt-treino-card-actions">
       <form method="POST" action="{{ url_for('iniciar_treino', treino_id=t.id) }}" class="m-0">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-        <button type="submit" class="btn btn-purple btn-sm">▶ Iniciar</button>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <button type="submit" class="tt-btn tt-btn-primary tt-btn-sm tt-press" data-vibrate="18">
+          <span aria-hidden="true">▶</span> Iniciar
+        </button>
       </form>
 
-      <!-- Menu ⋮ -->
       <div class="tt-menu">
-        <button type="button" class="tt-menu-btn" aria-label="Opções" title="Opções">⋮</button>
+        <button type="button" class="tt-icon-btn tt-press tt-menu-btn" aria-label="Opções" title="Opções">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a2 2 0 1 0-2-2 2 2 0 0 0 2 2Zm0 7a2 2 0 1 0-2-2 2 2 0 0 0 2 2Zm0 7a2 2 0 1 0-2-2 2 2 0 0 0 2 2Z"/></svg>
+        </button>
 
         <div class="tt-menu-pop" role="menu">
-          <a class="tt-menu-item" href="{{ url_for('editar_treino', id=t.id) }}">✏️ Ver detalhes</a>
-
-          <!-- ✅ NOVO: Exportar PDF -->
+          <a class="tt-menu-item" href="{{ url_for('treino_detalhado', id=t.id) }}">👁️ Ver detalhes</a>
+          <a class="tt-menu-item" href="{{ url_for('editar_treino', id=t.id) }}">✏️ Editar</a>
           <a class="tt-menu-item" href="{{ url_for('exportar_treino_pdf', treino_id=t.id) }}">📄 Exportar PDF</a>
 
           <form method="POST"
                 action="{{ url_for('excluir_treino', id=t.id) }}"
                 onsubmit="return confirm('Excluir este treino?')"
                 class="m-0">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
             <button type="submit" class="tt-menu-item danger">🗑 Excluir</button>
           </form>
         </div>
       </div>
+
+      <div class="tt-drag" aria-label="Arrastar" title="Arrastar">
+        <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h2v2H9V4Zm4 0h2v2h-2V4ZM9 9h2v2H9V9Zm4 0h2v2h-2V9ZM9 14h2v2H9v-2Zm4 0h2v2h-2v-2ZM9 19h2v2H9v-2Zm4 0h2v2h-2v-2Z"/></svg>
+      </div>
     </div>
   </li>
   {% else %}
-  <li class="list-group-item text-muted text-center">Nenhum treino criado ainda.</li>
+  <li class="tt-card tt-empty">
+    <div class="tt-empty-title">Nenhum treino ainda</div>
+    <div class="tt-empty-sub">Crie o primeiro e comece hoje.</div>
+    <a class="tt-btn tt-btn-primary tt-press" href="{{ url_for('criar_treino') }}" data-vibrate="14">Criar treino</a>
+  </li>
   {% endfor %}
 </ul>
 
@@ -60,14 +87,12 @@
   function showToast(msg, error=false){
     const el = document.getElementById("ttToast");
     el.textContent = msg;
-    el.style.background = error ? "rgba(160,20,20,.92)" : "rgba(20,20,20,.92)";
+    el.classList.toggle("error", !!error);
     el.classList.add("show");
     setTimeout(()=> el.classList.remove("show"), 1400);
   }
 
-  // =========================
-  // MENU ⋮ (abre/fecha)
-  // =========================
+  // MENU ⋮
   function closeAllMenus(exceptPop=null){
     document.querySelectorAll(".tt-menu-pop.open").forEach(pop => {
       if (exceptPop && pop === exceptPop) return;
@@ -77,30 +102,24 @@
 
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".tt-menu-btn");
-
     if (btn) {
       e.preventDefault();
       e.stopPropagation();
-
       const pop = btn.parentElement.querySelector(".tt-menu-pop");
       const isOpen = pop.classList.contains("open");
-
       closeAllMenus();
       if (!isOpen) pop.classList.add("open");
       return;
     }
-
     closeAllMenus();
   });
 
-  // =========================
   // DRAG & DROP (salvar ordem)
-  // =========================
   const list = document.getElementById("treinosList");
   let dragged = null;
 
   function getOrderIds(){
-    return Array.from(list.querySelectorAll(".tt-treino-item")).map(li => li.dataset.id);
+    return Array.from(list.querySelectorAll(".tt-treino-card[draggable='true']")).map(li => li.dataset.id);
   }
 
   async function salvarOrdem(){
@@ -118,6 +137,7 @@
         return;
       }
       showToast("✅ Ordem salva");
+      if (navigator.vibrate) navigator.vibrate(10);
     } catch(e){
       console.error(e);
       showToast("Erro ao salvar ordem", true);
@@ -125,7 +145,7 @@
   }
 
   list.addEventListener("dragstart", (e) => {
-    const li = e.target.closest(".tt-treino-item");
+    const li = e.target.closest(".tt-treino-card");
     if (!li) return;
     dragged = li;
     li.classList.add("dragging");
@@ -139,16 +159,13 @@
 
   list.addEventListener("dragover", (e) => {
     e.preventDefault();
-    const over = e.target.closest(".tt-treino-item");
+    const over = e.target.closest(".tt-treino-card");
     if (!over || !dragged || over === dragged) return;
 
     const rect = over.getBoundingClientRect();
     const after = (e.clientY - rect.top) > rect.height / 2;
-    if (after) {
-      over.after(dragged);
-    } else {
-      over.before(dragged);
-    }
+    if (after) over.after(dragged);
+    else over.before(dragged);
   });
 
   list.addEventListener("drop", async (e) => {
@@ -156,69 +173,4 @@
     await salvarOrdem();
   });
 </script>
-
-<style>
-  .tt-toast{
-    position: fixed;
-    left: 50%;
-    bottom: 16px;
-    transform: translateX(-50%);
-    padding: 10px 14px;
-    border-radius: 12px;
-    color: #fff;
-    font-weight: 600;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .18s ease;
-    z-index: 10000;
-  }
-  .tt-toast.show{ opacity: 1; }
-
-  .tt-treino-item.dragging{
-    opacity: .6;
-    border: 2px dashed rgba(111,66,193,.45);
-  }
-
-  .tt-menu{ position: relative; }
-  .tt-menu-btn{
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    border: 1px solid rgba(0,0,0,.12);
-    background: #fff;
-    font-weight: 900;
-    line-height: 1;
-  }
-  .tt-menu-pop{
-    position: absolute;
-    right: 0;
-    top: 40px;
-    width: 180px;
-    background: #fff;
-    border-radius: 14px;
-    box-shadow: 0 18px 35px rgba(0,0,0,.18);
-    border: 1px solid rgba(0,0,0,.08);
-    padding: 6px;
-    display: none;
-    z-index: 9999;
-  }
-  .tt-menu-pop.open{ display: block; }
-
-  .tt-menu-item{
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 10px 10px;
-    border-radius: 10px;
-    border: 0;
-    background: transparent;
-    text-decoration: none;
-    color: #111;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .tt-menu-item:hover{ background: rgba(0,0,0,.06); }
-  .tt-menu-item.danger{ color: #b42318; }
-  .tt-menu-item.danger:hover{ background: rgba(180,35,24,.08); }
-</style>
 {% endblock %}
