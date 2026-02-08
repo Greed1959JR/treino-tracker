@@ -531,12 +531,89 @@ def _load_current_profile():
     g.profile = row
 
 
+@app.before_request
+def _load_notification_counters():
+    """Carrega contadores simples para o sino de notificações no menu.
+
+    - Aluno: convites pendentes + notas não lidas.
+    - Coach: mantém coach_unread_total (se usado) e zera o restante.
+    """
+    g.unread_notes_count = 0
+    g.pending_invites_count = 0
+    g.notifications_count = 0
+    g.coach_unread_total = 0
+
+    uid = session.get("usuario_id")
+    if not uid:
+        return
+
+    role = (getattr(g, "profile", None) or {}).get("active_role") or "student"
+
+    # Aluno
+    if role == "student":
+        try:
+            notes = (
+                supabase.table("personal_notes")
+                .select("id")
+                .eq("student_id", uid)
+                .is_("student_read_at", "null")
+                .limit(1000)
+                .execute()
+                .data
+                or []
+            )
+            g.unread_notes_count = len(notes)
+        except Exception:
+            g.unread_notes_count = 0
+
+        try:
+            invites = (
+                supabase.table("personal_invites")
+                .select("id")
+                .eq("student_id", uid)
+                .eq("status", "pending")
+                .limit(1000)
+                .execute()
+                .data
+                or []
+            )
+            g.pending_invites_count = len(invites)
+        except Exception:
+            g.pending_invites_count = 0
+
+        g.notifications_count = int(g.unread_notes_count) + int(g.pending_invites_count)
+        return
+
+    # Coach
+    if role == "coach":
+        try:
+            # Total de notas ainda não lidas pelo aluno (útil como indicador no menu)
+            notes = (
+                supabase.table("personal_notes")
+                .select("id")
+                .eq("personal_id", uid)
+                .is_("student_read_at", "null")
+                .limit(2000)
+                .execute()
+                .data
+                or []
+            )
+            g.coach_unread_total = len(notes)
+        except Exception:
+            g.coach_unread_total = 0
+
+        g.notifications_count = int(g.coach_unread_total)
+        return
+
+
 
 @app.context_processor
 def _inject_current_profile():
     return {
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
+        "pending_invites_count": getattr(g, "pending_invites_count", 0),
+        "notifications_count": getattr(g, "notifications_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
     }
 
