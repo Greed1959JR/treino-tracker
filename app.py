@@ -21,6 +21,10 @@ import bcrypt
 import hashlib
 import base64
 import json as _json
+from types import SimpleNamespace
+
+from ai_coach import generate_personal_ai_response
+
 
 
 # =========================
@@ -1962,6 +1966,221 @@ def menu():
 def exercicios_alias():
     # Algumas versões antigas/prefetch chamam /exercicios. Mantemos um alias para evitar 404.
     return redirect(url_for('menu'))
+
+
+
+# =========================
+# IA Treinos (Personal IA)
+# =========================
+from difflib import get_close_matches
+
+def _get_ia_profile_defaults(user_id: str) -> dict:
+    cols = (
+        "id,nome,"
+        "ia_idade,ia_altura_cm,ia_peso_kg,ia_gordura_percent,"
+        "ia_objetivo,ia_nivel,ia_dias_semana,ia_tempo_min,"
+        "ia_local_treino,ia_equipamentos,ia_restricoes,ia_divisao,ia_foco"
+    )
+    try:
+        p = supabase.table("perfis").select(cols).eq("id", user_id).single().execute()
+        row = p.data or {}
+    except Exception:
+        row = {}
+    return {
+        "pedido": "",
+        "quantidade": 3,
+        "idade": row.get("ia_idade") or "",
+        "altura_cm": row.get("ia_altura_cm") or "",
+        "peso_kg": row.get("ia_peso_kg") or "",
+        "gordura_percent": row.get("ia_gordura_percent") or "",
+        "objetivo": row.get("ia_objetivo") or "",
+        "nivel": row.get("ia_nivel") or "",
+        "dias_semana": row.get("ia_dias_semana") or "",
+        "tempo_min": row.get("ia_tempo_min") or "",
+        "local_treino": row.get("ia_local_treino") or "",
+        "equipamentos": row.get("ia_equipamentos") or "",
+        "restricoes": row.get("ia_restricoes") or "",
+        "divisao": row.get("ia_divisao") or "",
+        "foco": row.get("ia_foco") or "",
+    }
+
+def _wrap_ns(obj):
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return SimpleNamespace(**{k: _wrap_ns(v) for k, v in obj.items()})
+    if isinstance(obj, list):
+        return [_wrap_ns(x) for x in obj]
+    return obj
+
+@app.get("/ia_treinos")
+@login_required
+def ia_treinos():
+    user_id = session.get("usuario_id")
+    form = _get_ia_profile_defaults(user_id)
+    last_form = session.get('ia_last_form') or {}
+    form.update({k:v for k,v in last_form.items() if v not in (None,'')})
+    ai_last = session.get("ia_last_result")
+    ai_result = _wrap_ns(ai_last) if ai_last else None
+    return render_template("ia_treinos.html", form=form, ai_result=ai_result)
+
+@app.post("/ia_treinos/gerar")
+@login_required
+def ia_treinos_gerar():
+    _csrf_validate_or_400()
+    user_id = session.get("usuario_id")
+
+    # Read form
+    pedido = (request.form.get("pedido") or "").strip()
+    quantidade = int(request.form.get("quantidade") or 1)
+
+    def to_int_or_none(name: str):
+        v = (request.form.get(name) or "").strip()
+        return int(v) if v.isdigit() else None
+
+    profile = {
+        "idade": to_int_or_none("idade"),
+        "altura_cm": to_int_or_none("altura_cm"),
+        "peso_kg": to_int_or_none("peso_kg"),
+        "gordura_percent": to_int_or_none("gordura_percent"),
+        "objetivo": (request.form.get("objetivo") or "").strip() or None,
+        "nivel": (request.form.get("nivel") or "").strip() or None,
+        "dias_semana": to_int_or_none("dias_semana"),
+        "tempo_min": to_int_or_none("tempo_min"),
+        "local_treino": (request.form.get("local_treino") or "").strip() or None,
+        "equipamentos": (request.form.get("equipamentos") or "").strip() or None,
+        "restricoes": (request.form.get("restricoes") or "").strip() or None,
+        "divisao": (request.form.get("divisao") or "").strip() or None,
+        "foco": (request.form.get("foco") or "").strip() or None,
+    }
+
+    # Persist "IA profile" (nullable; 'não sei' = NULL)
+    try:
+        supabase.table("perfis").upsert({
+            "id": user_id,
+            "nome": session.get("nome") or "",
+            "ia_idade": profile["idade"],
+            "ia_altura_cm": profile["altura_cm"],
+            "ia_peso_kg": profile["peso_kg"],
+            "ia_gordura_percent": profile["gordura_percent"],
+            "ia_objetivo": profile["objetivo"],
+            "ia_nivel": profile["nivel"],
+            "ia_dias_semana": profile["dias_semana"],
+            "ia_tempo_min": profile["tempo_min"],
+            "ia_local_treino": profile["local_treino"],
+            "ia_equipamentos": profile["equipamentos"],
+            "ia_restricoes": profile["restricoes"],
+            "ia_divisao": profile["divisao"],
+            "ia_foco": profile["foco"],
+        }).execute()
+    except Exception:
+        pass
+
+    # Allowed exercises from DB
+    ex_rows = supabase.table("exercicios").select("id,nome").order("nome").execute().data or []
+    allowed_names = [r.get("nome") for r in ex_rows if r.get("nome")]
+
+    result = generate_personal_ai_response(
+        user_id=user_id,
+        free_text=pedido,
+        n_workouts=quantidade,
+        profile=profile,
+        allowed_exercise_names=allowed_names,
+    )
+
+    session["ia_last_result"] = result
+    session["ia_last_form"] = {
+        "pedido": pedido,
+        "quantidade": quantidade,
+        **{k: (v if v is not None else "") for k, v in profile.items()},
+    }
+    return redirect(url_for("ia_treinos"))
+
+@app.post("/ia_treinos/limpar")
+@login_required
+def ia_treinos_limpar():
+    _csrf_validate_or_400()
+    session.pop("ia_last_result", None)
+    flash("Preview limpo.", "success")
+    return redirect(url_for("ia_treinos"))
+
+@app.post("/ia_treinos/salvar")
+@login_required
+def ia_treinos_salvar():
+    _csrf_validate_or_400()
+    user_id = session.get("usuario_id")
+    ai = session.get("ia_last_result") or {}
+    if ai.get("type") != "workouts":
+        flash("Nada para salvar ainda. Gere um treino primeiro.", "warning")
+        return redirect(url_for("ia_treinos"))
+
+    workouts = ai.get("workouts") or []
+    if not workouts:
+        flash("A IA não retornou treinos para salvar.", "warning")
+        return redirect(url_for("ia_treinos"))
+
+    # exercises map
+    ex_rows = supabase.table("exercicios").select("id,nome").order("nome").execute().data or []
+    name_to_id = {}
+    norm_to_name = {}
+    for r in ex_rows:
+        n = (r.get("nome") or "").strip()
+        if not n:
+            continue
+        name_to_id[n.lower()] = r.get("id")
+        norm_to_name[n.lower()] = n
+
+    def resolve_ex_id(ex_name: str):
+        key = (ex_name or "").strip().lower()
+        if not key:
+            return None
+        if key in name_to_id:
+            return name_to_id[key]
+        # fallback: close match
+        candidates = list(name_to_id.keys())
+        best = get_close_matches(key, candidates, n=1, cutoff=0.86)
+        if best:
+            return name_to_id.get(best[0])
+        return None
+
+    # next ordem
+    last = supabase.table("treinos").select("ordem").eq("usuario_id", user_id).order("ordem", desc=True).limit(1).execute()
+    last_ordem = last.data[0].get("ordem") if last.data else None
+    next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 1
+
+    saved = 0
+    for w in workouts:
+        nome = (w.get("nome") or "").strip() or f"Treino IA {saved+1}"
+        # cria treino
+        treino_resp = supabase.table("treinos").insert({
+            "nome": nome,
+            "usuario_id": user_id,
+            "ordem": next_ordem,
+        }).execute()
+        next_ordem += 1
+        saved += 1
+        treino_id = treino_resp.data[0]["id"]
+
+        # associa exercícios (ordem)
+        ordem_atual = 0
+        rows = []
+        for ex in (w.get("exercicios") or []):
+            ex_id = resolve_ex_id(ex.get("nome"))
+            if not ex_id:
+                continue
+            ordem_atual += 1
+            rows.append({
+                "treino_id": treino_id,
+                "exercicio_id": ex_id,
+                "ordem": ordem_atual,
+            })
+        if rows:
+            supabase.table("treinos_exercicios").insert(rows).execute()
+
+    _invalidate_treinos_cache(user_id)
+    flash(f"{saved} treino(s) salvo(s) com sucesso!", "success")
+    session.pop("ia_last_result", None)
+    return redirect(url_for("ver_treinos"))
 
 
 @app.route("/prs")
@@ -4086,7 +4305,7 @@ def historico():
     for s in sessoes:
         s["treino_nome"] = treinos_map.get(s["treino_id"], "Treino")
 
-    return render_template("historico_lista.html", sessoes=sessoes)
+    return render_template("historico.html", sessoes=sessoes)
 
 
 @app.route("/historico/<sessao_id>")
