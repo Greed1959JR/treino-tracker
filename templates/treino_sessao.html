@@ -202,6 +202,31 @@
     setTimeout(()=> el.classList.remove('tt-pop'), 220);
   }
 
+
+  // Intercepta finalizar para mostrar celebração (sem atrapalhar o POST)
+  document.addEventListener('submit', (e)=>{
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement)) return;
+    if (!f.getAttribute('action') || !f.getAttribute('action').includes('finalizar')) return;
+    // se ainda não concluiu tudo, deixa seguir normal
+    if (!ttAllExercisesDone()) return;
+    // evita múltiplos
+    if (f.dataset.ttSubmitting === "1") return;
+    e.preventDefault();
+    f.dataset.ttSubmitting = "1";
+    try{
+      if (window.ttCelebrate) {
+        window.ttCelebrate("Treino finalizado! Salvando seu resumo…", { autoCloseMs: 900, onClose: ()=> f.submit() });
+      } else {
+        ttToast("🏁 Finalizando…");
+        setTimeout(()=> f.submit(), 600);
+      }
+    } catch(_){
+      setTimeout(()=> f.submit(), 0);
+    }
+  });
+
+
   // Toggle dos "Detalhes" (carga/reps/notas) por exercício
   document.addEventListener('click', (e)=>{
     const t = e.target.closest('.tt-advanced-toggle');
@@ -236,6 +261,26 @@
     const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
     if (bar) bar.style.width = `${pct}%`;
   }
+
+  function ttAllExercisesDone(){
+    const cards = document.querySelectorAll('[data-sxe]');
+    if (!cards.length) return false;
+    return Array.from(cards).every(c => c.dataset.concluido === '1');
+  }
+
+  function ttMaybeCelebrate(){
+    if (!ttAllExercisesDone()) return;
+    if (window.__ttCelebratedAll) return;
+    window.__ttCelebratedAll = true;
+    try{
+      if (window.ttCelebrate) {
+        window.ttCelebrate("Você concluiu todos os exercícios! Finalize o treino para salvar seu resumo.");
+      } else {
+        ttToast("🎉 Todos os exercícios concluídos! Finalize o treino.");
+      }
+    } catch(_){}
+  }
+
 
   // =========================
   // SALVAR/REMOVER (AJAX)
@@ -729,6 +774,7 @@
       const btn = card.querySelector('.tt-concluir');
       if (btn) btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
       ttAtualizarProgresso();
+      try{ ttMaybeCelebrate(); }catch(_){ }
       return ok;
     };
 
