@@ -50,11 +50,7 @@
     <div class="tt-main">
       <header class="tt-topbar">
         <label class="tt-burger" for="ttNavToggle" aria-label="Abrir/fechar menu">
-          <svg class="tt-burger-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <rect class="l1" x="4" y="6.5" width="16" height="2" rx="1" />
-            <rect class="l2" x="4" y="11" width="16" height="2" rx="1" />
-            <rect class="l3" x="4" y="15.5" width="16" height="2" rx="1" />
-          </svg>
+          <span></span><span></span><span></span>
         </label>
 
         <div class="tt-topbar-title">
@@ -62,17 +58,14 @@
         </div>
 
         <div class="tt-topbar-right">
-          {# 🔔 Notificações (convites/notes). Fica no topo como apps profissionais #}
-          {% set role = (current_profile.active_role if current_profile else 'student') %}
-          {% set notif_href = (url_for('coach_notas') if role == 'coach' else url_for('notas')) %}
-          <button class="tt-icon-btn" type="button" id="ttNotifBtn" aria-label="Notificações" data-fallback-href="{{ notif_href }}">
-            <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 1 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2Z"></path>
-            </svg>
-            {% if notifications_count and notifications_count > 0 %}
-              <span class="tt-badge" aria-label="{{ notifications_count }} notificações">{{ notifications_count }}</span>
-            {% endif %}
-          </button>
+          {# reservado (ex.: pesquisa/atalhos) #}
+<button id="ttNotifBtn" class="tt-icon-btn" type="button" aria-label="Notificações" title="Notificações">
+  <!-- Bell SVG -->
+  <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6V11a6 6 0 1 0-12 0v5L4 18v1h16v-1l-2-2Z"></path>
+  </svg>
+  <span id="ttNotifDot" class="tt-notif-dot {{ 'on' if has_new_notifications else '' }}" aria-hidden="true"></span>
+</button>
         </div>
       </header>
 
@@ -107,52 +100,23 @@
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
   <script src="{{ url_for('static', filename='js/prefetch.js') }}"></script>
-<!-- Drawer de Notificações (abre pelo sino no topo) -->
-<input class="tt-drawer-toggle" type="checkbox" id="tt-notif-toggle" aria-hidden="true">
-<label class="tt-notif-backdrop" for="tt-notif-toggle" aria-hidden="true"></label>
-<aside class="tt-notif-drawer" role="dialog" aria-label="Notificações">
-  <div class="tt-notif-header">
+<!-- Drawer de Notificações (abre sem navegar) -->
+<div id="ttNotifOverlay" class="tt-notif-overlay" hidden></div>
+<aside id="ttNotifDrawer" class="tt-notif-drawer" aria-label="Notificações" aria-hidden="true">
+  <div class="tt-notif-head">
     <div class="tt-notif-title">Notificações</div>
-    <label class="tt-notif-close" for="tt-notif-toggle" aria-label="Fechar">×</label>
+    <button id="ttNotifClearAll" class="tt-notif-clear" type="button">Limpar todas</button>
+    <button id="ttNotifClose" class="tt-icon-btn" type="button" aria-label="Fechar notificações">
+      <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18.3 5.7a1 1 0 0 0-1.4 0L12 10.6 7.1 5.7a1 1 0 1 0-1.4 1.4l4.9 4.9-4.9 4.9a1 1 0 1 0 1.4 1.4l4.9-4.9 4.9 4.9a1 1 0 0 0 1.4-1.4l-4.9-4.9 4.9-4.9a1 1 0 0 0 0-1.4Z"></path>
+      </svg>
+    </button>
   </div>
-  <div class="tt-notif-body" id="ttNotifBody">
-    <div class="tt-notif-skeleton">Carregando…</div>
-  </div>
-  <div class="tt-notif-footer">
-    <a class="tt-notif-link" href="{{ notif_href }}">Ver todas</a>
+  <div id="ttNotifBody" class="tt-notif-body">
+    <div class="tt-notif-loading">Carregando…</div>
   </div>
 </aside>
 
-<script>
-  (function() {
-    const btn = document.getElementById('ttNotifBtn');
-    const toggle = document.getElementById('tt-notif-toggle');
-    const body = document.getElementById('ttNotifBody');
-    let loaded = false;
-
-    function openDrawer() {
-      toggle.checked = true;
-      // carrega uma vez por abertura (com cache simples)
-      body.innerHTML = '<div class="tt-notif-skeleton">Carregando…</div>';
-      fetch('/notificacoes/painel', { headers: { 'X-Requested-With': 'fetch' } })
-        .then(r => {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
-        })
-        .then(html => { body.innerHTML = html; loaded = true; })
-        .catch(() => {
-          const fallback = btn?.dataset?.fallbackHref || '{{ notif_href }}';
-          body.innerHTML = '<div class="tt-notif-error">Não foi possível carregar agora. <a href="' + fallback + '">Abrir página</a></div>';
-        });
-    }
-
-    if (btn) {
-      btn.addEventListener('click', function() {
-        openDrawer();
-      });
-    }
-  })();
-</script>
-
+<script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
 </body>
 </html>
