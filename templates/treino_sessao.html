@@ -262,6 +262,19 @@
     if (bar) bar.style.width = `${pct}%`;
   }
 
+  // roda ao carregar e após pequenos delays (mobile pode renderizar depois)
+  document.addEventListener('DOMContentLoaded', () => {
+    try{ ttAtualizarProgresso(); }catch(e){}
+    setTimeout(() => { try{ ttAtualizarProgresso(); }catch(e){} }, 200);
+    setTimeout(() => { try{ ttAtualizarProgresso(); }catch(e){} }, 900);
+
+    const grid = document.getElementById('ttCardsGrid');
+    if (grid && window.MutationObserver){
+      const obs = new MutationObserver(() => { try{ ttAtualizarProgresso(); }catch(e){} });
+      obs.observe(grid, { attributes:true, subtree:true, attributeFilter:['data-concluido','class'] });
+    }
+  });
+
   function ttAllExercisesDone(){
     const cards = document.querySelectorAll('[data-sxe]');
     if (!cards.length) return false;
