@@ -6,26 +6,46 @@
 <div class="tt-page">
   <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
     <div>
-      <h3 class="mb-0 fw-semibold">Histórico</h3>
-      <small class="text-muted">Veja seus treinos finalizados e acesse os detalhes.</small>
+      <h1 class="tt-h1">Histórico</h1>
+      <div class="tt-subtle">Seus treinos finalizados — toque para ver detalhes e PRs.</div>
+    </div>
+  </div>
+
+  <div class="tt-card p-3 mb-3">
+    <div class="tt-search">
+      <span class="tt-search-icon" aria-hidden="true">
+        <svg class="tt-icon" viewBox="0 0 24 24"><path d="M10 18a8 8 0 1 1 5.3-14 8 8 0 0 1-5.3 14Zm10.7 2.3-4.2-4.2a10 10 0 1 0-1.4 1.4l4.2 4.2a1 1 0 0 0 1.4-1.4Z"/></svg>
+      </span>
+      <input class="tt-search-input" type="search" placeholder="Buscar por nome do treino…" data-tt-search data-tt-target="#ttHistList" aria-label="Buscar no histórico">
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <span class="tt-pill">{{ (sessoes|length) if sessoes else 0 }} sessões</span>
+      {% if sessoes and sessoes|length > 0 %}
+        <span class="tt-pill">Última: {{ sessoes[0].iniciado_em|dt_br }}</span>
+      {% endif %}
     </div>
   </div>
 
   {% if not sessoes %}
     <div class="tt-card p-4">
-      <div class="text-muted">Você ainda não possui treinos no histórico.</div>
+      <div class="tt-empty">
+        <div class="tt-empty-icon" aria-hidden="true">🗂️</div>
+        <div class="tt-empty-title">Ainda sem histórico</div>
+        <div class="tt-empty-sub">Finalize um treino para ele aparecer aqui.</div>
+        <a class="tt-btn tt-btn-primary mt-2" href="{{ url_for('ver_treinos') }}" data-vibrate="18">Ver meus treinos</a>
+      </div>
     </div>
   {% else %}
-    <div class="tt-list">
+    <div class="tt-list" id="ttHistList" data-tt-list>
       {% for s in sessoes %}
-        <a class="tt-item" href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
+        <a class="tt-item tt-press" data-tt-item data-tt-name="{{ s.treino_nome or 'Treino' }}" href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
           <div class="tt-item-main">
             <div class="tt-item-title">{{ s.treino_nome or "Treino" }}</div>
             <div class="tt-item-sub">
-              <span>Início: {{ s.iniciado_em|dt_br }}</span>
+              <span>{{ s.iniciado_em|dt_br }}</span>
               {% if s.finalizado_em %}
                 <span class="mx-2">•</span>
-                <span>Fim: {{ s.finalizado_em|dt_br }}</span>
+                <span>Finalizado</span>
               {% endif %}
             </div>
           </div>
