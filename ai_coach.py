@@ -1,204 +1,180 @@
 import os
 import json
 import re
+import requests
 from typing import Any, Dict, List, Optional
 
-import requests
 
-OPENAI_API_BASE = "https://api.openai.com/v1"
-DEFAULT_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-REQ_TIMEOUT = float(os.environ.get("OPENAI_TIMEOUT_S", "20"))
-
-class AIError(RuntimeError):
-    pass
-
-def _clean_text(s: str) -> str:
-    s = (s or "").strip()
-    s = re.sub(r"^```(?:json)?\s*", "", s)
-    s = re.sub(r"\s*```$", "", s)
-    return s.strip()
-
-def _extract_json_fallback(text: str) -> Optional[dict]:
-    t = _clean_text(text)
-    if not t:
+def ai_extract_count_from_text(text: str) -> Optional[int]:
+    """
+    Extrai um número de treinos de um texto (ex: "quero 4 treinos").
+    Retorna None se não achar.
+    """
+    if not text:
         return None
-    start = t.find("{")
-    if start == -1:
+    m = re.search(r"\b(\d{1,2})\b", text)
+    if not m:
         return None
-    depth = 0
-    for i in range(start, len(t)):
-        if t[i] == "{":
-            depth += 1
-        elif t[i] == "}":
-            depth -= 1
-            if depth == 0:
-                chunk = t[start:i+1]
-                try:
-                    return json.loads(chunk)
-                except Exception:
-                    return None
-    return None
+    try:
+        return int(m.group(1))
+    except Exception:
+        return None
 
-def _chat_completions_json_schema(
-    *,
-    api_key: str,
-    messages: List[Dict[str, str]],
-    schema: Dict[str, Any],
-    model: str = DEFAULT_MODEL,
-    max_tokens: int = 2500,
-    temperature: float = 0.2,
-    user: Optional[str] = None,
-) -> Dict[str, Any]:
-    url = f"{OPENAI_API_BASE}/chat/completions"
+
+def _openai_chat(messages: List[Dict[str, str]], model: str) -> str:
+    """
+    Chamada simples via HTTP para Chat Completions.
+    Mantém dependências mínimas (requests).
+    """
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY não configurada")
+
+    url = "https://api.openai.com/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    payload: Dict[str, Any] = {
+    payload = {
         "model": model,
         "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "workout_or_message",
-                "description": "Either workouts JSON or a non-workout message JSON.",
-                "schema": schema,
-                "strict": True,
-            },
-        },
+        "temperature": 0.4,
+        "max_tokens": 1800,
     }
-    if user:
-        payload["user"] = user
-
-    r = requests.post(url, headers=headers, data=json.dumps(payload), timeout=REQ_TIMEOUT)
-    if r.status_code >= 400:
-        raise AIError(f"OpenAI error {r.status_code}: {r.text[:500]}")
+    r = requests.post(url, headers=headers, json=payload, timeout=45)
+    r.raise_for_status()
     data = r.json()
-    try:
-        content = data["choices"][0]["message"]["content"]
-    except Exception:
-        raise AIError(f"Unexpected OpenAI response shape: {str(data)[:500]}")
-    try:
-        return json.loads(_clean_text(content))
-    except Exception:
-        obj = _extract_json_fallback(content)
-        if obj is None:
-            raise AIError("Model returned non-JSON output.")
-        return obj
+    return data["choices"][0]["message"]["content"]
 
-def build_personal_ai_schema() -> Dict[str, Any]:
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "required": ["type"],
-        "properties": {
-            "type": {"type": "string", "enum": ["workouts", "non_workout"]},
-            "message": {"type": "string"},
-            "workouts": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "required": ["nome", "descricao", "exercicios"],
-                    "properties": {
-                        "nome": {"type": "string"},
-                        "descricao": {"type": "string"},
-                        "exercicios": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "additionalProperties": False,
-                                "required": ["nome", "series", "reps", "descanso_seg", "observacao"],
-                                "properties": {
-                                    "nome": {"type": "string"},
-                                    "series": {"type": "integer", "minimum": 1, "maximum": 10},
-                                    "reps": {"type": "string"},
-                                    "descanso_seg": {"type": "integer", "minimum": 0, "maximum": 600},
-                                    "observacao": {"type": "string"},
-                                },
-                            },
-                        },
-                    },
-                },
-            },
-        },
-        "allOf": [
-            {"if": {"properties": {"type": {"const": "workouts"}}}, "then": {"required": ["workouts"]}},
-            {"if": {"properties": {"type": {"const": "non_workout"}}}, "then": {"required": ["message"]}},
-        ],
-    }
 
-def generate_personal_ai_response(
-    *,
-    user_id: str,
-    free_text: str,
-    n_workouts: int,
-    profile: Dict[str, Any],
-    allowed_exercise_names: List[str],
+def _safe_json_parse(text: str) -> Dict[str, Any]:
+    """
+    Tenta parsear JSON direto. Se vier texto com JSON "no meio", extrai o bloco.
+    """
+    text = (text or "").strip()
+    if not text:
+        return {"type": "non_workout", "message": "Não recebi conteúdo suficiente. Tente pedir um treino."}
+
+    # tentativa direta
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+
+    # extrair primeiro bloco {...}
+    m = re.search(r"\{[\s\S]*\}", text)
+    if m:
+        try:
+            return json.loads(m.group(0))
+        except Exception:
+            pass
+
+    return {"type": "non_workout", "message": "Não consegui interpretar a resposta. Tente novamente com um pedido de treino."}
+
+
+def ai_generate_workouts(
+    pedido: str,
+    perfil: Dict[str, Any],
+    allowed_exercises: List[Dict[str, Any]],
+    quantidade: int = 1,
 ) -> Dict[str, Any]:
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        return {"type": "non_workout", "message": "Configuração pendente: faltou definir OPENAI_API_KEY no servidor."}
+    """
+    Gera 1..N treinos usando OpenAI (gpt-4o-mini por padrão).
+    - Se o usuário não estiver pedindo treino, retorna type=non_workout.
+    - Só pode usar exercícios presentes em allowed_exercises (por nome).
+    """
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+    quantidade = max(1, min(int(quantidade or 1), 10))
 
-    n = max(1, min(int(n_workouts or 1), int(os.environ.get("IA_MAX_TREINOS", "10"))))
-    cap = int(os.environ.get("IA_EXERCICIOS_PROMPT_CAP", "180"))
-    allowed = allowed_exercise_names[:cap]
+    # Para reduzir tokens: enviamos só os nomes (e grupo se existir) limitados
+    allowed_lines = []
+    for e in allowed_exercises[:350]:
+        nome = str(e.get("nome") or "").strip()
+        if not nome:
+            continue
+        grupo = (e.get("grupo") or "")
+        if grupo:
+            allowed_lines.append(f"- {nome} (grupo: {grupo})")
+        else:
+            allowed_lines.append(f"- {nome}")
+    allowed_text = "\n".join(allowed_lines)
 
-    def f(k: str) -> str:
-        v = profile.get(k)
-        return str(v) if v not in (None, "", []) else "não sei"
+    perfil_clean = {k: v for k, v in (perfil or {}).items() if v not in (None, "", "Não sei", "nao_sei", "não sei")}
 
-    profile_block = "\n".join([
-        f"- idade: {f('idade')}",
-        f"- altura_cm: {f('altura_cm')}",
-        f"- peso_kg: {f('peso_kg')}",
-        f"- gordura_percent: {f('gordura_percent')}",
-        f"- objetivo: {f('objetivo')}",
-        f"- nivel: {f('nivel')}",
-        f"- dias_semana: {f('dias_semana')}",
-        f"- tempo_min: {f('tempo_min')}",
-        f"- local: {f('local_treino')}",
-        f"- equipamentos: {f('equipamentos')}",
-        f"- restricoes/lesoes: {f('restricoes')}",
-        f"- preferencia_divisao: {f('divisao')}",
-        f"- foco: {f('foco')}",
-    ])
-
-    instructions = (
-        "Você é um personal trainer IA.\n"
-        "Se o usuário NÃO estiver pedindo treino, responda type='non_workout' e uma mensagem curta.\n"
-        "Se estiver pedindo treino, gere exatamente N treinos no array 'workouts'.\n"
-        "Regras: use SOMENTE exercícios da lista ALLOWED_EXERCISES; não invente dados do perfil; pt-BR.\n"
+    system = (
+        "Você é um personal trainer especialista. Sua tarefa é gerar treinos com segurança e foco em resultados.\n"
+        "REGRAS IMPORTANTES:\n"
+        "1) Você SÓ pode usar exercícios que estejam na lista 'EXERCÍCIOS PERMITIDOS'. Não invente nomes.\n"
+        "2) Você deve responder SOMENTE com JSON válido (sem texto fora do JSON).\n"
+        "3) Se a mensagem do usuário NÃO for sobre pedir/gerar treinos, responda:\n"
+        '   {"type":"non_workout","message":"..."}\n'
+        "4) Se for sobre treinos, responda:\n"
+        '   {"type":"workouts","workouts":[...]}.\n'
+        "5) Cada treino deve ter 6 a 10 exercícios (ajuste pelo tempo/dias/equipamentos).\n"
+        "6) Campos por exercício: nome, series (2-5), reps (pode ser faixa tipo \"8-12\"), observacao.\n"
+        "7) Não faça recomendações médicas. Se houver lesões/restrições, adapte exercícios e inclua observação.\n"
     )
 
-    user_prompt = (
-        f"Usuário pediu (texto livre): {free_text}\n\n"
-        f"N (quantidade de treinos a gerar): {n}\n\n"
-        "Perfil do usuário:\n"
-        f"{profile_block}\n\n"
-        "ALLOWED_EXERCISES (nomes permitidos):\n"
-        + "\n".join(f"- {name}" for name in allowed)
-        + "\n"
+    user = (
+        f"MENSAGEM DO USUÁRIO:\n{pedido}\n\n"
+        f"QUANTIDADE DE TREINOS A GERAR: {quantidade}\n\n"
+        f"PERFIL (pode estar incompleto):\n{json.dumps(perfil_clean, ensure_ascii=False)}\n\n"
+        f"EXERCÍCIOS PERMITIDOS (use exatamente os nomes):\n{allowed_text}\n\n"
+        "Gere treinos coerentes (divisão A/B/C... se quantidade > 1), equilibrados e progressivos.\n"
+        "Use português do Brasil.\n"
     )
 
-    schema = build_personal_ai_schema()
-    messages = [{"role": "system", "content": instructions}, {"role": "user", "content": user_prompt}]
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
 
-    try:
-        result = _chat_completions_json_schema(
-            api_key=api_key,
-            messages=messages,
-            schema=schema,
-            max_tokens=int(os.environ.get("IA_MAX_OUTPUT_TOKENS", "2500")),
-            temperature=float(os.environ.get("IA_TEMPERATURE", "0.2")),
-            user=f"u_{user_id[:12]}",
-        )
-        if result.get("type") == "workouts":
-            result["workouts"] = (result.get("workouts") or [])[:n]
-        elif result.get("type") != "non_workout":
-            return {"type": "non_workout", "message": "Não consegui entender seu pedido. Quer que eu monte um treino?"}
-        return result
-    except Exception as e:
-        return {"type": "non_workout", "message": f"Falha ao gerar treino pela IA: {str(e)[:160]}"}
+    content = _openai_chat(messages, model=model)
+    data = _safe_json_parse(content)
+
+    # normaliza saída básica
+    if not isinstance(data, dict) or "type" not in data:
+        return {"type": "non_workout", "message": "Não consegui gerar treinos. Tente novamente."}
+
+    if data.get("type") != "workouts":
+        msg = data.get("message") or "Posso te ajudar com treinos. Descreva objetivo, dias e equipamentos."
+        return {"type": "non_workout", "message": msg}
+
+    workouts = data.get("workouts") or []
+    if not isinstance(workouts, list) or not workouts:
+        return {"type": "non_workout", "message": "Não consegui gerar treinos. Tente novamente com mais detalhes."}
+
+    # limita e assegura formato
+    workouts = workouts[:quantidade]
+    cleaned = []
+    allowed_names = {str(e.get("nome")).strip().lower() for e in allowed_exercises if e.get("nome")}
+
+    for i, w in enumerate(workouts, start=1):
+        if not isinstance(w, dict):
+            continue
+        nome = (w.get("nome") or w.get("nome_treino") or f"Treino {i}").strip()
+        desc = (w.get("descricao") or "").strip() or None
+        exs = w.get("exercicios") or []
+        ex_clean = []
+        if isinstance(exs, list):
+            for ex in exs:
+                if not isinstance(ex, dict):
+                    continue
+                ex_nome = (ex.get("nome") or ex.get("exercicio_nome") or "").strip()
+                if not ex_nome:
+                    continue
+                # só aceita se estiver na lista permitida
+                if ex_nome.lower() not in allowed_names:
+                    continue
+                ex_clean.append({
+                    "nome": ex_nome,
+                    "series": ex.get("series"),
+                    "reps": ex.get("reps"),
+                    "observacao": ex.get("observacao") or ex.get("comentario") or "",
+                })
+        cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
+
+    if not cleaned:
+        return {"type": "non_workout", "message": "Não consegui montar um treino válido com seus exercícios disponíveis."}
+
+    return {"type": "workouts", "workouts": cleaned}
