@@ -4390,6 +4390,10 @@ def ia_treinos():
         # Guarda preview na sessão para salvar depois
         session["ia_workouts_preview"] = result
 
+        # Se for chamada AJAX (fetch), devolve JSON para evitar reload.
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
+            return jsonify(result)
+
         return render_template("ia_treinos.html", preview=result)
 
     # GET
@@ -4403,11 +4407,15 @@ def ia_treinos_salvar():
     preview = session.get("ia_workouts_preview") or {}
     if preview.get("type") != "workouts":
         flash("Nenhum treino para salvar. Gere um treino primeiro.", "warning")
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
+            return jsonify({"ok": False, "error": "no_preview"}), 400
         return redirect(url_for("ia_treinos"))
 
     workouts = preview.get("workouts") or []
     if not workouts:
         flash("Nenhum treino para salvar.", "warning")
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
+            return jsonify({"ok": False, "error": "empty_workouts"}), 400
         return redirect(url_for("ia_treinos"))
 
     # Mapa nome->id (case-insensitive)
@@ -4497,6 +4505,8 @@ def ia_treinos_salvar():
     session.pop("ia_workouts_preview", None)
 
     flash(f"{saved_count} treino(s) criado(s) com a ajuda da IA!", "success")
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
+        return jsonify({"ok": True, "saved": saved_count, "redirect": url_for("ver_treinos")})
     return redirect(url_for("ver_treinos"))
 
 
