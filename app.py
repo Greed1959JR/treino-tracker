@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file, g
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
 from supabase_client import get_supabase_client
 import os
@@ -21,7 +21,6 @@ import bcrypt
 import hashlib
 import base64
 import json as _json
-from datetime import timedelta
 
 
 # =========================
@@ -420,7 +419,6 @@ if (os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true") and
     raise RuntimeError("FLASK_SECRET_KEY nao configurada em producao")
 if not app.secret_key:
     app.secret_key = os.urandom(32)
-from datetime import timedelta
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
 # Sessao server-side (evita estourar cookie e reduz risco de vazamento de tokens)
@@ -532,84 +530,12 @@ def _load_current_profile():
 
 
 
-@app.before_request
-def _load_badge_counts():
-    """Carrega contadores rápidos para UI (badge do sino).
-
-    - student: convites pendentes + notas não lidas
-    - coach: convites pendentes + notas não lidas pelo aluno
-    """
-
-    g.unread_notes_count = 0
-    g.coach_unread_total = 0
-    g.pending_invites_count = 0
-    g.notifications_count = 0
-
-    uid = session.get("usuario_id")
-    if not uid:
-        return
-
-    role = (getattr(g, "profile", {}) or {}).get("active_role") or "student"
-
-    try:
-        if role == "coach":
-            # Notas ainda não lidas pelos alunos
-            g.coach_unread_total = (
-                supabase.table("personal_notes")
-                .select("id", count="exact")
-                .eq("personal_id", uid)
-                .is_("student_read_at", "null")
-                .execute()
-                .count
-                or 0
-            )
-            # Convites pendentes enviados
-            g.pending_invites_count = (
-                supabase.table("personal_invites")
-                .select("id", count="exact")
-                .eq("personal_id", uid)
-                .eq("status", "pending")
-                .execute()
-                .count
-                or 0
-            )
-            g.notifications_count = int(g.coach_unread_total or 0) + int(g.pending_invites_count or 0)
-        else:
-            # Notas do personal não lidas
-            g.unread_notes_count = (
-                supabase.table("personal_notes")
-                .select("id", count="exact")
-                .eq("student_id", uid)
-                .is_("student_read_at", "null")
-                .execute()
-                .count
-                or 0
-            )
-            # Convites recebidos pendentes
-            g.pending_invites_count = (
-                supabase.table("personal_invites")
-                .select("id", count="exact")
-                .eq("student_id", uid)
-                .eq("status", "pending")
-                .execute()
-                .count
-                or 0
-            )
-            g.notifications_count = int(g.unread_notes_count or 0) + int(g.pending_invites_count or 0)
-    except Exception:
-        # Se falhar por qualquer motivo (ex.: tabela não existe), não quebra a UI
-        g.notifications_count = int(getattr(g, "unread_notes_count", 0) or 0) + int(getattr(g, "coach_unread_total", 0) or 0)
-
-
-
 @app.context_processor
 def _inject_current_profile():
     return {
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
-        "pending_invites_count": getattr(g, "pending_invites_count", 0),
-        "notifications_count": getattr(g, "notifications_count", 0),
     }
 
 # =========================
@@ -3342,130 +3268,6 @@ def reject_invite(invite_id):
     flash("Convite recusado.", "success")
     return redirect(url_for("perfil"))
 
-
-@app.route("/prs")
-@login_required
-def prs():
-    """Página de recordes (PRs) do usuário: maior carga, maior reps e maior volume por exercício."""
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
-
-    # 1) Sessões finalizadas (limit pra performance)
-    sessoes = (
-        supabase.table("treino_sessoes")
-        .select("id")
-        .eq("usuario_id", usuario_id)
-        .not_.is_("finalizado_em", "null")
-        .order("finalizado_em", desc=True)
-        .limit(600)
-        .execute()
-        .data
-        or []
-    )
-    sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
-    if not sessao_ids:
-        return render_template("prs.html", prs=[])
-
-    # 2) Exercícios executados nas sessões (precisamos mapear sxe_id -> exercicio_id)
-    sxes = (
-        supabase.table("treino_sessao_exercicios")
-        .select("id,exercicio_id")
-        .in_("sessao_id", sessao_ids)
-        .execute()
-        .data
-        or []
-    )
-    sxe_map = {r.get("id"): r.get("exercicio_id") for r in sxes if r.get("id") and r.get("exercicio_id")}
-    sxe_ids = list(sxe_map.keys())
-    ex_ids = sorted(set(sxe_map.values()))
-    if not sxe_ids or not ex_ids:
-        return render_template("prs.html", prs=[])
-
-    # 3) Séries (sets) executadas
-    series = (
-        supabase.table("treino_sessao_series")
-        .select("treino_sessao_exercicio_id,carga,repeticoes,concluida")
-        .in_("treino_sessao_exercicio_id", sxe_ids)
-        .limit(5000)
-        .execute()
-        .data
-        or []
-    )
-
-    # 4) Calcula PR por exercício
-    stats = {}  # ex_id -> dict
-    def _to_float(v):
-        try:
-            if v is None or v == "":
-                return None
-            return float(v)
-        except Exception:
-            return None
-
-    def _to_int(v):
-        try:
-            if v is None or v == "":
-                return None
-            return int(v)
-        except Exception:
-            return None
-
-    for r in series:
-        if r.get("concluida") is False:
-            continue
-        sxe_id = r.get("treino_sessao_exercicio_id")
-        ex_id = sxe_map.get(sxe_id)
-        if not ex_id:
-            continue
-
-        carga = _to_float(r.get("carga"))
-        reps = _to_int(r.get("repeticoes"))
-        if carga is None and reps is None:
-            continue
-
-        d = stats.setdefault(ex_id, {"max_carga": None, "max_reps": None, "max_volume": None})
-        if carga is not None:
-            d["max_carga"] = carga if d["max_carga"] is None else max(d["max_carga"], carga)
-        if reps is not None:
-            d["max_reps"] = reps if d["max_reps"] is None else max(d["max_reps"], reps)
-        if carga is not None and reps is not None:
-            vol = carga * reps
-            d["max_volume"] = vol if d["max_volume"] is None else max(d["max_volume"], vol)
-
-    if not stats:
-        return render_template("prs.html", prs=[])
-
-    # 5) Enriquecer com nome/grupo do exercício
-    exs = (
-        supabase.table("exercicios")
-        .select("id,nome,grupo")
-        .in_("id", list(stats.keys()))
-        .execute()
-        .data
-        or []
-    )
-    ex_by_id = {e.get("id"): e for e in exs if e.get("id")}
-
-    prs_list = []
-    for ex_id, d in stats.items():
-        e = ex_by_id.get(ex_id, {})
-        prs_list.append({
-            "exercicio_id": ex_id,
-            "nome": e.get("nome") or "Exercício",
-            "grupo": e.get("grupo") or "",
-            "max_carga": d.get("max_carga"),
-            "max_reps": d.get("max_reps"),
-            "max_volume": d.get("max_volume"),
-        })
-
-    # ordena: primeiro por grupo, depois por nome
-    prs_list.sort(key=lambda x: ((x.get("grupo") or ""), (x.get("nome") or "")))
-
-    return render_template("prs.html", prs=prs_list)
-
-
-
 @app.route('/analytics')
 @login_required
 def analytics():
@@ -4453,105 +4255,6 @@ def notas_marcar_todas():
 
 
 
-
-@app.route("/notificacoes/painel")
-@login_required
-def notificacoes_painel():
-    """
-    Retorna um HTML (partial) para o drawer de notificações no topo.
-    Abre dentro do app (sem navegar) quando clica no sino.
-    """
-    usuario_id = _current_user_id()
-    perfil = _current_profile()
-    role = perfil.get("active_role") or "student"
-
-    pending_invites = []
-    unread_notes = []
-
-    try:
-        if role == "coach":
-            pending_invites = (
-                supabase.table("personal_invites")
-                .select("id, student_id, status, created_at")
-                .eq("personal_id", usuario_id)
-                .eq("status", "pending")
-                .order("created_at", desc=True)
-                .limit(10)
-                .execute()
-                .data
-                or []
-            )
-            unread_notes = (
-                supabase.table("personal_notes")
-                .select("id, student_id, treino_id, sessao_id, note, created_at, student_read_at")
-                .eq("personal_id", usuario_id)
-                .is_("student_read_at", "null")
-                .order("created_at", desc=True)
-                .limit(10)
-                .execute()
-                .data
-                or []
-            )
-        else:
-            pending_invites = (
-                supabase.table("personal_invites")
-                .select("id, personal_id, status, created_at")
-                .eq("student_id", usuario_id)
-                .eq("status", "pending")
-                .order("created_at", desc=True)
-                .limit(10)
-                .execute()
-                .data
-                or []
-            )
-            unread_notes = (
-                supabase.table("personal_notes")
-                .select("id, personal_id, treino_id, sessao_id, note, created_at, student_read_at")
-                .eq("student_id", usuario_id)
-                .is_("student_read_at", "null")
-                .order("created_at", desc=True)
-                .limit(10)
-                .execute()
-                .data
-                or []
-            )
-    except Exception:
-        pending_invites = []
-        unread_notes = []
-
-    # Mapear nomes (personal ou aluno)
-    perfis_map = {}
-    ids = set()
-    for inv in pending_invites:
-        ids.add(inv.get("personal_id") or inv.get("student_id"))
-    for n in unread_notes:
-        ids.add(n.get("personal_id") or n.get("student_id"))
-    ids = {i for i in ids if i}
-
-    if ids:
-        try:
-            rows = (
-                supabase.table("perfis")
-                .select("id,nome,personal_display_name")
-                .in_("id", list(ids))
-                .execute()
-                .data
-                or []
-            )
-            for r in rows:
-                disp = r.get("personal_display_name") or r.get("nome") or "Usuário"
-                perfis_map[r["id"]] = disp
-        except Exception:
-            perfis_map = {}
-
-    return render_template(
-        "_notificacoes_panel.html",
-        role=role,
-        pending_invites=pending_invites,
-        unread_notes=unread_notes,
-        perfis_map=perfis_map,
-    )
-
 @app.route("/criar_treino", methods=["GET", "POST"])
 @login_required
 def criar_treino():
@@ -4690,3 +4393,420 @@ if __name__ == '__main__':
 
 
 
+
+
+# =========================
+# Notificações (Sino / Drawer)
+# =========================
+
+def _safe_table_exists(table_name: str) -> bool:
+    """Verifica se uma tabela existe (tentativa leve)."""
+    try:
+        supabase.table(table_name).select("id").limit(1).execute()
+        return True
+    except Exception:
+        return False
+
+
+def _get_notification_state(uid: str) -> dict:
+    """Estado do usuário: last_seen_at e afins.
+    Usa uma tabela leve 'notification_state'. Se não existir, retorna defaults.
+    """
+    if not uid:
+        return {"last_seen_at": None}
+
+    try:
+        row = (
+            supabase.table("notification_state")
+            .select("usuario_id,last_seen_at")
+            .eq("usuario_id", uid)
+            .single()
+            .execute()
+        ).data
+        if row:
+            return row
+    except Exception:
+        pass
+    return {"last_seen_at": None}
+
+
+def _set_last_seen(uid: str):
+    if not uid:
+        return
+    try:
+        supabase.table("notification_state").upsert(
+            {"usuario_id": uid, "last_seen_at": datetime.utcnow().isoformat()},
+            on_conflict="usuario_id",
+        ).execute()
+    except Exception:
+        # tabela pode não existir — ignora
+        return
+
+
+def _is_dismissed(uid: str, notif_id: str) -> bool:
+    if not uid or not notif_id:
+        return False
+    try:
+        data = (
+            supabase.table("notification_dismissals")
+            .select("id")
+            .eq("usuario_id", uid)
+            .eq("notif_id", notif_id)
+            .limit(1)
+            .execute()
+        ).data or []
+        return len(data) > 0
+    except Exception:
+        return False
+
+
+def _dismiss(uid: str, notif_id: str):
+    if not uid or not notif_id:
+        return
+    try:
+        supabase.table("notification_dismissals").upsert(
+            {"usuario_id": uid, "notif_id": notif_id, "dismissed_at": datetime.utcnow().isoformat()},
+            on_conflict="usuario_id,notif_id",
+        ).execute()
+    except Exception:
+        return
+
+
+def _build_notifications(uid: str) -> list[dict]:
+    """Monta notificações dinâmicas.
+    Retorna lista de dicts: {id, title, body, created_at, actions[]}
+    """
+    notifs: list[dict] = []
+    if not uid:
+        return notifs
+
+    now = datetime.utcnow()
+
+    # A) Treino esquecido (>= 2h)
+    try:
+        sessoes = (
+            supabase.table("treino_sessoes")
+            .select("id,treino_id,iniciado_em,finalizado_em")
+            .eq("usuario_id", uid)
+            .is_("finalizado_em", "null")
+            .order("iniciado_em", desc=True)
+            .limit(10)
+            .execute()
+        ).data or []
+    except Exception:
+        sessoes = []
+
+    for s in sessoes:
+        iniciado = s.get("iniciado_em")
+        if not iniciado:
+            continue
+        try:
+            dt = datetime.fromisoformat(iniciado.replace("Z","+00:00")).replace(tzinfo=None)
+        except Exception:
+            continue
+        if (now - dt) >= timedelta(hours=2):
+            nid = f"unfinished:{s.get('id')}"
+            if _is_dismissed(uid, nid):
+                continue
+            notifs.append({
+                "id": nid,
+                "created_at": (dt + timedelta(hours=2)).isoformat(),
+                "title": "Treino não finalizado",
+                "body": "Você iniciou um treino e não finalizou. Quer retomar ou finalizar?",
+                "actions": [
+                    {"label": "Retomar", "action": "/treino_sessao/"+str(s.get("id")), "type": "link"},
+                    {"label": "Finalizar agora", "action": "/notificacoes/finalizar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}, "primary": True},
+                    {"label": "Descartar", "action": "/notificacoes/descartar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}},
+                ]
+            })
+
+    # D) Convites pendentes (aluno)
+    try:
+        convites = (
+            supabase.table("personal_invites")
+            .select("id,personal_id,student_id,status,created_at")
+            .eq("student_id", uid)
+            .eq("status", "pending")
+            .order("created_at", desc=True)
+            .limit(10)
+            .execute()
+        ).data or []
+    except Exception:
+        convites = []
+
+    for c in convites:
+        nid = f"invite:{c.get('id')}"
+        if _is_dismissed(uid, nid):
+            continue
+        notifs.append({
+            "id": nid,
+            "created_at": (c.get("created_at") or now.isoformat()),
+            "title": "Convite de personal",
+            "body": "Você recebeu um convite de acompanhamento.",
+            "actions": [
+                {"label": "Aceitar", "action": "/convite/aceitar", "type": "post", "payload": {"invite_id": c.get("id")}, "primary": True},
+                {"label": "Recusar", "action": "/convite/recusar", "type": "post", "payload": {"invite_id": c.get("id")}},
+            ]
+        })
+
+    # E) Check-in atrasado (7 dias)
+    try:
+        last = (
+            supabase.table("checkins")
+            .select("data")
+            .eq("usuario_id", uid)
+            .order("data", desc=True)
+            .limit(1)
+            .execute()
+        ).data or []
+    except Exception:
+        last = []
+    if last:
+        try:
+            last_dt = datetime.fromisoformat(str(last[0].get("data")))
+            if (now.date() - last_dt.date()).days >= 7:
+                nid = "checkin:late"
+                if not _is_dismissed(uid, nid):
+                    notifs.append({
+                        "id": nid,
+                        "created_at": now.isoformat(),
+                        "title": "Check-in atrasado",
+                        "body": "Você está há alguns dias sem registrar peso/medidas.",
+                        "actions": [{"label": "Fazer check-in", "action": "/checkins", "type": "link", "primary": True}],
+                    })
+        except Exception:
+            pass
+    else:
+        # sem nenhum check-in ainda
+        nid = "checkin:first"
+        if not _is_dismissed(uid, nid):
+            notifs.append({
+                "id": nid,
+                "created_at": now.isoformat(),
+                "title": "Primeiro check-in",
+                "body": "Registre seu peso e medidas para acompanhar sua evolução.",
+                "actions": [{"label": "Registrar", "action": "/checkins", "type": "link", "primary": True}],
+            })
+
+    # B) Progressão travada (mesma carga por 3 sessões) -> +10%
+    # Heurística simples: usa treino_sessao_series.
+    try:
+        ult_sessoes = (
+            supabase.table("treino_sessoes")
+            .select("id,treino_id,finalizado_em")
+            .eq("usuario_id", uid)
+            .not_.is_("finalizado_em", "null")
+            .order("finalizado_em", desc=True)
+            .limit(12)
+            .execute()
+        ).data or []
+    except Exception:
+        ult_sessoes = []
+
+    sessao_ids = [x.get("id") for x in ult_sessoes if x.get("id")]
+    if sessao_ids:
+        try:
+            # pega exercícios e suas séries das últimas sessões
+            ex_rows = (
+                supabase.table("treino_sessao_exercicios")
+                .select("id,sessao_id,exercicio_id,ordem")
+                .in_("sessao_id", sessao_ids)
+                .execute()
+            ).data or []
+            ex_by_sess = {}
+            for r in ex_rows:
+                ex_by_sess.setdefault(r.get("sessao_id"), []).append(r)
+
+            # séries
+            tse_ids = [r.get("id") for r in ex_rows if r.get("id")]
+            series_rows = []
+            if tse_ids:
+                series_rows = (
+                    supabase.table("treino_sessao_series")
+                    .select("treino_sessao_exercicio_id,carga,repeticoes,concluida")
+                    .in_("treino_sessao_exercicio_id", tse_ids)
+                    .execute()
+                ).data or []
+        except Exception:
+            ex_rows = []
+            series_rows = []
+
+        series_by_tse={}
+        for s in series_rows:
+            series_by_tse.setdefault(s.get("treino_sessao_exercicio_id"), []).append(s)
+
+        # agrupa por exercicio_id nas últimas sessões
+        history={}
+        for sess in ult_sessoes:
+            sid=sess.get("id")
+            for ex in ex_by_sess.get(sid, []):
+                eid=ex.get("exercicio_id")
+                if not eid: 
+                    continue
+                sets=series_by_tse.get(ex.get("id"), [])
+                if not sets:
+                    continue
+                # max carga concluída
+                cargas=[float(x.get("carga") or 0) for x in sets if x.get("concluida") is True]
+                reps=[int(x.get("repeticoes") or 0) for x in sets if x.get("concluida") is True]
+                if not cargas:
+                    continue
+                history.setdefault(eid, []).append({
+                    "sessao_id": sid,
+                    "treino_id": sess.get("treino_id"),
+                    "max_carga": max(cargas),
+                    "avg_reps": (sum(reps)/len(reps)) if reps else 0
+                })
+
+        for eid, h in history.items():
+            if len(h) < 3:
+                continue
+            last3=h[:3]
+            c0=last3[0]["max_carga"]; c1=last3[1]["max_carga"]; c2=last3[2]["max_carga"]
+            if c0>0 and c0==c1==c2:
+                # reps não caíram (heurística)
+                if last3[0]["avg_reps"] >= last3[1]["avg_reps"] - 0.5:
+                    sug=round(c0*1.10, 2)
+                    treino_id=last3[0].get("treino_id")
+                    nid=f"prog:{eid}:{treino_id}:{c0}"
+                    if _is_dismissed(uid, nid):
+                        continue
+                    notifs.append({
+                        "id": nid,
+                        "created_at": now.isoformat(),
+                        "title": "Hora de aumentar a carga",
+                        "body": f"Você repetiu {c0:g}kg por 3 sessões. Sugestão: {sug:g}kg (+10%).",
+                        "actions": [
+                            {"label": "Aplicar sugestão", "action": "/notificacoes/aplicar_progressao", "type": "post", "payload": {"treino_id": treino_id, "exercicio_id": eid, "nova_carga": sug}, "primary": True}
+                        ]
+                    })
+
+    # Ordena: mais recente primeiro
+    def _sort_key(n):
+        try:
+            return n.get("created_at") or ""
+        except Exception:
+            return ""
+    notifs.sort(key=_sort_key, reverse=True)
+    return notifs
+
+
+@app.context_processor
+def _inject_notification_badge():
+    uid = session.get("usuario_id")
+    if not uid:
+        return {"has_new_notifications": False, "notifications_count": 0}
+
+    notifs = _build_notifications(uid)
+    count = len(notifs)
+
+    # tem "novas" se count > 0 e last_seen_at é anterior a alguma created_at
+    st = _get_notification_state(uid)
+    last_seen = st.get("last_seen_at")
+    has_new = False
+    if count > 0:
+        if not last_seen:
+            has_new = True
+        else:
+            try:
+                last_dt = datetime.fromisoformat(str(last_seen).replace("Z","+00:00")).replace(tzinfo=None)
+                # se qualquer notif for posterior ao last_seen
+                for n in notifs:
+                    try:
+                        ndt = datetime.fromisoformat(str(n.get("created_at")).replace("Z","+00:00")).replace(tzinfo=None)
+                        if ndt > last_dt:
+                            has_new = True
+                            break
+                    except Exception:
+                        continue
+            except Exception:
+                has_new = True
+
+    return {"has_new_notifications": has_new, "notifications_count": count}
+
+
+@app.get("/notificacoes/painel")
+@login_required
+def notificacoes_painel():
+    uid = session.get("usuario_id")
+    # ao abrir, marca como visto
+    _set_last_seen(uid)
+    notifs = _build_notifications(uid)
+    return render_template("_notificacoes_panel.html", notifs=notifs)
+
+
+@app.post("/notificacoes/dismiss")
+@login_required
+def notificacoes_dismiss():
+    uid = session.get("usuario_id")
+    data = request.get_json(silent=True) or {}
+    nid = (data.get("id") or "").strip()
+    if nid:
+        _dismiss(uid, nid)
+    return jsonify({"ok": True})
+
+
+@app.post("/notificacoes/clear_all")
+@login_required
+def notificacoes_clear_all():
+    uid = session.get("usuario_id")
+    _set_last_seen(uid)
+    # Não precisamos gravar todos como "dismiss" — last_seen resolve a bolinha.
+    return jsonify({"ok": True})
+
+
+@app.post("/notificacoes/finalizar_sessao")
+@login_required
+def notificacoes_finalizar_sessao():
+    uid = session.get("usuario_id")
+    data = request.get_json(silent=True) or {}
+    sid = data.get("sessao_id")
+    if sid:
+        try:
+            supabase.table("treino_sessoes").update(
+                {"finalizado_em": datetime.utcnow().isoformat()}
+            ).eq("id", sid).eq("usuario_id", uid).execute()
+        except Exception:
+            pass
+    return jsonify({"ok": True})
+
+
+@app.post("/notificacoes/descartar_sessao")
+@login_required
+def notificacoes_descartar_sessao():
+    uid = session.get("usuario_id")
+    data = request.get_json(silent=True) or {}
+    sid = data.get("sessao_id")
+    if sid:
+        try:
+            # apaga séries + exercícios + sessão (best effort)
+            exs = supabase.table("treino_sessao_exercicios").select("id").eq("sessao_id", sid).execute().data or []
+            ex_ids = [x.get("id") for x in exs if x.get("id")]
+            if ex_ids:
+                supabase.table("treino_sessao_series").delete().in_("treino_sessao_exercicio_id", ex_ids).execute()
+                supabase.table("treino_sessao_exercicios").delete().in_("id", ex_ids).execute()
+            supabase.table("treino_sessoes").delete().eq("id", sid).eq("usuario_id", uid).execute()
+        except Exception:
+            pass
+    return jsonify({"ok": True})
+
+
+@app.post("/notificacoes/aplicar_progressao")
+@login_required
+def notificacoes_aplicar_progressao():
+    uid = session.get("usuario_id")
+    data = request.get_json(silent=True) or {}
+    treino_id = data.get("treino_id")
+    exercicio_id = data.get("exercicio_id")
+    nova_carga = data.get("nova_carga")
+
+    if treino_id and exercicio_id and nova_carga is not None:
+        try:
+            # aplica no treino-modelo do usuário
+            supabase.table("treinos_exercicios").update(
+                {"carga": nova_carga}
+            ).eq("treino_id", treino_id).eq("exercicio_id", exercicio_id).execute()
+        except Exception:
+            pass
+
+    return jsonify({"ok": True})
