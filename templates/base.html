@@ -15,23 +15,6 @@
 
   <!-- CSS do projeto -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-  <script>
-    // Dark/Light automático: segue o sistema
-    (function(){
-      try{
-        const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-        const apply = () => {
-          if (!mq) return;
-          document.documentElement.setAttribute('data-theme', mq.matches ? 'dark' : 'light');
-        };
-        apply();
-        if (mq && mq.addEventListener) mq.addEventListener('change', apply);
-        else if (mq && mq.addListener) mq.addListener(apply);
-      }catch(e){}
-    })();
-  </script>
-
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -43,18 +26,16 @@
 
   <div class="tt-shell">
     <aside class="tt-sidebar" aria-label="Navegação">
-      <div class="tt-brand">
-        <a class="tt-brand-link" href="{{ url_for('home') }}" aria-label="Ir para o menu">
-          <span class="tt-brand-logo" aria-hidden="true">
-            <span class="tt-logo-badge">TT</span>
-          </span>
-          <span class="tt-brand-text">Treino Tracker</span>
-        </a>
-        {# Botão de fechar no mobile (não navega) #}
+      <a class="tt-brand" href="{{ url_for('home') }}">
+        <span class="tt-brand-logo" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}" alt="">
+        </span>
+        <span class="tt-brand-text">Treino Tracker</span>
+        {# Botão de fechar no mobile #}
         <label class="tt-close" for="ttNavToggle" aria-label="Fechar menu">
           <span aria-hidden="true">×</span>
         </label>
-      </div>
+      </a>
 
       <nav class="tt-nav">
         {% set role = (current_profile.active_role if current_profile else 'student') %}
@@ -66,14 +47,14 @@
       </nav>
     </aside>
 
-    <label class="tt-backdrop" for="ttNavToggle" aria-label="Fechar menu"></label>
-
     <div class="tt-main">
       <header class="tt-topbar">
         <label class="tt-burger" for="ttNavToggle" aria-label="Abrir/fechar menu">
-          <span class="tt-burger-lines" aria-hidden="true">
-            <span></span><span></span><span></span>
-          </span>
+          <svg class="tt-burger-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect class="l1" x="4" y="6.5" width="16" height="2" rx="1" />
+            <rect class="l2" x="4" y="11" width="16" height="2" rx="1" />
+            <rect class="l3" x="4" y="15.5" width="16" height="2" rx="1" />
+          </svg>
         </label>
 
         <div class="tt-topbar-title">
@@ -81,7 +62,19 @@
         </div>
 
         <div class="tt-topbar-right">
-          {# reservado (ex.: pesquisa/atalhos) #}
+          {# 🔔 Notificações (convites/notes). Fica no topo como apps profissionais #}
+          {% set role = (current_profile.active_role if current_profile else 'student') %}
+          {% set notif_href = (url_for('coach_notas') if role == 'coach' else url_for('notas')) %}
+          <a class="tt-icon-btn" href="{{ notif_href }}" aria-label="Notificações">
+            <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Z"/>
+              <path d="M18 16.5H6c1.2-1.2 2-2.2 2-5.5a4 4 0 1 1 8 0c0 3.3.8 4.3 2 5.5Z"/>
+              <path d="M9.1 4.8A3.9 3.9 0 0 1 12 3.5c1.1 0 2.1.4 2.9 1.1" fill="none"/>
+            </svg>
+            {% if notifications_count|int > 0 %}
+              <span class="tt-badge" aria-label="{{ notifications_count }} notificações">{{ notifications_count }}</span>
+            {% endif %}
+          </a>
         </div>
       </header>
 
