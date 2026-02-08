@@ -1833,6 +1833,43 @@ body{
   color: var(--tt-text);
   font-weight: 700;
 }
+
+/* Pill variants */
+.tt-pill-success{
+  background: rgba(34,197,94,.12);
+  border-color: rgba(34,197,94,.35);
+  color: #16a34a;
+}
+.tt-pill-danger{
+  background: rgba(239,68,68,.12);
+  border-color: rgba(239,68,68,.35);
+  color: #ef4444;
+}
+
+/* Key/Value row (ex.: carga/séries/reps) */
+.tt-kv{ display:flex; gap: 10px; flex-wrap: wrap; }
+.tt-kv-item{
+  flex: 1 1 110px;
+  min-width: 110px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface);
+  border-radius: 14px;
+  padding: 10px;
+  display:flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tt-kv-item strong{ font-weight: 900; font-size: 14px; }
+
+/* Note block */
+.tt-note{
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface);
+  border-radius: 16px;
+  padding: 12px;
+}
+.tt-note-title{ font-weight: 900; font-size: 13px; }
+.tt-note-body{ color: var(--tt-muted); font-size: 13px; margin-top: 4px; line-height: 1.35; }
 .tt-ex-note{
   margin-top: 8px;
   color: var(--tt-muted);
