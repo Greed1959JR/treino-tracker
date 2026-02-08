@@ -809,3 +809,17 @@ body{
 :root[data-theme="dark"] .btn-outline-secondary:hover{
   background: rgba(255,255,255,.12) !important;
 }
+
+
+
+/* =======================
+   FIX FINAL: burger visível e consistente (evita “quadrado bugado”)
+======================= */
+.tt-burger{ color: var(--tt-text) !important; }
+.tt-burger .tt-burger-lines{ display:inline-block; }
+.tt-burger .tt-burger-lines span{
+  margin: 0 !important;
+  width: auto !important;
+  background: currentColor !important;
+}
+:root[data-theme="dark"] .tt-burger{ color: rgba(255,255,255,.92) !important; }
