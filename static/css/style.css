@@ -64,6 +64,41 @@ body{
   color: var(--tt-text);
 }
 
+/* =======================
+   DARK MODE FIXES (GLOBAL)
+   - Corrige textos "sumindo" por causa de superfícies claras
+   - Mantém o look glass no tema escuro
+======================= */
+
+:root[data-theme="dark"] .tt-auth-divider:before{
+  background: var(--tt-border) !important;
+}
+
+:root[data-theme="dark"] .tt-auth-divider span{
+  background: var(--tt-card) !important;
+  color: var(--tt-muted) !important;
+}
+
+:root[data-theme="dark"] .tt-hero{
+  background:
+    radial-gradient(1100px 700px at 20% 0%, rgba(109,40,217,0.40), transparent 55%),
+    radial-gradient(800px 600px at 90% 10%, rgba(124,58,237,0.30), transparent 60%),
+    var(--tt-card) !important;
+  border-color: var(--tt-border) !important;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+}
+
+:root[data-theme="dark"] .tt-section-title{
+  color: rgba(255,255,255,0.78) !important;
+}
+
+:root[data-theme="dark"] .tt-kpi,
+:root[data-theme="dark"] .tt-home-card{
+  background: var(--tt-card) !important;
+  border-color: var(--tt-border) !important;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.28);
+}
+
 /* Ajustes globais para o tema escuro sem quebrar o Bootstrap */
 :root[data-theme="dark"] .card{
   background: var(--tt-card) !important;
