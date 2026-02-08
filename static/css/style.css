@@ -1955,6 +1955,44 @@ body{
   }
 }
 
+
+
+/* =======================
+   Bootstrap (dark) overrides
+   - Corrige telas que usam classes bg-light/bg-white/text-dark do Bootstrap
+   - Evita "letra sumindo" no modo escuro em Histórico/Perfil/Treinos
+======================= */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .bg-light{
+  background: var(--tt-card) !important;
+  border-color: var(--tt-border) !important;
+}
+:root[data-theme="dark"] .text-dark{ color: var(--tt-text) !important; }
+:root[data-theme="dark"] .text-muted{ color: var(--tt-muted) !important; }
+:root[data-theme="dark"] a{ color: rgba(167,139,250,0.92); }
+:root[data-theme="dark"] a:hover{ color: rgba(196,181,253,0.98); }
+
+:root[data-theme="dark"] .form-control,
+:root[data-theme="dark"] .form-select,
+:root[data-theme="dark"] .form-control:focus,
+:root[data-theme="dark"] .form-select:focus{
+  background-color: var(--tt-input-bg) !important;
+  color: var(--tt-text) !important;
+  border-color: var(--tt-input-border) !important;
+  box-shadow: 0 0 0 .25rem var(--tt-focus-ring) !important;
+}
+:root[data-theme="dark"] .form-control::placeholder{
+  color: var(--tt-placeholder) !important;
+}
+:root[data-theme="dark"] .list-group-item{
+  background: var(--tt-card) !important;
+  color: var(--tt-text) !important;
+  border-color: var(--tt-border) !important;
+}
+:root[data-theme="dark"] .progress{
+  background: rgba(255,255,255,0.10) !important;
+}
+
 /* Desktop: deixa bottom nav invisível e mantém layout */
 @media (min-width: 993px){
   .tt-stickybar{ display:none; }
@@ -2189,6 +2227,22 @@ body{
   border-color: rgba(255,255,255,0.14);
 }
 
+
+/* Durante treino (sessão) e modo foco: esconder bottom nav (menos distração) */
+@media (max-width: 992px){
+  body.tt-training .tt-bottomnav,
+  body.tt-focus-on .tt-bottomnav{
+    display:none !important;
+  }
+  body.tt-training .tt-content,
+  body.tt-training .tt-main,
+  body.tt-focus-on .tt-content,
+  body.tt-focus-on .tt-main{
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
 /* Burger (menu) sempre visível no dark e sobre fundos claros */
 .tt-burger{
   background: rgba(255,255,255,0.82);
@@ -2209,69 +2263,42 @@ body{
   main.container{ padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 
-
-/* =========================
-   FIXES: dark mode + mobile + training session
-========================= */
-
-/* esconder topbar/sidemenu/bottom-nav quando estiver treinando */
-.tt-training .tt-topbar{ display:none !important; }
-.tt-training .tt-sidemenu{ display:none !important; }
-.tt-hide-bottomnav .tt-bottom-nav,
-.tt-focus .tt-bottom-nav{ display:none !important; }
-.tt-hide-bottomnav main,
-.tt-training main{ padding-bottom: max(16px, env(safe-area-inset-bottom)) !important; }
-
-/* FAB do timer acima da barra (quando houver) */
-.tt-timer-fab{
-  bottom: calc(var(--tt-bottom-nav-h, 72px) + 18px + env(safe-area-inset-bottom));
-}
-.tt-fab-pos.tt-timer-fab{
-  bottom: auto; right: auto;
-}
-
-/* comentário grande não quebrar layout */
-.ttqs-coment-wrap{
+/* Comentário do exercício: quebrar linha no mobile sem bagunçar layout */
+.tt-badge-comment{
   flex: 1 1 100%;
-  max-width: 100%;
   white-space: normal;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
-/* Dark mode: hero/home cards com contraste */
-:root[data-theme="dark"] .tt-hero{
-  background: rgba(8, 10, 20, 0.55) !important;
-  border: 1px solid rgba(255,255,255,0.10) !important;
-}
-:root[data-theme="dark"] .tt-hero,
-:root[data-theme="dark"] .tt-hero *{
-  color: rgba(248,250,252,0.96) !important;
-}
-:root[data-theme="dark"] .tt-hero .tt-btn-outline{
-  color: rgba(248,250,252,0.95) !important;
-  border-color: rgba(255,255,255,0.24) !important;
-}
-:root[data-theme="dark"] .tt-kpi{
-  background: rgba(15, 23, 42, 0.45) !important;
-  border-color: rgba(255,255,255,0.10) !important;
-  color: rgba(248,250,252,0.92) !important;
-}
-:root[data-theme="dark"] .tt-home-card{
-  background: rgba(15, 23, 42, 0.35) !important;
-  border-color: rgba(255,255,255,0.10) !important;
-}
-:root[data-theme="dark"] .tt-home-card .tt-muted{ color: rgba(226,232,240,0.75) !important; }
 
-/* Sessão: badges claros no dark */
-:root[data-theme="dark"] .badge.bg-light.text-dark{
-  background: rgba(2,6,23,0.42) !important;
-  color: rgba(248,250,252,0.92) !important;
-  border-color: rgba(255,255,255,0.14) !important;
+/* Menu hamburguer (sessão de treino) */
+.tt-kebab-wrap{ position: relative; }
+.tt-kebab{ width: 44px; height: 36px; padding: 0; display:flex; align-items:center; justify-content:center; }
+.tt-kebab-menu{
+  position: absolute;
+  top: 44px;
+  left: 0;
+  min-width: 190px;
+  background: var(--tt-card);
+  border: 1px solid var(--tt-border);
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0,0,0,.25);
+  padding: 8px;
+  display: none;
+  z-index: 11000;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-
-/* prevenir “quebra estranha” de botões no mobile */
-@media (max-width: 480px){
-  .tt-series-pill{ min-width: 56px; }
-  .tt-card .btn{ white-space: nowrap; }
-  .tt-advanced-toggle{ gap: 8px; }
+.tt-kebab-menu.open{ display:block; }
+.tt-kebab-menu a{
+  display:block;
+  text-decoration:none;
+  padding: 10px 10px;
+  border-radius: 12px;
+  color: var(--tt-text);
+  font-weight: 500;
 }
+.tt-kebab-menu a:hover{ background: rgba(123,44,191,.12); }
+:root[data-theme="dark"] .tt-kebab-menu a:hover{ background: rgba(124,58,237,.18); }
+.tt-kebab-sep{ height:1px; background: var(--tt-border); margin: 6px 8px; }
