@@ -32,19 +32,29 @@
     if (navigator.vibrate) navigator.vibrate(Math.max(5, Math.min(40, ms)));
   });
 
-  // Search filter helper (Meus Treinos)
-  const search = document.querySelector("[data-tt-search]");
-  const list = document.querySelector("[data-tt-list]");
-  if (search && list){
-    const items = Array.from(list.querySelectorAll("[data-tt-item]"));
-    const normalize = (s) => (s || "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  // Search filter helper (reutilizável)
+  // Uso:
+  //  - input:  data-tt-search data-tt-target="#idDaLista"  (opcional)
+  //  - lista:  data-tt-list id="..." e itens com data-tt-item + data-tt-name
+  const normalize = (s) => (s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "");
+
+  document.querySelectorAll("[data-tt-search]").forEach((search) => {
+    const targetSel = search.getAttribute("data-tt-target");
+    const list = targetSel ? document.querySelector(targetSel) : document.querySelector("[data-tt-list]");
+    if (!list) return;
+
+    const items = () => Array.from(list.querySelectorAll("[data-tt-item]"));
+
     search.addEventListener("input", () => {
       const q = normalize(search.value.trim());
-      items.forEach(li => {
+      items().forEach((li) => {
         const txt = normalize(li.getAttribute("data-tt-name") || li.textContent);
         const show = !q || txt.includes(q);
         li.style.display = show ? "" : "none";
       });
     });
-  }
+  });
 })();
