@@ -1,0 +1,53 @@
+{# Partial HTML carregado via fetch para o drawer de notificações #}
+
+{% if (pending_invites|length == 0) and (unread_notes|length == 0) %}
+  <div class="tt-notif-skeleton">Sem notificações por enquanto.</div>
+{% endif %}
+
+{% if pending_invites|length > 0 %}
+  <div class="tt-notif-card">
+    <h4>Convites pendentes</h4>
+    {% for inv in pending_invites %}
+      {% set other_id = inv.personal_id if role != 'coach' else inv.student_id %}
+      <p>
+        {% if role == 'coach' %}
+          Convite enviado para <strong>{{ perfis_map.get(other_id, 'Aluno') }}</strong>.
+        {% else %}
+          Convite de <strong>{{ perfis_map.get(other_id, 'Personal') }}</strong>.
+        {% endif %}
+      </p>
+
+      {% if role != 'coach' %}
+        <div class="tt-notif-actions">
+          <form method="post" action="{{ url_for('accept_invite', invite_id=inv.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="tt-notif-btn" type="submit">Aceitar</button>
+          </form>
+          <form method="post" action="{{ url_for('reject_invite', invite_id=inv.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="tt-notif-btn danger" type="submit">Recusar</button>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if not loop.last %}<hr style="border:0;border-top:1px solid rgba(255,255,255,.10);margin:10px 0;">{% endif %}
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if unread_notes|length > 0 %}
+  <div class="tt-notif-card">
+    <h4>{% if role == 'coach' %}Notas não lidas pelos alunos{% else %}Notas novas{% endif %}</h4>
+    {% for n in unread_notes %}
+      {% set other_id = n.student_id if role == 'coach' else n.personal_id %}
+      <p>
+        <strong>{{ perfis_map.get(other_id, 'Usuário') }}:</strong>
+        {{ (n.note or '')[:110] }}{% if n.note and (n.note|length > 110) %}…{% endif %}
+      </p>
+      {% if not loop.last %}<hr style="border:0;border-top:1px solid rgba(255,255,255,.10);margin:10px 0;">{% endif %}
+    {% endfor %}
+    <div class="tt-notif-actions">
+      <a class="tt-notif-btn" href="{{ url_for('notas') if role != 'coach' else url_for('coach_notas') }}">Abrir notas</a>
+    </div>
+  </div>
+{% endif %}
