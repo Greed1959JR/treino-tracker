@@ -81,101 +81,38 @@
   </li>
   {% endfor %}
 </ul>
-
 <script>
-  // Toast simples
-  function showToast(msg, error=false){
-    const el = document.getElementById("ttToast");
-    el.textContent = msg;
-    el.classList.toggle("error", !!error);
-    el.classList.add("show");
-    setTimeout(()=> el.classList.remove("show"), 1400);
-  }
+  // Reordenação touch-friendly (mobile) com SortableJS
+  (function () {
+    const list = document.getElementById('treinosList');
+    if (!list || typeof Sortable === 'undefined') return;
 
-  // MENU ⋮
-  function closeAllMenus(exceptPop=null){
-    document.querySelectorAll(".tt-menu-pop.open").forEach(pop => {
-      if (exceptPop && pop === exceptPop) return;
-      pop.classList.remove("open");
-    });
-  }
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".tt-menu-btn");
-    if (btn) {
-      e.preventDefault();
-      e.stopPropagation();
-      const pop = btn.parentElement.querySelector(".tt-menu-pop");
-      const isOpen = pop.classList.contains("open");
-      closeAllMenus();
-      if (!isOpen) pop.classList.add("open");
-      return;
+    async function salvarOrdem() {
+      const ids = Array.from(list.querySelectorAll('.tt-treino-card')).map(el => el.dataset.id);
+      try {
+        const resp = await fetch('{{ url_for("reordenar_treinos") }}', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
+          },
+          body: JSON.stringify({ ids })
+        });
+        if (!resp.ok) throw new Error('Falha ao salvar');
+      } catch (e) {
+        if (window.ttToast) window.ttToast('Não consegui salvar a ordem.', true);
+      }
     }
-    closeAllMenus();
-  });
 
-  // DRAG & DROP (touch-friendly) — usa SortableJS quando disponível
-  const list = document.getElementById("treinosList");
-  async function salvarOrdem(ids){
-    try{
-      const resp = await fetch("/treinos/reordenar", {
-        method: "POST",
-        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
-        credentials: "same-origin",
-        body: JSON.stringify({ ordem_ids: ids })
-      });
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) throw new Error("bad response");
-      showToast("✅ Ordem salva");
-      if (navigator.vibrate) navigator.vibrate(10);
-    } catch(e){
-      console.error(e);
-      showToast("Erro ao salvar ordem", true);
-    }
-  }
-
-  function idsFromDom(){
-    return Array.from(list.querySelectorAll("[data-tt-item]")).map(li=>li.dataset.id);
-  }
-
-  if (window.Sortable && list){
     Sortable.create(list, {
       animation: 150,
-      draggable: ".tt-treino-card",
-      handle: ".tt-drag",
-      // Mobile:
-      delay: 180,
+      delay: 120,
       delayOnTouchOnly: true,
       touchStartThreshold: 8,
-      onEnd: async function(){ await salvarOrdem(idsFromDom()); }
+      handle: '.tt-drag',
+      draggable: '.tt-treino-card',
+      onEnd: salvarOrdem
     });
-  } else {
-    // fallback desktop drag
-    let dragged = null;
-    list.addEventListener("dragstart", (e) => {
-      const li = e.target.closest(".tt-treino-card");
-      if (!li) return;
-      dragged = li;
-      li.classList.add("dragging");
-      e.dataTransfer.effectAllowed = "move";
-    });
-    list.addEventListener("dragend", () => {
-      if (dragged) dragged.classList.remove("dragging");
-      dragged = null;
-    });
-    list.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      const over = e.target.closest(".tt-treino-card");
-      if (!over || !dragged || over === dragged) return;
-      const rect = over.getBoundingClientRect();
-      const after = (e.clientY - rect.top) > rect.height / 2;
-      if (after) over.after(dragged);
-      else over.before(dragged);
-    });
-    list.addEventListener("drop", async (e) => {
-      e.preventDefault();
-      await salvarOrdem(idsFromDom());
-    });
-  }
+  })();
 </script>
 {% endblock %}

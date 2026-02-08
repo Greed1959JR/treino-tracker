@@ -122,6 +122,40 @@ body{
   border-color: var(--tt-border) !important;
 }
 
+
+/* =======================
+   DARK MODE: corrigir superfícies "tt-card" (eram claras)
+   -> resolve textos sumindo em Treinos/Grupos/Perfil/PRs/IA
+======================= */
+:root[data-theme="dark"] .tt-card,
+:root[data-theme="dark"] .tt-home-card,
+:root[data-theme="dark"] .tt-kpi,
+:root[data-theme="dark"] .tt-hero,
+:root[data-theme="dark"] .tt-hero-inner,
+:root[data-theme="dark"] .tt-page-head,
+:root[data-theme="dark"] .tt-panel{
+  background: var(--tt-card) !important;
+  border-color: var(--tt-border) !important;
+  color: var(--tt-text) !important;
+}
+
+:root[data-theme="dark"] .tt-subtle,
+:root[data-theme="dark"] .tt-muted{
+  color: var(--tt-muted) !important;
+}
+
+:root[data-theme="dark"] .tt-input,
+:root[data-theme="dark"] .tt-search input{
+  background: var(--tt-input-bg) !important;
+  border-color: var(--tt-input-border) !important;
+  color: var(--tt-text) !important;
+}
+
+/* Links legíveis no dark (evita azul/roxo estourado) */
+:root[data-theme="dark"] a{ color: rgba(206,186,255,0.96); }
+:root[data-theme="dark"] a:hover{ color: #fff; }
+
+
 /* =======================
    APP SHELL (sidebar + topbar)
    -> deixa com cara de app profissional
@@ -246,7 +280,7 @@ body{
   background: rgba(18,18,18,.65);
 }
 
- .tt-burger{
+.tt-burger{
   width: 42px;
   height: 42px;
   border-radius: 14px;
@@ -256,7 +290,6 @@ body{
   cursor: pointer;
   border: 1px solid var(--tt-border);
   background: rgba(255,255,255,.55);
-  flex-direction: column;
 }
 
 :root[data-theme="dark"] .tt-burger{ background: rgba(18,18,18,.55); }
@@ -290,7 +323,7 @@ body{
     z-index: 900;
     box-shadow: 0 22px 60px rgba(0,0,0,.25);
   }
-  .tt-burger{ display: inline-flex; flex-direction: column; }
+  .tt-burger{ display: inline-flex; }
   .tt-nav-toggle:checked ~ .tt-shell .tt-sidebar{ transform: translateX(0); }
   .tt-nav-toggle:checked ~ .tt-overlay{ display: block; }
 }
@@ -2387,4 +2420,117 @@ body.tt-training{
 .tt-timer-fab{
   bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
   z-index: 9999 !important;
+}
+
+
+
+/* =======================
+   Sessão: Ajustar detalhes (accordion bonito)
+======================= */
+.tt-advanced{
+  margin-top: 10px;
+}
+.tt-advanced-toggle{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: rgba(255,255,255,0.60);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-weight: 700;
+  color: rgba(15,15,15,0.86);
+}
+.tt-advanced-toggle .tt-advanced-left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width: 0;
+}
+.tt-advanced-hint{
+  font-weight: 600;
+  opacity: .68;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-advanced-chev{
+  transition: transform .18s ease;
+  opacity: .85;
+}
+.tt-advanced[aria-expanded="true"] .tt-advanced-chev,
+.tt-advanced-toggle[aria-expanded="true"] .tt-advanced-chev{
+  transform: rotate(180deg);
+}
+.tt-advanced-body{
+  margin-top: 10px;
+  padding: 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-theme="dark"] .tt-advanced-toggle,
+:root[data-theme="dark"] .tt-advanced-body{
+  background: rgba(255,255,255,0.08) !important;
+  border-color: var(--tt-border) !important;
+  color: var(--tt-text) !important;
+}
+:root[data-theme="dark"] .tt-advanced-hint{
+  color: var(--tt-muted) !important;
+}
+
+/* Mobile: não deixar o hint quebrar a linha feio */
+@media (max-width: 420px){
+  .tt-advanced-hint{ display:none; }
+}
+
+
+
+/* =======================
+   Histórico: itens bonitos
+======================= */
+.tt-item{
+  display:block;
+  text-decoration:none;
+  border-radius: 16px;
+  padding: 14px 14px;
+  border: 1px solid var(--tt-border);
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  margin-bottom: 10px;
+  color: rgba(15,15,15,0.9);
+}
+.tt-item:hover{ text-decoration:none; }
+.tt-item-title{ font-weight: 800; font-size: 1.02rem; }
+.tt-item-meta{ display:flex; flex-wrap:wrap; gap:8px; margin-top: 6px; color: rgba(15,15,15,0.65); font-weight: 600; font-size: .92rem; }
+.tt-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--tt-border);
+  background: rgba(123,44,191,0.10);
+  color: rgba(15,15,15,0.78);
+  font-weight: 700;
+  font-size: .86rem;
+}
+
+:root[data-theme="dark"] .tt-item{
+  background: rgba(255,255,255,0.08) !important;
+  color: var(--tt-text) !important;
+  border-color: var(--tt-border) !important;
+}
+:root[data-theme="dark"] .tt-item-meta{ color: var(--tt-muted) !important; }
+:root[data-theme="dark"] .tt-pill{
+  background: rgba(124,58,237,0.18) !important;
+  color: rgba(255,255,255,0.88) !important;
 }
