@@ -257,63 +257,14 @@ body{
 
 :root[data-theme="dark"] .tt-burger{ background: rgba(18,18,18,.55); }
 
-/* Ícone do hambúrguer (SVG) + animação para X */
-.tt-burger-svg{ width: 20px; height: 20px; }
-.tt-burger-svg rect{
-  fill: var(--tt-text);
-  transition: transform .18s ease, opacity .18s ease;
-  transform-box: fill-box;
-  transform-origin: center;
+.tt-burger span{
+  display: block;
+  width: 18px;
+  height: 2px;
+  background: var(--tt-text);
+  margin: 3px 0;
+  border-radius: 4px;
 }
-
-/* Quando o menu estiver aberto (checkbox marcado), o hambúrguer vira X */
-.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l1{ transform: translateY(4.5px) rotate(45deg); }
-.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l2{ opacity: 0; }
-.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l3{ transform: translateY(-4.5px) rotate(-45deg); }
-
-/* Botão de ícone no topo (ex.: sino de notificações) */
-.tt-icon-btn{
-  position: relative;
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  border: 1px solid var(--tt-border);
-  background: rgba(255,255,255,.55);
-  color: var(--tt-text);
-}
-
-:root[data-theme="dark"] .tt-icon-btn{ background: rgba(18,18,18,.55); }
-
-.tt-icon-btn:hover{ background: rgba(255,255,255,.70); }
-:root[data-theme="dark"] .tt-icon-btn:hover{ background: rgba(18,18,18,.70); }
-
-.tt-icon{ width: 20px; height: 20px; fill: currentColor; opacity: .92; }
-
-.tt-badge{
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-  background: #ef4444;
-  color: #fff;
-  border: 2px solid rgba(255,255,255,.70);
-}
-:root[data-theme="dark"] .tt-badge{ border-color: rgba(18,18,18,.70); }
-
-/* Ícones SVG do menu (sidebar) */
-.tt-ico-svg{ width: 18px; height: 18px; fill: currentColor; opacity: .95; }
 
 .tt-topbar-title{ font-weight: 700; color: var(--tt-text); }
 
@@ -730,145 +681,131 @@ body{
 }
 
 
-/* ===== Drawer de Notificações (topo) ===== */
-.tt-icon-btn { position: relative; }
-.tt-badge{
+
+/* =========================
+   Notificações (drawer)
+   ========================= */
+.tt-icon-btn{
+  border: 0;
+  background: rgba(255,255,255,.10);
+  color: #fff;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+.tt-icon-btn:active{ transform: translateY(1px); }
+.tt-icon{ width: 22px; height: 22px; fill: currentColor; opacity: .92; }
+.tt-notif-dot{
   position:absolute;
-  top:-6px;
-  right:-6px;
-  min-width:18px;
-  height:18px;
-  padding:0 5px;
-  border-radius:999px;
+  top: 9px;
+  right: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
   background: #ff3b3b;
-  color:#fff;
-  font-size:12px;
-  line-height:18px;
-  font-weight:800;
-  text-align:center;
-  box-shadow: 0 10px 20px rgba(0,0,0,.25);
+  box-shadow: 0 0 0 2px rgba(91,42,166,.9);
+  display:none;
 }
+.tt-notif-dot.on{ display:block; }
 
-.tt-drawer-toggle{ position:absolute; opacity:0; pointer-events:none; }
-
-.tt-notif-backdrop{
-  position:fixed;
-  inset:0;
-  background: rgba(0,0,0,.45);
-  opacity:0;
-  pointer-events:none;
-  transition: opacity .18s ease;
-  z-index: 1100;
+.tt-notif-overlay{
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  z-index: 9998;
 }
-
 .tt-notif-drawer{
-  position:fixed;
-  top:0;
-  right:0;
-  height:100vh;
-  width:min(420px, 92vw);
-  background: rgba(110, 48, 190, .96);
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  width: min(92vw, 380px);
+  background: rgba(110, 49, 197, .95);
   backdrop-filter: blur(10px);
   border-left: 1px solid rgba(255,255,255,.12);
-  transform: translateX(105%);
+  z-index: 9999;
+  transform: translateX(110%);
   transition: transform .22s ease;
-  z-index: 1200;
-  display:flex;
-  flex-direction:column;
-  box-shadow: -20px 0 50px rgba(0,0,0,.35);
+  display: flex;
+  flex-direction: column;
 }
-
-#tt-notif-toggle:checked ~ .tt-notif-backdrop{
-  opacity:1;
-  pointer-events:auto;
-}
-
-#tt-notif-toggle:checked ~ .tt-notif-drawer{
-  transform: translateX(0);
-}
-
-.tt-notif-header{
+.tt-notif-drawer.open{ transform: translateX(0); }
+.tt-notif-head{
+  padding: 14px 14px;
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  padding: 14px 14px;
-  border-bottom: 1px solid rgba(255,255,255,.10);
+  gap:10px;
+  border-bottom: 1px solid rgba(255,255,255,.12);
 }
+.tt-notif-title{
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: .2px;
+  flex: 1;
+}
+.tt-notif-clear{
+  border: 0;
+  background: rgba(255,255,255,.12);
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tt-notif-body{ padding: 10px 10px 16px; overflow:auto; }
+.tt-notif-loading{ color: rgba(255,255,255,.85); padding: 14px; }
 
-.tt-notif-title{ color:#fff; font-weight:800; letter-spacing:.2px; }
-.tt-notif-close{
-  width:34px; height:34px;
-  display:grid; place-items:center;
-  border-radius:10px;
-  color:#fff;
-  background: rgba(255,255,255,.10);
-  cursor:pointer;
-  user-select:none;
-  font-size:20px;
-  line-height:1;
-}
-.tt-notif-close:hover{ background: rgba(255,255,255,.16); }
-
-.tt-notif-body{
-  padding: 12px 14px 16px;
-  overflow:auto;
-  flex:1;
-}
-
-.tt-notif-footer{
-  padding: 10px 14px 14px;
-  border-top: 1px solid rgba(255,255,255,.10);
-}
-.tt-notif-link{
-  color:#fff;
-  text-decoration:none;
-  font-weight:700;
-  opacity:.9;
-}
-.tt-notif-link:hover{ opacity:1; text-decoration:underline; }
-
-.tt-notif-skeleton, .tt-notif-error{
-  color: rgba(255,255,255,.85);
-  font-weight:600;
-  padding: 10px 2px;
-}
-
-.tt-notif-card{
-  background: rgba(20, 8, 40, .35);
+.tt-notif-item{
+  background: rgba(0,0,0,.14);
   border: 1px solid rgba(255,255,255,.10);
   border-radius: 14px;
   padding: 12px 12px;
-  margin-bottom: 10px;
+  margin: 10px 6px;
+  color: #fff;
+  position: relative;
+  overflow:hidden;
+  touch-action: pan-y;
+  will-change: transform, opacity;
 }
-
-.tt-notif-card h4{
-  margin: 0 0 6px 0;
-  color:#fff;
-  font-size: 14px;
-  letter-spacing:.2px;
+.tt-notif-item .tt-notif-h{
+  font-weight: 700;
+  margin-bottom: 6px;
 }
-.tt-notif-card p{
-  margin:0;
-  color: rgba(255,255,255,.85);
+.tt-notif-item .tt-notif-p{
+  color: rgba(255,255,255,.88);
   font-size: 13px;
-  line-height: 1.25rem;
+  line-height: 1.35;
+  margin: 0;
 }
 .tt-notif-actions{
-  margin-top: 10px;
   display:flex;
   gap:8px;
-  flex-wrap:wrap;
+  margin-top: 10px;
+  flex-wrap: wrap;
 }
-.tt-notif-actions form{ margin:0; }
-.tt-notif-btn{
-  border: 0;
-  padding: 8px 10px;
-  border-radius: 12px;
-  font-weight: 800;
-  cursor:pointer;
-  background: rgba(255,255,255,.12);
+.tt-notif-actions button{
+  border:0;
+  background: rgba(255,255,255,.14);
   color:#fff;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor:pointer;
 }
-.tt-notif-btn:hover{ background: rgba(255,255,255,.18); }
-.tt-notif-btn.danger{ background: rgba(255, 80, 80, .18); }
-.tt-notif-btn.danger:hover{ background: rgba(255, 80, 80, .26); }
+.tt-notif-actions button.primary{ background: rgba(0,0,0,.22); }
+.tt-notif-empty{
+  margin: 18px 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(0,0,0,.12);
+  color: rgba(255,255,255,.9);
+  text-align:center;
+  border: 1px dashed rgba(255,255,255,.18);
+}
