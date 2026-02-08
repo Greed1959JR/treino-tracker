@@ -36,16 +36,24 @@
       </div>
     </div>
   {% else %}
-    <div class="tt-list" id="ttHistList" data-tt-list>
+    {# Lista bonita por dia (mobile-first) #}
+    <div id="ttHistList" data-tt-list>
+      {% set current_day = none %}
       {% for s in sessoes %}
+        {% set day_label = (s.iniciado_em|dt_br).split(' ')[0] %}
+        {% if day_label != current_day %}
+          {% set current_day = day_label %}
+          <div class="tt-section-title" style="margin:14px 0 10px;">{{ current_day }}</div>
+        {% endif %}
+
         <a class="tt-item tt-press" data-tt-item data-tt-name="{{ s.treino_nome or 'Treino' }}" href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
           <div class="tt-item-main">
             <div class="tt-item-title">{{ s.treino_nome or "Treino" }}</div>
             <div class="tt-item-sub">
-              <span>{{ s.iniciado_em|dt_br }}</span>
+              <span>{{ (s.iniciado_em|dt_br) }}</span>
               {% if s.finalizado_em %}
-                <span class="mx-2">•</span>
-                <span>Finalizado</span>
+                <span>•</span>
+                <span class="tt-pill" style="padding:4px 10px;">Finalizado</span>
               {% endif %}
             </div>
           </div>

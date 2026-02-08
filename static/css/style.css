@@ -71,6 +71,24 @@ body{
   color: var(--tt-text) !important;
 }
 
+/* Nossos cards (tt-card) estavam com fundo claro fixo e quebravam contraste no tema escuro */
+:root[data-theme="dark"] .tt-card,
+:root[data-theme="dark"] .tt-menu-pop{
+  background: var(--tt-card) !important;
+  border-color: var(--tt-border) !important;
+  color: var(--tt-text) !important;
+}
+
+/* Badges do modo foco / sessão (Bootstrap) */
+:root[data-theme="dark"] .badge.bg-light,
+:root[data-theme="dark"] .badge.bg-white{
+  background: rgba(255,255,255,0.10) !important;
+  border-color: var(--tt-border) !important;
+}
+:root[data-theme="dark"] .badge.text-dark{
+  color: var(--tt-text) !important;
+}
+
 :root[data-theme="dark"] .text-muted,
 :root[data-theme="dark"] .form-text{
   color: var(--tt-muted) !important;
@@ -1679,6 +1697,48 @@ body{
   gap: 10px;
 }
 
+/* Item genérico (usado em Histórico, etc.) */
+.tt-item{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface);
+  text-decoration: none;
+  color: inherit;
+}
+.tt-item:hover{ text-decoration: none; color: inherit; }
+.tt-item-main{ min-width: 0; flex: 1 1 auto; }
+.tt-item-title{
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-item-sub{
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--tt-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tt-item-chevron{
+  opacity: .8;
+  font-size: 20px;
+  line-height: 1;
+  padding-left: 6px;
+}
+
+:root[data-theme="dark"] .tt-item{
+  background: rgba(255,255,255,0.08);
+}
+
 .tt-treino-card{
   display:flex;
   align-items:center;
@@ -1969,6 +2029,61 @@ body{
 }
 :root[data-theme="dark"] .text-dark{ color: var(--tt-text) !important; }
 :root[data-theme="dark"] .text-muted{ color: var(--tt-muted) !important; }
+
+/* =======================
+   TREINO SESSÃO - Ajustar detalhes (carga/reps/notas)
+   deixa com cara de app e resolve o "botão cinza feio" no mobile
+======================= */
+.tt-advanced{ margin-top: 10px; }
+.tt-advanced-toggle{
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface);
+  color: inherit;
+  font-weight: 800;
+  text-align: left;
+  line-height: 1.15;
+}
+.tt-advanced-toggle:active{ transform: translateY(1px); }
+.tt-advanced-hint{
+  font-weight: 650;
+  color: var(--tt-muted);
+  font-size: 12px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.tt-advanced-chev{
+  opacity: .85;
+  font-size: 16px;
+  flex: 0 0 auto;
+  transition: transform .18s ease;
+}
+.tt-advanced-toggle[aria-expanded="true"] .tt-advanced-chev{ transform: rotate(180deg); }
+
+.tt-advanced-body{
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface-2);
+}
+
+@media (max-width: 420px){
+  .tt-advanced-hint{ display: none; } /* evita quebrar feio em telas pequenas */
+}
+
+:root[data-theme="dark"] .tt-advanced-toggle{
+  background: rgba(255,255,255,0.08);
+}
+:root[data-theme="dark"] .tt-advanced-body{
+  background: rgba(255,255,255,0.06);
+}
 :root[data-theme="dark"] a{ color: rgba(167,139,250,0.92); }
 :root[data-theme="dark"] a:hover{ color: rgba(196,181,253,0.98); }
 
