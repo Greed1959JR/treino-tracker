@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Grupos · Treino Tracker{% endblock %}
+{% block topbar_title %}Grupos{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">O que você deseja treinar?</h1>
+    <div class="tt-subtle">Selecione um ou mais grupos para montar seu treino.</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+<form method="POST">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div class="tt-card p-3">
+    <div class="group-grid">
+      {% for g in grupos %}
+        <input type="checkbox" class="btn-check" name="grupos" value="{{ g }}" id="g_{{ loop.index }}" autocomplete="off">
+        <label class="btn btn-outline-purple group-tile tt-press" for="g_{{ loop.index }}">{{ g }}</label>
+      {% endfor %}
+    </div>
+
+    <div class="d-flex gap-2 mt-4 flex-wrap">
+      <button type="submit" class="tt-btn tt-btn-primary tt-press">Continuar</button>
+      <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-press">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Gráficos · Treino Tracker{% endblock %}
+{% block topbar_title %}Gráficos{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">📈 Gráficos</h1>
+    <div class="tt-subtle">Acompanhe sua evolução por exercício.</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+<div class="tt-search">
+  <span class="tt-search-icon" aria-hidden="true">🔎</span>
+  <input id="ttSearchExercises" class="tt-search-input" type="search" placeholder="Buscar exercício..." autocomplete="off">
+</div>
+
+<div class="tt-card p-3">
+  <div class="fw-semibold mb-2">Selecione um exercício</div>
+
+  {% if exercicios %}
+    <ul class="tt-list" id="ttExerciseList">
+      {% for e in exercicios %}
+        <li class="tt-card tt-press" data-search="{{ (e.nome ~ ' ' ~ (e.grupo or ''))|lower }}">
+          <a class="tt-treino-link d-flex justify-content-between align-items-center gap-3"
+             href="{{ url_for('analytics_exercicio', exercicio_id=e.id) }}">
+            <div>
+              <div class="tt-treino-title">{{ e.nome }}</div>
+              <div class="tt-treino-meta">{{ e.grupo or '-' }}</div>
+            </div>
+            <span class="tt-pill">Ver</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="text-muted">Ainda não há treinos finalizados para gerar gráficos.</div>
+  {% endif %}
+</div>
+
+<script>
+  (function(){
+    const input = document.getElementById('ttSearchExercises');
+    const list = document.getElementById('ttExerciseList');
+    if(!input || !list) return;
+
+    input.addEventListener('input', () => {
+      const q = (input.value || '').trim().toLowerCase();
+      [...list.querySelectorAll('li')].forEach(li => {
+        const hay = li.getAttribute('data-search') || '';
+        li.style.display = (!q || hay.includes(q)) ? '' : 'none';
+      });
+    });
+  })();
+</script>
+{% endblock %}

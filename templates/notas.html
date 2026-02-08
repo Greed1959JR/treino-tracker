@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Notificações · Treino Tracker{% endblock %}
+{% block topbar_title %}Notificações{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">🔔 Notificações</h1>
+    <div class="tt-subtle">Notas do Personal (treinos e sessões).</div>
+  </div>
+
+  <div class="tt-page-actions">
+    <form method="POST" action="{{ url_for('notas_marcar_todas') }}" onsubmit="return confirm('Marcar todas como lidas?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <button class="tt-btn tt-btn-ghost tt-btn-sm tt-press" type="submit">Marcar todas</button>
+    </form>
+  </div>
+</div>
+
+{% set sessoes = notes|selectattr('sessao_id')|list %}
+{% set treinos  = notes|selectattr('treino_id')|list %}
+
+{% if notes and notes|length > 0 %}
+
+  <div class="tt-card p-3 mb-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div>
+        <div class="fw-semibold">Notas de Sessões</div>
+        <div class="tt-subtle">Feedback sobre treinos que você executou.</div>
+      </div>
+      <span class="tt-pill">{{ sessoes|length if sessoes else 0 }}</span>
+    </div>
+
+    {% if sessoes and sessoes|length > 0 %}
+      <ul class="tt-list">
+        {% for n in sessoes %}
+          <li class="tt-card p-2">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  {% if n.is_unread %}
+                    <span class="tt-pill" style="border-color: rgba(220,53,69,.35);">Nova</span>
+                  {% else %}
+                    <span class="tt-pill">Lida</span>
+                  {% endif %}
+                  <div class="fw-semibold">{{ n.note }}</div>
+                </div>
+
+                <div class="tt-subtle mt-1">
+                  {{ (n.created_at or '')[:19].replace('T',' ') }}
+                  {% if n.sessao_id %}
+                    · <a href="{{ url_for('historico_detalhe', sessao_id=n.sessao_id) }}">abrir sessão</a>
+                  {% endif %}
+                </div>
+              </div>
+
+              {% if n.is_unread %}
+                <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button class="tt-btn tt-btn-ghost tt-btn-sm tt-press" type="submit">Marcar lida</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="text-muted">Nenhuma nota de sessão ainda.</div>
+    {% endif %}
+  </div>
+
+  <div class="tt-card p-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div>
+        <div class="fw-semibold">Notas de Treinos</div>
+        <div class="tt-subtle">Observações para sua ficha/treino.</div>
+      </div>
+      <span class="tt-pill">{{ treinos|length if treinos else 0 }}</span>
+    </div>
+
+    {% if treinos and treinos|length > 0 %}
+      <ul class="tt-list">
+        {% for n in treinos %}
+          <li class="tt-card p-2">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  {% if n.is_unread %}
+                    <span class="tt-pill" style="border-color: rgba(220,53,69,.35);">Nova</span>
+                  {% else %}
+                    <span class="tt-pill">Lida</span>
+                  {% endif %}
+                  <div class="fw-semibold">{{ n.note }}</div>
+                </div>
+                <div class="tt-subtle mt-1">{{ (n.created_at or '')[:19].replace('T',' ') }}</div>
+              </div>
+
+              {% if n.is_unread %}
+                <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button class="tt-btn tt-btn-ghost tt-btn-sm tt-press" type="submit">Marcar lida</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="text-muted">Nenhuma nota de treino ainda.</div>
+    {% endif %}
+  </div>
+
+{% else %}
+  <div class="tt-card p-3">
+    <div class="text-muted">Você ainda não tem notificações.</div>
+  </div>
+{% endif %}
+{% endblock %}

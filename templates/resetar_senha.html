@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}Redefinir senha · Treino Tracker{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+    <div class="tt-card p-3 p-sm-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="fw-semibold" style="font-size: 18px;">Redefinir senha</div>
+        <span class="tt-pill">novo acesso</span>
+      </div>
+      <p class="text-muted mb-3">Crie uma nova senha para continuar.</p>
+
+      <form method="post" id="resetForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        <div class="mb-3 tt-password-wrapper">
+          <label class="form-label">Nova senha</label>
+          <input class="form-control" type="password" name="senha" id="senha" placeholder="Nova senha" autocomplete="new-password" required minlength="6">
+          <button type="button" class="tt-toggle-password" data-target="senha" aria-label="Mostrar ou ocultar senha">Mostrar</button>
+        </div>
+
+        <div class="mb-3 tt-password-wrapper">
+          <label class="form-label">Confirmar senha</label>
+          <input class="form-control" type="password" name="confirmar_senha" id="confirmar_senha" placeholder="Confirmar nova senha" autocomplete="new-password" required minlength="6">
+          <button type="button" class="tt-toggle-password" data-target="confirmar_senha" aria-label="Mostrar ou ocultar senha">Mostrar</button>
+        </div>
+
+        <button class="tt-btn tt-btn-primary tt-btn-block tt-press" type="submit">Salvar nova senha</button>
+        <p class="tt-subtle mt-3 mb-0">Dica: se você abriu esse link pelo email, ele pode expirar em alguns minutos.</p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
+<script>
+  (function () {
+    const form = document.getElementById("resetForm");
+    const senha = document.getElementById("senha");
+    const confirmar = document.getElementById("confirmar_senha");
+    if (!form || !senha || !confirmar) return;
+
+    form.addEventListener("submit", function (e) {
+      if (senha.value !== confirmar.value) {
+        e.preventDefault();
+        confirmar.setCustomValidity("As senhas não conferem.");
+        confirmar.reportValidity();
+      } else {
+        confirmar.setCustomValidity("");
+      }
+    });
+
+    confirmar.addEventListener("input", function () {
+      confirmar.setCustomValidity("");
+    });
+  })();
+</script>
+{% endblock %}

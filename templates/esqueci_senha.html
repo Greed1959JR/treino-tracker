@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Recuperar senha · Treino Tracker{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+    <div class="tt-card p-3 p-sm-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="fw-semibold" style="font-size: 18px;">Recuperar senha</div>
+        <span class="tt-pill">segurança</span>
+      </div>
+
+      <p class="text-muted mb-3">
+        Informe seu <b>nome de usuário</b> e o <b>email de recuperação</b> cadastrado.
+        <br>
+        <span class="small">⚠️ O email pode cair em <b>Spam</b> ou <b>Promoções</b>.</span>
+      </p>
+
+      <form method="post" action="{{ url_for('esqueci_senha') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+        <div class="mb-3">
+          <label class="form-label">Nome de usuário</label>
+          <input type="text" name="nome" class="form-control" placeholder="Seu nome de usuário" autocomplete="username" required>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Email de recuperação</label>
+          <input type="email" name="email_recuperacao" class="form-control" placeholder="seuemail@exemplo.com" autocomplete="email" required>
+        </div>
+
+        <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press">Enviar email</button>
+      </form>
+
+      <div class="mt-3 text-center">
+        <a class="text-decoration-none fw-semibold" href="{{ url_for('login') }}">Voltar para login</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

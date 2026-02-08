@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Adicionar exercícios · Treino Tracker{% endblock %}
+
+
+{% block topbar_title %}Adicionar{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0 fw-semibold">Adicionar exercícios</h3>
+    <small class="text-muted">Toque nos cards para selecionar</small>
+  </div>
+  <a href="{{ url_for('editar_treino', id=treino.id) }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
+</div>
+
+<!-- Filtro por grupo (opcional) -->
+<div class="card border-0 shadow-sm p-3 mb-3">
+  <form method="GET" action="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="row g-2 align-items-end">
+    <div class="col-12 col-md-8">
+      <label class="form-label mb-1">Filtrar por grupo</label>
+      <select name="grupo" class="form-select">
+        <option value="">Todos</option>
+        {% for g in grupos %}
+          <option value="{{ g }}" {% if grupo_atual == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-4">
+      <button class="btn btn-outline-purple w-100" type="submit">Filtrar</button>
+    </div>
+  </form>
+</div>
+
+<form method="POST" action="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+  <div class="row g-3">
+    {% for ex in exercicios %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <!-- IMPORTANTE: name="exercicios" (igual ao app.py) -->
+        <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
+        <label class="tt-ex-card" for="ex_{{ ex.id }}">
+          <div class="tt-media">
+            {% if ex.gif %}
+              {% if ex.gif.startswith('http://') or ex.gif.startswith('https://') %}
+                <img src="{{ ex.gif }}" class="tt-img" alt="{{ ex.nome }}">
+              {% else %}
+                <img src="{{ url_for('static', filename=ex.gif.replace('static/', '')) }}" class="tt-img" alt="{{ ex.nome }}">
+              {% endif %}
+            {% else %}
+              <div class="tt-empty">Sem mídia</div>
+            {% endif %}
+          </div>
+
+          <div class="p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="fw-semibold">{{ ex.nome }}</div>
+                <div class="text-muted small">{{ ex.grupo or '' }}</div>
+              </div>
+              <span class="tt-mark">✓</span>
+            </div>
+          </div>
+        </label>
+      </div>
+    {% endfor %}
+  </div>
+
+  <button class="btn btn-purple w-100 mt-4" type="submit">Adicionar selecionados</button>
+</form>
+
+<style>
+  .tt-check{
+    position:absolute;
+    opacity:0;
+    pointer-events:none;
+  }
+
+  .tt-ex-card{
+    width:100%;
+    border-radius:16px;
+    border: 1px solid rgba(0,0,0,.10);
+    background:#fff;
+    overflow:hidden;
+    box-shadow: 0 14px 26px rgba(0,0,0,.06);
+    cursor:pointer;
+    user-select:none;
+    display:block;
+    transition: transform .08s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .tt-ex-card:active{ transform: scale(.985); }
+
+  .tt-media{
+    height: 180px;
+    background:#f3f4f6;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .tt-img{
+    width:100%;
+    height:100%;
+    object-fit: contain;
+    padding: 10px;
+  }
+  .tt-empty{ color:#6b7280; font-weight:700; }
+
+  .tt-mark{
+    width:26px;
+    height:26px;
+    border-radius:999px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:900;
+    background: rgba(111,66,193,.12);
+    color:#6f42c1;
+    opacity:0;
+    transform: scale(.9);
+    transition: opacity .12s ease, transform .12s ease;
+  }
+
+  .tt-check:checked + .tt-ex-card{
+    border-color: #6f42c1;
+    box-shadow: 0 18px 35px rgba(111,66,193,.20);
+    background: linear-gradient(0deg, rgba(111,66,193,.06), rgba(111,66,193,.06)), #fff;
+  }
+  .tt-check:checked + .tt-ex-card .tt-mark{
+    opacity:1;
+    transform: scale(1);
+  }
+</style>
+{% endblock %}

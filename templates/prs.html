@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}PRs · Treino Tracker{% endblock %}
+{% block topbar_title %}PRs{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">🏆 PRs</h1>
+    <div class="tt-subtle">Seus recordes por exercício (carga, reps e volume).</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+<div class="tt-search">
+  <span class="tt-search-icon" aria-hidden="true">🔎</span>
+  <input id="ttSearchPR" class="tt-search-input" type="search" placeholder="Buscar exercício..." autocomplete="off">
+</div>
+
+<div class="tt-card p-3">
+  {% if prs %}
+    <ul class="tt-list" id="ttPRList">
+      {% for r in prs %}
+        <li class="tt-card tt-press" data-search="{{ (r.nome ~ ' ' ~ (r.grupo or ''))|lower }}">
+          <div class="p-2">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+              <div>
+                <div class="tt-treino-title">{{ r.nome }}</div>
+                <div class="tt-treino-meta">{{ r.grupo or '-' }}</div>
+              </div>
+
+              <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('analytics_exercicio', exercicio_id=r.exercicio_id) }}">
+                Ver gráfico
+              </a>
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap mt-2">
+              {% if r.max_carga is not none %}
+                <span class="tt-pill">🔥 {{ '%.1f'|format(r.max_carga) }} kg</span>
+              {% endif %}
+              {% if r.max_reps is not none %}
+                <span class="tt-pill">🔁 {{ r.max_reps }} reps</span>
+              {% endif %}
+              {% if r.max_volume is not none %}
+                <span class="tt-pill">📦 {{ '%.1f'|format(r.max_volume) }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="text-muted">Sem dados ainda. Finalize alguns treinos para gerar seus PRs.</div>
+  {% endif %}
+</div>
+
+<script>
+(function(){
+  const input = document.getElementById('ttSearchPR');
+  const list = document.getElementById('ttPRList');
+  if(!input || !list) return;
+  input.addEventListener('input', () => {
+    const q = (input.value || '').trim().toLowerCase();
+    [...list.querySelectorAll('li')].forEach(li => {
+      const hay = li.getAttribute('data-search') || '';
+      li.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+  });
+})();
+</script>
+{% endblock %}

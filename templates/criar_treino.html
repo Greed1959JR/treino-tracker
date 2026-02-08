@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Criar treino · Treino Tracker{% endblock %}
+{% block topbar_title %}Criar treino{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Criar treino de {{ grupo }}</h1>
+    <div class="tt-subtle">Escolha os exercícios e personalize carga/comentário (opcional).</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('grupos') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('criar_treino_manual') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div class="tt-card p-3 mb-3">
+    <label for="nome_treino" class="form-label fw-semibold mb-1">Nome do treino</label>
+    <input type="text" name="nome_treino" id="nome_treino" class="form-control" placeholder="Ex: Push A, Pernas, Upper..." required>
+  </div>
+
+  <div class="tt-search">
+    <span class="tt-search-icon" aria-hidden="true">🔎</span>
+    <input id="ttSearchPick" class="tt-search-input" type="search" placeholder="Buscar exercício..." autocomplete="off">
+  </div>
+
+  <div class="row g-3" id="ttPickGrid">
+    {% for e in exs %}
+      <div class="col-12 col-sm-6 col-lg-4 tt-pick-item" data-search="{{ (e.nome)|lower }}">
+        <div class="tt-card tt-press overflow-hidden">
+          <div style="height: 160px; overflow: hidden;">
+            <img src="{{ e.gif }}" alt="{{ e.nome }}" style="width:100%; height:160px; object-fit:cover;">
+          </div>
+
+          <div class="p-3">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+              <div class="fw-semibold">{{ e.nome }}</div>
+              <div class="form-check m-0">
+                <input class="form-check-input tt-pick-check" type="checkbox" name="exercicios" value="{{ e.id }}" id="ex_{{ e.id }}">
+              </div>
+            </div>
+
+            <label class="tt-subtle mt-1 d-block" for="ex_{{ e.id }}">Adicionar ao treino</label>
+
+            <div class="tt-pick-extra mt-3" style="display:none;">
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label">Carga (kg)</label>
+                  <input type="text" name="carga_{{ e.id }}" id="carga_{{ e.id }}" class="form-control" placeholder="Opcional">
+                </div>
+                <div class="col-6">
+                  <label class="form-label">Comentário</label>
+                  <input type="text" name="comentario_{{ e.id }}" id="comentario_{{ e.id }}" class="form-control" placeholder="Opcional">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="tt-card p-3 mt-3">
+    <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press">Salvar treino</button>
+  </div>
+</form>
+
+<script>
+(function(){
+  // busca
+  const input = document.getElementById('ttSearchPick');
+  const items = document.querySelectorAll('.tt-pick-item');
+  if(input){
+    input.addEventListener('input', () => {
+      const q = (input.value || '').trim().toLowerCase();
+      items.forEach(it => {
+        const hay = it.getAttribute('data-search') || '';
+        it.style.display = (!q || hay.includes(q)) ? '' : 'none';
+      });
+    });
+  }
+
+  // mostrar extras quando marcar
+  document.querySelectorAll('.tt-pick-check').forEach(chk => {
+    const wrap = chk.closest('.tt-card');
+    const extra = wrap ? wrap.querySelector('.tt-pick-extra') : null;
+    const sync = () => { if(extra) extra.style.display = chk.checked ? '' : 'none'; };
+    chk.addEventListener('change', sync);
+    sync();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Criar treino · Treino Tracker{% endblock %}
+{% block topbar_title %}Criar treino{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Criar treino</h1>
+    <div class="tt-subtle">Escolha como você quer montar sua ficha.</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('ver_treinos') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-md-6">
+    <div class="tt-card p-3 tt-press">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="fw-semibold">Com ajuda da IA</div>
+        <span class="tt-pill">Personal IA</span>
+      </div>
+      <div class="tt-subtle mb-3">Responda por etapas (pode marcar “Não sei”) e eu gero seus treinos usando apenas exercícios do app.</div>
+      <a class="tt-btn tt-btn-primary tt-btn-block tt-press" href="{{ url_for('ia_treinos') }}">Quero ajuda da IA</a>
+    </div>
+  </div>
+
+  <div class="col-12 col-md-6">
+    <div class="tt-card p-3 tt-press">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="fw-semibold">Por conta própria</div>
+        <span class="tt-pill">manual</span>
+      </div>
+      <div class="tt-subtle mb-3">Escolha exercícios e monte o treino do seu jeito, com total controle.</div>
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press" href="{{ url_for('criar_treino_manual') }}">Criar manualmente</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

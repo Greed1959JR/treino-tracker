@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Criar treino · Treino Tracker{% endblock %}
+{% block topbar_title %}Criar treino{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Criar treino por grupos</h1>
+    <div class="tt-subtle">Selecione os exercícios dos grupos escolhidos e personalize séries/reps.</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('grupos') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+  </div>
+</div>
+
+{% if grupos and grupos|length > 0 %}
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    {% for g in grupos %}
+      <span class="tt-pill"># {{ g }}</span>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<form method="POST" action="{{ url_for('criar_treino_grupos') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div class="tt-card p-3 mb-3">
+    <label class="form-label fw-semibold mb-1">Nome do treino</label>
+    <input class="form-control" name="nome_treino" placeholder="Ex: Sexta — Full body" required>
+  </div>
+
+  <div class="tt-search">
+    <span class="tt-search-icon" aria-hidden="true">🔎</span>
+    <input id="ttSearchCriarGrupos" class="tt-search-input" type="search" placeholder="Buscar exercício..." autocomplete="off">
+  </div>
+
+  <div class="row g-3" id="ttCriarGruposGrid">
+    {% for ex in exercicios %}
+      <div class="col-12 col-md-6 col-lg-4 tt-cg-item" data-search="{{ (ex.nome ~ ' ' ~ (ex.grupo or ''))|lower }}">
+
+        <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
+
+        <label class="tt-ex-card tt-press" for="ex_{{ ex.id }}">
+          <div class="tt-media">
+            {% if ex.gif %}
+              {% if ex.gif.startswith('http://') or ex.gif.startswith('https://') %}
+                <img src="{{ ex.gif }}" class="tt-img" alt="{{ ex.nome }}">
+              {% else %}
+                <img src="{{ url_for('static', filename=ex.gif.replace('static/', '')) }}" class="tt-img" alt="{{ ex.nome }}">
+              {% endif %}
+            {% else %}
+              <div class="tt-empty">Sem mídia</div>
+            {% endif %}
+          </div>
+
+          <div class="p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="fw-semibold">{{ ex.nome }}</div>
+                <div class="tt-subtle">{{ ex.grupo or '' }}</div>
+              </div>
+              <span class="tt-mark">✓</span>
+            </div>
+          </div>
+        </label>
+
+        <div class="tt-details">
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="form-label small mb-1">Carga</label>
+              <input class="form-control form-control-sm" name="carga_{{ ex.id }}" placeholder="Ex: 20">
+            </div>
+
+            <div class="col-4">
+              <label class="form-label small mb-1">Séries</label>
+              <input class="form-control form-control-sm" type="number" name="series_{{ ex.id }}" placeholder="Ex: 3" min="1">
+            </div>
+
+            <div class="col-4">
+              <label class="form-label small mb-1">Reps</label>
+              <input class="form-control form-control-sm" type="number" name="reps_{{ ex.id }}" placeholder="Ex: 12" min="1">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small mb-1">Comentário</label>
+              <input class="form-control form-control-sm" name="comentario_{{ ex.id }}" placeholder="Opcional">
+            </div>
+          </div>
+        </div>
+
+      </div>
+    {% else %}
+      <div class="col-12">
+        <div class="text-muted text-center py-4">Nenhum exercício encontrado para esses grupos.</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="tt-card p-3 mt-3">
+    <button class="tt-btn tt-btn-primary tt-btn-block tt-press" type="submit">Criar treino</button>
+  </div>
+</form>
+
+<script>
+(function(){
+  const input = document.getElementById('ttSearchCriarGrupos');
+  const grid = document.getElementById('ttCriarGruposGrid');
+  if(!input || !grid) return;
+  input.addEventListener('input', () => {
+    const q = (input.value || '').trim().toLowerCase();
+    [...grid.querySelectorAll('.tt-cg-item')].forEach(it => {
+      const hay = it.getAttribute('data-search') || '';
+      it.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Exercícios · {{ grupo }} · Treino Tracker{% endblock %}
+{% block topbar_title %}Exercícios{% endblock %}
+
+{% macro gif_src(g) -%}
+  {%- if not g -%}
+    {{ url_for('static', filename='img/logo_tt_nav.png') }}
+  {%- elif g.startswith('http') or g.startswith('/') -%}
+    {{ g }}
+  {%- else -%}
+    {{ url_for('static', filename='gifs/' ~ g) }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="tt-page">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="tt-h1">{{ grupo|capitalize }}</h1>
+      <div class="tt-subtle">Explore a biblioteca e toque para ver detalhes.</div>
+    </div>
+    <a class="tt-btn tt-btn-ghost" href="{{ url_for('grupos') }}">← Grupos</a>
+  </div>
+
+  <div class="tt-card p-3 mb-3">
+    <div class="tt-search">
+      <span class="tt-search-icon" aria-hidden="true">
+        <svg class="tt-icon" viewBox="0 0 24 24"><path d="M10 18a8 8 0 1 1 5.3-14 8 8 0 0 1-5.3 14Zm10.7 2.3-4.2-4.2a10 10 0 1 0-1.4 1.4l4.2 4.2a1 1 0 0 0 1.4-1.4Z"/></svg>
+      </span>
+      <input class="tt-search-input" type="search" placeholder="Buscar exercício…" data-tt-search data-tt-target="#ttExList" aria-label="Buscar exercício">
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <span class="tt-pill">{{ (exs|length) if exs else 0 }} exercícios</span>
+      <a class="tt-pill" href="{{ url_for('criar_treino') }}">Criar treino</a>
+    </div>
+  </div>
+
+  {% if not exs %}
+    <div class="tt-card p-4">
+      <div class="tt-empty">
+        <div class="tt-empty-icon" aria-hidden="true">🏋️</div>
+        <div class="tt-empty-title">Sem exercícios</div>
+        <div class="tt-empty-sub">Ainda não existem exercícios cadastrados para este grupo.</div>
+      </div>
+    </div>
+  {% else %}
+    <div class="tt-list" id="ttExList" data-tt-list>
+      {% for ex in exs %}
+        <a class="tt-card p-3 tt-press tt-ex-link" data-tt-item data-tt-name="{{ ex.nome }}" href="{{ url_for('exercicio_detalhe', id=ex.id) }}">
+          <div class="tt-ex-thumb">
+            <img src="{{ gif_src(ex.gif) }}" alt="{{ ex.nome }}" loading="lazy">
+          </div>
+          <div class="tt-ex-body">
+            <div class="tt-ex-name">{{ ex.nome }}</div>
+            <div class="tt-ex-meta">
+              {% if ex.carga %}<span class="tt-pill">{{ ex.carga }}</span>{% endif %}
+              {% if ex.repeticoes %}<span class="tt-pill">{{ ex.repeticoes }} reps</span>{% endif %}
+            </div>
+            {% if ex.comentario %}
+              <div class="tt-ex-note">{{ ex.comentario }}</div>
+            {% endif %}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

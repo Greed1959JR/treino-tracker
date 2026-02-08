@@ -1,0 +1,34 @@
+{% if notifs and notifs|length > 0 %}
+  {% for n in notifs %}
+    <div class="tt-notif-item" data-notif-id="{{ n.id }}">
+      <div class="tt-notif-h">{{ n.title }}</div>
+      <p class="tt-notif-p">{{ n.body }}</p>
+
+      {% if n.actions %}
+        <div class="tt-notif-actions">
+          {% for a in n.actions %}
+            {% if a.type == 'link' %}
+              <a class="btn btn-sm btn-light" href="{{ a.action }}" style="text-decoration:none; border-radius:10px; padding:8px 10px; font-weight:700;">
+                {{ a.label }}
+              </a>
+            {% else %}
+              <button type="button"
+                      class="{{ 'primary' if a.primary else '' }}"
+                      data-notif-action="{{ a.action }}"
+                      data-notif-payload='{{ a.payload|tojson }}'>
+                {{ a.label }}
+              </button>
+            {% endif %}
+          {% endfor %}
+          <button type="button" data-notif-dismiss="1">Dispensar</button>
+        </div>
+      {% else %}
+        <div class="tt-notif-actions">
+          <button type="button" data-notif-dismiss="1">Dispensar</button>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="tt-notif-empty">Sem notificações no momento.</div>
+{% endif %}

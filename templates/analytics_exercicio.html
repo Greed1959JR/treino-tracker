@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ exercicio.nome }} · Gráficos · Treino Tracker{% endblock %}
+{% block topbar_title %}{{ exercicio.nome }}{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">{{ exercicio.nome }}</h1>
+    {% if exercicio.grupo %}
+      <div class="tt-subtle">{{ exercicio.grupo }}</div>
+    {% endif %}
+  </div>
+  <div class="tt-page-actions">
+    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('analytics') }}">← Voltar</a>
+  </div>
+</div>
+
+{% if exercicio.gif %}
+  <div class="tt-card p-3 mb-3 text-center">
+    <img src="{{ exercicio.gif }}" alt="{{ exercicio.nome }}" style="max-width: 380px; width: 100%; height: auto; border-radius: 14px;">
+  </div>
+{% endif %}
+
+<div class="tt-card p-3">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+    <div class="fw-semibold">Evolução de carga (kg)</div>
+    <span class="tt-pill">Linha do tempo</span>
+  </div>
+
+  <div class="tt-card p-2" style="background: transparent; border: 0; box-shadow: none;">
+    <canvas id="chartCarga"></canvas>
+    {% if not has_carga %}
+      <div class="text-muted mt-2">Sem dados de carga ainda. Preencha a carga em pelo menos 1 treino.</div>
+    {% endif %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const labels = {{ labels|tojson }};
+  const cargas = {{ cargas|tojson }};
+
+  const ctxCarga = document.getElementById("chartCarga");
+  if (ctxCarga && cargas.length > 0) {
+    new Chart(ctxCarga, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Carga (kg)",
+          data: cargas,
+          tension: 0.25
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: { duration: 900, easing: "easeOutQuart" },
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" } },
+        elements: { point: { radius: 2, hoverRadius: 4 }, line: { borderWidth: 2 } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+</script>
+{% endblock %}
