@@ -174,17 +174,10 @@
 </div>
 
 <script>
-/* ========= Treino Sessão UI (robusto) ========= */
-(function () {
-  const CSRF = window.CSRF_TOKEN || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || "";
-
-  // ---------- helpers ----------
-  function $(sel, root=document){ return root.querySelector(sel); }
-  function $all(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
-
-  function toast(msg, isError=false){
-    let el = $('.tt-toast');
-    if (!el){
+  // Toast simples (bonitinho e rápido)
+  function ttToast(msg, isError=false) {
+    let el = document.querySelector('.tt-toast');
+    if (!el) {
       el = document.createElement('div');
       el.className = 'tt-toast';
       document.body.appendChild(el);
@@ -192,264 +185,457 @@
     el.textContent = msg;
     el.style.background = isError ? 'rgba(160,20,20,.92)' : 'rgba(20,20,20,.92)';
     el.classList.add('show');
-    setTimeout(()=> el.classList.remove('show'), 1400);
+    setTimeout(() => el.classList.remove('show'), 1400);
   }
 
-  function haptic(ms=16){ try{ if (navigator.vibrate) navigator.vibrate(ms); } catch {} }
-  function pop(el){
+
+  // Feedback "app-like"
+  function ttHaptic(ms=18){
+    try{ if (navigator.vibrate) navigator.vibrate(ms); }catch(_){}
+  }
+  function ttPop(el){
     if (!el) return;
-    el.classList.remove('tt-pop'); void el.offsetWidth; el.classList.add('tt-pop');
+    el.classList.remove('tt-pop');
+    // força reflow
+    void el.offsetWidth;
+    el.classList.add('tt-pop');
     setTimeout(()=> el.classList.remove('tt-pop'), 220);
   }
 
-  // ---------- DOM ----------
-  const grid = $('#ttCardsGrid');
-  const cards = () => $all('[data-sxe]', grid || document);
-  const focusToggle = $('#ttFocusToggle');
-  const focusHud = $('#ttFocusHud');
-  const focusExit = $('#ttFocusExit');
-  const btnPrev = $('#ttPrev');
-  const btnNext = $('#ttNext');
-  const hudTimer = $('#ttHudTimer');
-  const focusPosEl = $('#ttFocusPos');
-  const focusTotalEl = $('#ttFocusTotal');
-  const focusDoneEl = $('#ttFocusDone');
 
-  const progBar = $('#tt-progress-bar');
-  const progText = $('#tt-progress-text');
-
-  const fab = $('#ttTimerFab');
-  const panel = $('#ttTimerPanel');
-  const backdrop = $('#ttTimerBackdrop');
-  const closeBtn = $('#ttTimerClose');
-
-  // ---------- progress ----------
-  function getDoneCount(){
-    return cards().filter(c => (c.dataset.concluido === '1') || c.classList.contains('tt-done')).length;
-  }
-  function updateProgress(){
-    const total = Math.max(1, cards().length);
-    const done = getDoneCount();
-    if (progBar){
-      const pct = Math.round((done/total)*100);
-      progBar.style.width = `${pct}%`;
-      progBar.setAttribute('aria-valuenow', String(pct));
+  // Intercepta finalizar para mostrar celebração (sem atrapalhar o POST)
+  document.addEventListener('submit', (e)=>{
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement)) return;
+    if (!f.getAttribute('action') || !f.getAttribute('action').includes('finalizar')) return;
+    // se ainda não concluiu tudo, deixa seguir normal
+    if (!ttAllExercisesDone()) return;
+    // evita múltiplos
+    if (f.dataset.ttSubmitting === "1") return;
+    e.preventDefault();
+    f.dataset.ttSubmitting = "1";
+    try{
+      if (window.ttCelebrate) {
+        window.ttCelebrate("Treino finalizado! Salvando seu resumo…", { autoCloseMs: 900, onClose: ()=> f.submit() });
+      } else {
+        ttToast("🏁 Finalizando…");
+        setTimeout(()=> f.submit(), 600);
+      }
+    } catch(_){
+      setTimeout(()=> f.submit(), 0);
     }
-    if (progText){
-      progText.textContent = `${done}/${total} concluídos`;
-    }
-    if (focusTotalEl) focusTotalEl.textContent = String(total);
-    if (focusDoneEl) focusDoneEl.textContent = String(done);
-  }
+  });
 
-  // ---------- advanced toggle ----------
+
+  // Toggle dos "Detalhes" (carga/reps/notas) por exercício
   document.addEventListener('click', (e)=>{
     const t = e.target.closest('.tt-advanced-toggle');
     if (!t) return;
     const wrap = t.closest('.tt-advanced');
     const body = wrap?.querySelector('.tt-advanced-body');
     if (!body) return;
-    const open = body.hasAttribute('hidden');
-    if (open){
-      body.removeAttribute('hidden');
-      t.setAttribute('aria-expanded','true');
-    } else {
+    const isOpen = !body.hasAttribute('hidden');
+    if (isOpen){
       body.setAttribute('hidden','');
       t.setAttribute('aria-expanded','false');
+    } else {
+      body.removeAttribute('hidden');
+      t.setAttribute('aria-expanded','true');
+      ttHaptic(12);
     }
   });
 
-  // ---------- quick stats (focus badges) ----------
-  function updateQuickStats(card){
-    if (!card) return;
-    const val = (sel) => (card.querySelector(sel)?.value || '').trim();
-    const set = (sel, v) => { const el = card.querySelector(sel); if (el) el.textContent = v || '—'; };
+  // =========================
+  // PROGRESSO
+  // =========================
+  function ttAtualizarProgresso() {
+    const cards = document.querySelectorAll('[data-sxe]');
+    const total = cards.length;
+    const feitos = document.querySelectorAll('[data-sxe][data-concluido="1"]').length;
 
-    set('.ttqs-carga', val('[data-field="carga"]'));
-    set('.ttqs-series', val('[data-field="series"]'));
-    set('.ttqs-reps',  val('[data-field="repeticoes"]'));
+    const txt = document.getElementById('tt-progress-text');
+    const bar = document.getElementById('tt-progress-bar');
 
-    const com = val('[data-field="comentario"]');
-    const wrap = card.querySelector('.ttqs-coment-wrap');
-    const el = card.querySelector('.ttqs-coment');
-    if (wrap) wrap.style.display = com ? '' : 'none';
-    if (el) el.textContent = com || '';
+    if (txt) txt.textContent = `${feitos} / ${total}`;
+
+    const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
+    if (bar) bar.style.width = `${pct}%`;
   }
-  function syncAllQuickStats(){ cards().forEach(updateQuickStats); }
 
-  // ---------- autosave (carga/series/reps/comentario) ----------
-  const AUTOSAVE_DEBOUNCE = 550;
-  const autosaveTimers = {};
-  function cardPayload(card){
-    const get = (f) => (card.querySelector(`[data-field="${f}"]`)?.value || '').trim();
-    const carga = get('carga');
-    const series = get('series');
-    const repeticoes = get('repeticoes');
-    const comentario = get('comentario');
+  // roda ao carregar e após pequenos delays (mobile pode renderizar depois)
+  document.addEventListener('DOMContentLoaded', () => {
+    try{ ttAtualizarProgresso(); }catch(e){}
+    setTimeout(() => { try{ ttAtualizarProgresso(); }catch(e){} }, 200);
+    setTimeout(() => { try{ ttAtualizarProgresso(); }catch(e){} }, 900);
+
+    const grid = document.getElementById('ttCardsGrid');
+    if (grid && window.MutationObserver){
+      const obs = new MutationObserver(() => { try{ ttAtualizarProgresso(); }catch(e){} });
+      obs.observe(grid, { attributes:true, subtree:true, attributeFilter:['data-concluido','class'] });
+    }
+  });
+
+  function ttAllExercisesDone(){
+    const cards = document.querySelectorAll('[data-sxe]');
+    if (!cards.length) return false;
+    return Array.from(cards).every(c => c.dataset.concluido === '1');
+  }
+
+  function ttMaybeCelebrate(){
+    if (!ttAllExercisesDone()) return;
+    if (window.__ttCelebratedAll) return;
+    window.__ttCelebratedAll = true;
+    try{
+      if (window.ttCelebrate) {
+        window.ttCelebrate("Você concluiu todos os exercícios! Finalize o treino para salvar seu resumo.");
+      } else {
+        ttToast("🎉 Todos os exercícios concluídos! Finalize o treino.");
+      }
+    } catch(_){}
+  }
+
+
+  // =========================
+  // SALVAR/REMOVER (AJAX)
+  // =========================
+  async function salvarCard(card) {
+    const sxe = card.dataset.sxe;
+    const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
+    const series = (card.querySelector('[data-field="series"]').value || '').trim();
+    const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
+    const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
+
+    const btn = card.querySelector('.tt-save');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Salvando...";
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
+        credentials: "same-origin",
+        body: JSON.stringify({ carga, series, repeticoes, comentario })
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao salvar", true);
+      } else {
+        ttToast("✅ Salvo!");
+      }
+    } catch (e) {
+      console.error(e);
+      ttToast("Erro ao salvar", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  async function removerCard(card) {
+    const sxe = card.dataset.sxe;
+    if (!confirm("Remover este exercício da sessão?")) return;
+
+    const btn = card.querySelector('.tt-remove');
+    const old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Removendo...";
+
+    try {
+      const resp = await fetch(`/sessao_exercicio/${sxe}/remover`, {
+        method: "POST",
+        headers: {"X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
+        credentials: "same-origin"
+      });
+
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) {
+        console.error(data);
+        ttToast("Erro ao remover", true);
+        btn.disabled = false;
+        btn.textContent = old;
+        return;
+      }
+
+      card.remove();
+      ttToast("🗑 Removido");
+      ttAtualizarProgresso();
+    } catch (e) {
+      console.error(e);
+      ttToast("Erro ao remover", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const save = e.target.closest(".tt-save");
+    if (save) return salvarCard(save.closest("[data-sxe]"));
+
+    const rem = e.target.closest(".tt-remove");
+    if (rem) return removerCard(rem.closest("[data-sxe]"));
+  });
+
+  // =========================
+  // AUTO-SALVAR SILENCIOSO (debounce + offline)
+  // - Salva automaticamente ao digitar/sair do input (carga/séries/reps)
+  // - Debounce 500ms
+  // - Se estiver offline, guarda no localStorage e reenvia quando voltar
+  // =========================
+  const TT_AUTOSAVE_DEBOUNCE = 500;
+  const ttAutosaveTimers = {};
+
+  function ttGetCardPayload(card) {
+    const carga = (card.querySelector('[data-field="carga"]').value || '').trim();
+    const series = (card.querySelector('[data-field="series"]').value || '').trim();
+    const repeticoes = (card.querySelector('[data-field="repeticoes"]').value || '').trim();
+    // Inclui comentário pra não zerar no backend
+    const comentario = (card.querySelector('[data-field="comentario"]').value || '').trim();
     return { carga, series, repeticoes, comentario };
   }
-  async function flushAutosave(sxe){
-    const key = `tt_pending_${sxe}`;
+
+  // =========================
+  // VISUALIZAÇÃO NO MODO FOCO (badges)
+  // - mantém Carga/Séries/Reps visíveis no foco, mesmo com inputs escondidos
+  // =========================
+  function ttUpdateQuickStats(card){
+    if (!card) return;
+    const carga = (card.querySelector('[data-field="carga"]')?.value || '').trim();
+    const series = (card.querySelector('[data-field="series"]')?.value || '').trim();
+    const reps  = (card.querySelector('[data-field="repeticoes"]')?.value || '').trim();
+    const com   = (card.querySelector('[data-field="comentario"]')?.value || '').trim();
+
+    const set = (sel, val) => {
+      const el = card.querySelector(sel);
+      if (el) el.textContent = val || '—';
+    };
+
+    set('.ttqs-carga', carga);
+    set('.ttqs-series', series);
+    set('.ttqs-reps', reps);
+
+    const comEl = card.querySelector('.ttqs-coment');
+    const comWrap = card.querySelector('.ttqs-coment-wrap');
+    if (comWrap) comWrap.style.display = com ? '' : 'none';
+    if (comEl) comEl.textContent = com || '';
+  }
+
+  function ttSyncAllQuickStats(){
+    document.querySelectorAll('[data-sxe]').forEach((card)=> ttUpdateQuickStats(card));
+  }
+
+  function ttAutosaveKey(sxe) {
+    return `tt_pending_${sxe}`;
+  }
+
+  function ttMarkDirty(card, dirty) {
+    card.classList.toggle('tt-dirty', !!dirty);
+  }
+
+  async function ttFlushAutosave(sxe) {
+    const key = ttAutosaveKey(sxe);
     const raw = localStorage.getItem(key);
     if (!raw) return;
 
-    try{
+    try {
       const resp = await fetch(`/sessao_exercicio/${sxe}/atualizar`, {
         method: "POST",
-        headers: {
-          "Content-Type":"application/json",
-          "X-Requested-With":"XMLHttpRequest",
-          "X-CSRF-Token": CSRF
-        },
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
         credentials: "same-origin",
         body: raw
       });
+
       const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) return;
+      if (!resp.ok || !data.ok) return; // silencioso
+
       localStorage.removeItem(key);
-      const card = $(`[data-sxe="${sxe}"]`);
-      if (card) card.classList.remove('tt-dirty');
-    }catch{
-      // mantém pendente
+      const card = document.querySelector(`[data-sxe="${sxe}"]`);
+      if (card) ttMarkDirty(card, false);
+    } catch {
+      // offline/erro: mantém no localStorage
     }
   }
-  function scheduleAutosave(card){
+
+  function ttScheduleAutosave(card) {
     const sxe = card.dataset.sxe;
-    const payload = cardPayload(card);
-    localStorage.setItem(`tt_pending_${sxe}`, JSON.stringify(payload));
-    card.classList.add('tt-dirty');
+    const payload = ttGetCardPayload(card);
 
-    clearTimeout(autosaveTimers[sxe]);
-    autosaveTimers[sxe] = setTimeout(()=> flushAutosave(sxe), AUTOSAVE_DEBOUNCE);
+    // mantém os badges (modo foco) sincronizados enquanto você edita
+    try { ttUpdateQuickStats(card); } catch {}
+
+    localStorage.setItem(ttAutosaveKey(sxe), JSON.stringify(payload));
+    ttMarkDirty(card, true);
+
+    clearTimeout(ttAutosaveTimers[sxe]);
+    ttAutosaveTimers[sxe] = setTimeout(() => ttFlushAutosave(sxe), TT_AUTOSAVE_DEBOUNCE);
   }
-  function restoreAndFlushAll(){
-    for (let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
+
+  function ttRestoreAndFlushAllPending() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
       if (!k || !k.startsWith('tt_pending_')) continue;
-      const sxe = k.replace('tt_pending_','');
-      const card = $(`[data-sxe="${sxe}"]`);
-      if (card) card.classList.add('tt-dirty');
-      flushAutosave(sxe);
+      const sxe = k.replace('tt_pending_', '');
+      const card = document.querySelector(`[data-sxe="${sxe}"]`);
+      if (card) ttMarkDirty(card, true);
+      ttFlushAutosave(sxe);
     }
   }
 
-  // input listeners
-  function bindInputs(){
-    $all('[data-sxe] input[data-field]').forEach(inp=>{
-      const card = inp.closest('[data-sxe]');
-      if (!card) return;
-      inp.addEventListener('input', ()=>{ updateQuickStats(card); scheduleAutosave(card); });
-      inp.addEventListener('blur',  ()=>{ updateQuickStats(card); scheduleAutosave(card); });
+  // listeners: input + blur SOMENTE nos campos que você pediu
+  document.querySelectorAll('[data-sxe] input[data-field="carga"], [data-sxe] input[data-field="series"], [data-sxe] input[data-field="repeticoes"]').forEach((inp) => {
+    const card = inp.closest('[data-sxe]');
+    inp.addEventListener('input', () => { try { ttUpdateQuickStats(card); } catch {} ttScheduleAutosave(card); });
+    inp.addEventListener('blur', () => { try { ttUpdateQuickStats(card); } catch {} ttScheduleAutosave(card); });
 
-      if (inp.dataset.field === 'series'){
-        inp.addEventListener('input', ()=> {
-          // clamp done <= total
-          setSeriesDone(card, getSeriesDone(card));
-        });
-      }
-    });
-  }
+    // se o usuário mudar o total de séries, atualiza o widget (mantendo o done clampado)
+    if (inp.dataset.field === 'series') {
+      inp.addEventListener('input', () => {
+        try { setSeriesDone(card, getSeriesDone(card)); } catch {}
+      });
+    }
+  });
 
-  // ---------- timer ----------
+  window.addEventListener('online', ttRestoreAndFlushAllPending);
+  window.addEventListener('load', ttRestoreAndFlushAllPending);
+
+  // =========================
+  // TIMER (BEEP + VIBRA)
+  // =========================
   let timerSeconds = 90;
   let timerInterval = null;
-  const PRESET_KEY = "tt_timer_preset";
-  let timerPreset = (() => {
-    const v = parseInt(localStorage.getItem(PRESET_KEY) || "90", 10);
-    return Number.isFinite(v) && v>0 ? v : 90;
-  })();
 
-  let audioCtx = null;
-  function initAudio(){
-    try{
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
-    }catch{}
-  }
-  function beep(ms=350, freq=700, vol=0.25){
-    if (!audioCtx) return;
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type="sine"; o.frequency.value=freq; g.gain.value=vol;
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start();
-    setTimeout(()=>{ try{o.stop();}catch{} }, ms);
-  }
-  function alarm(){
-    initAudio();
-    if (audioCtx){
-      beep(); setTimeout(()=>beep(), 420); setTimeout(()=>beep(), 840);
+  // último preset escolhido (usado pelo botão "Série concluída")
+  const TIMER_PRESET_KEY = "tt_timer_preset";
+  const savedPreset = parseInt(localStorage.getItem(TIMER_PRESET_KEY) || "90", 10);
+  let timerPreset = Number.isFinite(savedPreset) && savedPreset > 0 ? savedPreset : 90;
+
+  let ttAudioCtx = null;
+
+  function ttInitAudio() {
+    try {
+      if (!ttAudioCtx) ttAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ttAudioCtx.state === "suspended") ttAudioCtx.resume().catch(()=>{});
+    } catch (e) {
+      console.log("AudioContext indisponível:", e);
     }
-    try{ if (navigator.vibrate) navigator.vibrate([200,120,200,120,200]); }catch{}
   }
+
+  function ttBeep(durationMs = 400, freq = 700, volume = 0.30) {
+    if (!ttAudioCtx) return;
+    const oscillator = ttAudioCtx.createOscillator();
+    const gainNode = ttAudioCtx.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = freq;
+    gainNode.gain.value = volume;
+
+    oscillator.connect(gainNode);
+    gainNode.connect(ttAudioCtx.destination);
+
+    oscillator.start();
+    setTimeout(() => {
+      try { oscillator.stop(); } catch {}
+    }, durationMs);
+  }
+
+  function tocarAlertaTimer() {
+    ttInitAudio();
+
+    if (ttAudioCtx) {
+      ttBeep(400, 700, 0.30);
+      setTimeout(() => ttBeep(400, 700, 0.30), 450);
+      setTimeout(() => ttBeep(400, 700, 0.30), 900);
+    }
+
+    if (navigator.vibrate) {
+      navigator.vibrate([200, 120, 200, 120, 200]);
+    }
+  }
+
   function fmt(s){
     const m = String(Math.floor(s/60)).padStart(2,'0');
     const r = String(s%60).padStart(2,'0');
     return `${m}:${r}`;
   }
   function renderTimer(){
-    const el = $('#timerView');
+    const el = document.getElementById("timerView");
     if (el) el.textContent = fmt(timerSeconds);
   }
-  function setTimer(s){ timerSeconds = Math.max(0, s|0); renderTimer(); }
+  function setTimer(s){ timerSeconds = s; renderTimer(); }
   function startTimer(){
-    initAudio();
+    ttInitAudio();
     if (timerInterval) return;
     timerInterval = setInterval(()=>{
-      timerSeconds = Math.max(0, timerSeconds-1);
+      timerSeconds--;
       renderTimer();
       if (timerSeconds <= 0){
-        clearInterval(timerInterval); timerInterval=null;
-        alarm();
-        toast("⏱️ Descanso acabou!");
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerSeconds = 0;
+        renderTimer();
+        tocarAlertaTimer();
+        ttToast("⏱️ Descanso acabou!");
       }
     }, 1000);
   }
-  function pauseTimer(){ if (timerInterval){ clearInterval(timerInterval); timerInterval=null; } }
-  function resetTimer(){ pauseTimer(); setTimer(timerPreset); }
+  function pauseTimer(){ clearInterval(timerInterval); timerInterval = null; }
+  function resetTimer(){ pauseTimer(); timerSeconds = 90; renderTimer(); }
+
   function choosePreset(s){
+    ttInitAudio();
     timerPreset = s;
-    localStorage.setItem(PRESET_KEY, String(s));
+    try { localStorage.setItem(TIMER_PRESET_KEY, String(s)); } catch {}
     setTimer(s);
   }
 
-  function openTimer(){
-    if (!panel || !backdrop) return;
-    panel.classList.add('open');
-    backdrop.classList.add('show');
-  }
-  function closeTimer(){
-    if (!panel || !backdrop) return;
-    panel.classList.remove('open');
-    backdrop.classList.remove('show');
-  }
+  document.getElementById("btn60").addEventListener("click", ()=> choosePreset(60));
+  document.getElementById("btn90").addEventListener("click", ()=> choosePreset(90));
+  document.getElementById("btn120").addEventListener("click", ()=> choosePreset(120));
+  document.getElementById("ttStart").addEventListener("click", startTimer);
+  document.getElementById("ttPause").addEventListener("click", pauseTimer);
+  document.getElementById("ttReset").addEventListener("click", resetTimer);
 
-  // bind timer controls
-  function bindTimer(){
-    const b60=$('#btn60'), b90=$('#btn90'), b120=$('#btn120');
-    const bStart=$('#ttStart'), bPause=$('#ttPause'), bReset=$('#ttReset');
-    if (b60) b60.addEventListener('click', ()=> choosePreset(60));
-    if (b90) b90.addEventListener('click', ()=> choosePreset(90));
-    if (b120) b120.addEventListener('click', ()=> choosePreset(120));
-    if (bStart) bStart.addEventListener('click', startTimer);
-    if (bPause) bPause.addEventListener('click', pauseTimer);
-    if (bReset) bReset.addEventListener('click', resetTimer);
+  // abrir/fechar painel
+  const fab = document.getElementById("ttTimerFab");
+  const panel = document.getElementById("ttTimerPanel");
+  const backdrop = document.getElementById("ttTimerBackdrop");
+  const closeBtn = document.getElementById("ttTimerClose");
 
-    if (fab) fab.addEventListener('click', ()=>{ haptic(); openTimer(); });
-    if (hudTimer) hudTimer.addEventListener('click', ()=>{ haptic(); openTimer(); });
-    if (backdrop) backdrop.addEventListener('click', closeTimer);
-    if (closeBtn) closeBtn.addEventListener('click', closeTimer);
+  let moved = false;
 
-    // prevent scroll issues while open
-    if (panel){
-      panel.addEventListener('touchmove', (e)=>{ if (e.cancelable) e.preventDefault(); }, {passive:false});
+  function openPanel(){ panel.classList.add("open"); backdrop.classList.add("show"); }
+  function closePanel(){ panel.classList.remove("open"); backdrop.classList.remove("show"); }
+
+  // =========================
+  // FIX MOBILE: evitar scroll da página ao interagir com o timer
+  // - no celular, tocar/arrastar no timer pode rolar a página e “bugar”
+  // - aqui bloqueamos o scroll somente na área do timer
+  // =========================
+  (function () {
+    function blockScroll(e) {
+      // Só bloqueia se o evento permitir (alguns browsers marcam como não-cancelável)
+      if (e && e.cancelable) e.preventDefault();
     }
 
-    // initial
-    setTimer(timerPreset);
-  }
+    // Enquanto o painel estiver aberto, evita scroll dentro dele
+    if (panel) {
+      panel.addEventListener('touchmove', blockScroll, { passive: false });
+    }
 
-  // ---------- series ----------
+    // Evita “puxar para atualizar”/scroll quando toca no backdrop
+    if (backdrop) {
+      backdrop.addEventListener('touchmove', blockScroll, { passive: false });
+    }
+  })();
+
+  // =========================
+  // SÉRIES: botão grande + descanso por série
+  // - conta séries feitas localmente (localStorage)
+  // - ao completar todas, conclui o exercício no banco
+  // =========================
   function seriesKey(sxe){ return `tt_series_done_${sxe}`; }
 
   function getTotalSeries(card){
@@ -470,219 +656,373 @@
     const sxe = card.dataset.sxe;
     const total = getTotalSeries(card);
     const v = Math.max(0, Math.min(total, done));
-    $all('.tt-series-done', card).forEach(el => el.textContent = String(v));
-    $all('.tt-series-total', card).forEach(el => el.textContent = String(total));
-    localStorage.setItem(seriesKey(sxe), String(v));
+    card.querySelectorAll('.tt-series-done').forEach(el => el.textContent = String(v));
+    card.querySelectorAll('.tt-series-total').forEach(el => el.textContent = String(total));
+    try { localStorage.setItem(seriesKey(sxe), String(v)); } catch {}
     card.dataset.seriesDone = String(v);
   }
 
   function syncSeriesUI(){
-    cards().forEach((card)=> setSeriesDone(card, getSeriesDone(card)));
+    document.querySelectorAll('[data-sxe]').forEach((card)=>{
+      setSeriesDone(card, getSeriesDone(card));
+    });
   }
 
-  async function concludeExercise(card, silent=false){
-    const sxe = card.dataset.sxe;
-    try{
-      const resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
-        method:"POST",
-        headers: {"X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": CSRF},
-        credentials:"same-origin"
-      });
-      const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok){
-        if (!silent) toast("Não consegui concluir. Tenta de novo.", true);
-        return false;
-      }
-      card.dataset.concluido = '1';
-      card.classList.add('tt-done');
-      const btn = $('.tt-concluir', card);
-      if (btn){ btn.textContent = '✅ Concluído'; btn.classList.add('disabled'); btn.setAttribute('aria-disabled','true'); }
-      updateProgress();
-      if (!silent) toast("Exercício concluído ✅");
-      return true;
-    }catch{
-      if (!silent) toast("Sem conexão pra concluir agora.", true);
-      return false;
+  // click: série concluída / desfazer
+  document.addEventListener('click', async (e)=>{
+    const doneBtn = e.target.closest('.tt-series-done-btn');
+    const undoBtn = e.target.closest('.tt-series-undo-btn');
+    if (!doneBtn && !undoBtn) return;
+
+    // micro-feedback
+    if (doneBtn){ ttHaptic(18); ttPop(doneBtn); }
+
+  
+
+    if (undoBtn){ ttHaptic(10); ttPop(undoBtn); }
+
+
+    const card = (doneBtn || undoBtn).closest('[data-sxe]');
+    if (!card) return;
+
+    // se o exercício já está concluído e clicou em "série concluída", ignora
+    if (doneBtn && card.dataset.concluido === '1') {
+      ttToast('Já concluído ✅');
+      return;
     }
+
+    const total = getTotalSeries(card);
+    let done = getSeriesDone(card);
+
+    if (doneBtn) {
+      if (done >= total) return;
+      done += 1;
+      setSeriesDone(card, done);
+
+      // feedback curtinho
+      ttInitAudio();
+      if (ttAudioCtx) ttBeep(120, 820, 0.14);
+      if (navigator.vibrate) navigator.vibrate([50]);
+
+      // descanso por série
+      setTimer(timerPreset);
+      openPanel();
+      startTimer();
+
+      // conclui automaticamente ao terminar todas as séries
+      if (done >= total) {
+        try {
+          await setConcluido(card, true);
+          ttToast('✅ Exercício concluído!');
+} catch (err) {
+          console.error(err);
+          ttToast('Concluído ✅ (sincronizando…)');
+        }
+      } else {
+        ttToast(`Série ${done}/${total}`);
+      }
+    } else {
+      // undo
+      if (done <= 0) return;
+      done -= 1;
+      setSeriesDone(card, done);
+      ttInitAudio();
+      if (ttAudioCtx) ttBeep(120, 520, 0.12);
+      if (navigator.vibrate) navigator.vibrate([30]);
+      // se estava concluído, volta pra pendente
+      if (card.dataset.concluido === '1') {
+        try { await setConcluido(card, false); } catch {}
+      }
+      ttToast(`↩️ Série ${done}/${total}`);
+    }
+  });
+
+  async function setConcluido(card, concluido){
+    const applyUI = (ok) => {
+      card.dataset.concluido = ok ? "1" : "0";
+      card.classList.toggle("tt-done", ok);
+      const btn = card.querySelector('.tt-concluir');
+      if (btn) btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
+      ttAtualizarProgresso();
+      try{ ttMaybeCelebrate(); }catch(_){ }
+      return ok;
+    };
+
+    const sxe = card.dataset.sxe;
+
+    let resp = null;
+    try {
+      resp = await fetch(`/sessao_exercicio/${sxe}/concluir`, {
+        method: "POST",
+        headers: {
+          "Content-Type":"application/json",
+          "X-Requested-With":"XMLHttpRequest",
+          "X-CSRF-Token": window.CSRF_TOKEN
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ concluido })
+      });
+    } catch (err) {
+      // Em celular/aba em background o fetch pode falhar mesmo com o servidor salvando.
+      // Não vamos mostrar "falha" se o usuário marcou como concluído.
+      console.warn("Fetch falhou ao concluir; mantendo UI como sucesso.", err);
+      return applyUI(!!concluido);
+    }
+
+    // Algumas rotas retornam 200 sem JSON (ou HTML). Isso NÃO deve virar erro no front.
+    let data = null;
+    try { data = await resp.clone().json(); } catch (_) { /* vazio/HTML */ }
+
+    // Se HTTP falhou ou JSON veio ok:false, não derrube a UI: apenas loga.
+    if (!resp.ok || (data && data.ok === false)) {
+      console.warn("Concluir retornou status não-ok; mantendo UI como sucesso:", resp.status);
+    }
+
+    const ok = (data && typeof data.concluido !== "undefined") ? !!data.concluido : !!concluido;
+    return applyUI(ok);
   }
 
-  // click handlers: series + conclude
-  function bindActions(){
-    document.addEventListener('click', async (e)=>{
-      const doneBtn = e.target.closest('.tt-series-done-btn');
-      const undoBtn = e.target.closest('.tt-series-undo-btn');
-      const concluirBtn = e.target.closest('.tt-concluir');
-      if (!doneBtn && !undoBtn && !concluirBtn) return;
+  fab.addEventListener("click", () => {
+    if (moved) { moved = false; return; }
+    ttInitAudio();
+    openPanel();
+  });
+  closeBtn.addEventListener("click", closePanel);
+  backdrop.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e)=> { if (e.key === "Escape") closePanel(); });
 
-      const card = (doneBtn || undoBtn || concluirBtn).closest('[data-sxe]');
-      if (!card) return;
+  // =========================
+  // CONCLUIR EXERCÍCIO (AJAX)
+  // =========================
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".tt-concluir");
+    if (!btn) return;
 
-      if (concluirBtn){
-        haptic(); pop(concluirBtn);
-        await concludeExercise(card);
+    const card = btn.closest("[data-sxe]");
+    const sxe = card.dataset.sxe;
+    const atual = card.dataset.concluido === "1";
+
+    btn.disabled = true;
+
+    try {
+      // Usa o helper robusto: trata 2xx como sucesso mesmo sem JSON e não gera "falha" falsa
+      await setConcluido(card, !atual);
+
+      const ok = card.dataset.concluido === "1";
+
+      // ao concluir pelo botão, sincroniza a contagem visual de séries
+      if (ok) {
+        setSeriesDone(card, getTotalSeries(card));
+        ttInitAudio();
+        if (ttAudioCtx) ttBeep(140, 820, 0.16);
+        if (navigator.vibrate) navigator.vibrate([50]);
+      } else {
+        setSeriesDone(card, 0);
+      }
+
+      ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
+} catch (err) {
+      console.error(err);
+      ttToast("Concluído ✅ (sincronizando…)");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // FAB draggable + salvar posição
+  (function () {
+    const saved = localStorage.getItem("tt_fab_pos");
+    if (saved) {
+      try {
+        const { x, y } = JSON.parse(saved);
+        fab.style.left = x + "px";
+        fab.style.top = y + "px";
+        fab.style.right = "auto";
+        fab.style.bottom = "auto";
+      } catch {}
+    }
+
+    let dragging = false, offsetX = 0, offsetY = 0;
+    let startX = 0, startY = 0;
+    let didMove = false;
+    const DRAG_THRESHOLD = 12; // px
+
+    function start(e) {
+      dragging = true;
+      moved = false;
+      didMove = false;
+
+      const rect = fab.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+
+      startX = p.clientX;
+      startY = p.clientY;
+
+      offsetX = p.clientX - rect.left;
+      offsetY = p.clientY - rect.top;
+
+      // NÃO dar preventDefault aqui — isso mata o click no mobile
+      fab.style.left = rect.left + "px";
+      fab.style.top = rect.top + "px";
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+      fab.style.position = "fixed";
+    }
+
+    function move(e) {
+      if (!dragging) return;
+
+      const p = e.touches ? e.touches[0] : e;
+      const dx = Math.abs(p.clientX - startX);
+      const dy = Math.abs(p.clientY - startY);
+
+      if (!didMove && (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD)) {
+        didMove = true;
+        moved = true;
+      }
+
+      // se ainda não virou drag, não move e não bloqueia scroll/click
+      if (!didMove) return;
+
+      // agora sim: arrastando de verdade (bloqueia scroll no mobile)
+      if (e && e.touches && e.cancelable) e.preventDefault();
+
+      const x = Math.min(window.innerWidth - 56, Math.max(0, p.clientX - offsetX));
+      const y = Math.min(window.innerHeight - 56, Math.max(0, p.clientY - offsetY));
+
+      fab.style.left = x + "px";
+      fab.style.top = y + "px";
+    }
+
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+
+      // TAP (sem arrastar): abre o painel do timer
+      if (!didMove) {
+        // bloqueia o handler de click para não duplicar
+        moved = true;
+        setTimeout(() => { moved = false; }, 80);
+        ttInitAudio();
+        openPanel();
         return;
       }
 
-      // ignore if already concluded
-      if (card.dataset.concluido === '1') { toast("Já concluído ✅"); return; }
+      // só salva posição se realmente arrastou
+      const rect = fab.getBoundingClientRect();
+      localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
+    }
+fab.addEventListener("mousedown", start);
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
 
-      if (doneBtn){ haptic(18); pop(doneBtn); }
-      if (undoBtn){ haptic(10); pop(undoBtn); }
+    // passive:false é necessário para permitir preventDefault no mobile
+    fab.addEventListener("touchstart", start, { passive: false });
+    window.addEventListener("touchmove", move, { passive: false });
+    window.addEventListener("touchend", end);
+  })();
 
-      const total = getTotalSeries(card);
-      let done = getSeriesDone(card);
+  ttAtualizarProgresso();
+  syncSeriesUI();
+  renderTimer();
+  ttSyncAllQuickStats();
 
-      if (doneBtn) done = Math.min(total, done + 1);
-      if (undoBtn) done = Math.max(0, done - 1);
+  // =========================
+  // MODO FOCO (tela limpa + swipe)
+  // - mostra 1 card por vez
+  // - swipe esquerda/direita para navegar
+  // =========================
+  const focusBtn = document.getElementById('ttFocusToggle');
+  const focusHud = document.getElementById('ttFocusHud');
+  const focusExit = document.getElementById('ttFocusExit');
+  const grid = document.getElementById('ttCardsGrid');
+  const allCols = Array.from(grid.querySelectorAll(':scope > .col-12'));
+  let ttFocusOn = false;
+  let ttIndex = 0;
 
-      setSeriesDone(card, done);
+  function ttUpdateHud() {
+    const total = allCols.length;
+    const feitos = document.querySelectorAll('[data-sxe][data-concluido="1"]').length;
+    document.getElementById('ttFocusTotal').textContent = String(total || 0);
+    document.getElementById('ttFocusPos').textContent = String((ttIndex + 1) || 0);
+    document.getElementById('ttFocusDone').textContent = String(feitos);
+  }
 
-      // auto open timer when a series is concluded (not undo)
-      if (doneBtn){
-        toast(`Série ${done}/${total} ✅`);
-        // preset + start
-        setTimer(timerPreset);
-        openTimer();
-        startTimer();
-      }
-
-      if (done >= total){
-        // auto conclude exercise when all series done
-        await concludeExercise(card, true);
-        toast("🎉 Exercício completo!");
-      }
-
-      updateProgress();
-      // if in focus, keep single-card view consistent
-      if (focusEnabled()) showFocusCard(focusIndex);
+  function ttShowIndex(i) {
+    const total = allCols.length;
+    if (!total) return;
+    ttIndex = Math.max(0, Math.min(total - 1, i));
+    allCols.forEach((col, idx) => {
+      col.classList.toggle('tt-focus-hide', ttFocusOn && idx !== ttIndex);
+      const c = col.querySelector('.tt-card');
+      if (c) c.classList.toggle('tt-focus-active', ttFocusOn && idx === ttIndex);
     });
-
-    // Save/Remove buttons (existing server behavior) — keep minimal
-    document.addEventListener('click', async (e)=>{
-      const saveBtn = e.target.closest('.tt-save');
-      const rmBtn = e.target.closest('.tt-remove');
-      if (!saveBtn && !rmBtn) return;
-      const card = (saveBtn || rmBtn).closest('[data-sxe]');
-      if (!card) return;
-
-      haptic(12); pop(saveBtn || rmBtn);
-
-      if (saveBtn){
-        scheduleAutosave(card);
-        await flushAutosave(card.dataset.sxe);
-        toast("Salvo 💾");
-      }
-
-      if (rmBtn){
-        // mantém o fluxo atual do app (se existir endpoint) — aqui só feedback
-        toast("Remover: confirme na tela.", true);
-      }
-    });
+    const activeCard = allCols[ttIndex].querySelector('.tt-card');
+    if (activeCard) activeCard.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    ttUpdateHud();
   }
 
-  // ---------- focus mode ----------
-  let focusIndex = 0;
-  const FOCUS_KEY = "tt_focus_mode";
-  function focusEnabled(){
-    return document.documentElement.classList.contains('tt-focus-on');
+  function ttEnterFocus() {
+    if (!allCols.length) return;
+    ttFocusOn = true;
+    document.body.classList.add('tt-focus');
+    focusHud.classList.add('show');
+    focusHud.setAttribute('aria-hidden', 'false');
+    // tenta começar no primeiro não concluído
+    const firstPending = allCols.findIndex(c => (c.querySelector('[data-sxe]')?.dataset.concluido !== '1'));
+    ttShowIndex(firstPending >= 0 ? firstPending : 0);
+    ttToast('🧼 Modo foco ativado');
   }
 
-  function showFocusHud(show){
-    if (!focusHud) return;
-    focusHud.style.display = show ? '' : 'none';
+  function ttExitFocus() {
+    ttFocusOn = false;
+    document.body.classList.remove('tt-focus');
+    focusHud.classList.remove('show');
+    focusHud.setAttribute('aria-hidden', 'true');
+    allCols.forEach((col) => col.classList.remove('tt-focus-hide'));
+    ttToast('Modo foco desativado');
   }
 
-  function showFocusCard(idx){
-    const list = cards();
-    if (!list.length) return;
-    focusIndex = Math.max(0, Math.min(list.length-1, idx));
+  function ttNext() { ttShowIndex(ttIndex + 1); }
+  function ttPrev() { ttShowIndex(ttIndex - 1); }
 
-    list.forEach((c, i)=>{
-      c.style.display = (i === focusIndex) ? '' : 'none';
-    });
+  document.getElementById('ttNext').addEventListener('click', ttNext);
+  document.getElementById('ttPrev').addEventListener('click', ttPrev);
+  document.getElementById('ttHudTimer').addEventListener('click', () => { ttInitAudio(); openPanel(); });
 
-    if (focusPosEl) focusPosEl.textContent = String(focusIndex+1);
-    updateProgress();
+  focusBtn?.addEventListener('click', () => { ttFocusOn ? ttExitFocus() : ttEnterFocus(); });
+  focusExit?.addEventListener('click', ttExitFocus);
 
-    // scroll top for clarity
-    try{ window.scrollTo({ top: 0, behavior: 'smooth' }); }catch{ window.scrollTo(0,0); }
+  // Swipe (somente em modo foco)
+  let sx = 0, sy = 0, st = 0;
+  function onTouchStart(e){
+    if (!ttFocusOn) return;
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; st = Date.now();
   }
-
-  function enableFocus(){
-    document.documentElement.classList.add('tt-focus-on');
-    localStorage.setItem(FOCUS_KEY, '1');
-    showFocusHud(true);
-    // start on first not-done if possible
-    const list = cards();
-    const firstNotDone = list.findIndex(c => c.dataset.concluido !== '1');
-    showFocusCard(firstNotDone >= 0 ? firstNotDone : 0);
-    toast("Modo foco 🧼");
+  function onTouchEnd(e){
+    if (!ttFocusOn) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    const dt = Date.now() - st;
+    if (dt > 800) return; // gesto muito lento
+    if (Math.abs(dx) < 50) return;
+    if (Math.abs(dx) < Math.abs(dy)) return;
+    if (dx < 0) ttNext(); else ttPrev();
   }
+  document.addEventListener('touchstart', onTouchStart, { passive: true });
+  document.addEventListener('touchend', onTouchEnd, { passive: true });
 
-  function disableFocus(){
-    document.documentElement.classList.remove('tt-focus-on');
-    localStorage.removeItem(FOCUS_KEY);
-    showFocusHud(false);
-    // restore all
-    cards().forEach(c => c.style.display = '');
-    toast("Modo foco desativado");
-  }
+  // Atalhos de teclado (desktop)
+  document.addEventListener('keydown', (e) => {
+    if (!ttFocusOn) return;
+    if (e.key === 'ArrowRight') ttNext();
+    if (e.key === 'ArrowLeft') ttPrev();
+  });
 
-  function bindFocus(){
-    if (focusToggle){
-      focusToggle.addEventListener('click', ()=>{
-        haptic(12); pop(focusToggle);
-        if (focusEnabled()) disableFocus(); else enableFocus();
-      });
-    }
-    if (focusExit){
-      focusExit.addEventListener('click', ()=>{ haptic(10); disableFocus(); });
-    }
-    if (btnPrev){
-      btnPrev.addEventListener('click', ()=>{ haptic(10); showFocusCard(focusIndex-1); });
-    }
-    if (btnNext){
-      btnNext.addEventListener('click', ()=>{ haptic(10); showFocusCard(focusIndex+1); });
-    }
-  }
-
-  // ---------- init ----------
-  function init(){
-    bindInputs();
-    bindTimer();
-    bindActions();
-    bindFocus();
-
-    syncAllQuickStats();
-    syncSeriesUI();
-    updateProgress();
-
-    // restore pending autosaves
-    window.addEventListener('online', restoreAndFlushAll);
-    window.addEventListener('load', restoreAndFlushAll);
-    restoreAndFlushAll();
-
-    // restore focus
-    if (localStorage.getItem(FOCUS_KEY) === '1') {
-      // defer to ensure cards exist
-      setTimeout(()=> enableFocus(), 50);
-    } else {
-      showFocusHud(false);
-    }
-
-    // progress updates if DOM changes
-    if (grid && 'MutationObserver' in window){
-      const mo = new MutationObserver(()=> updateProgress());
-      mo.observe(grid, {childList:true, subtree:true, attributes:true, attributeFilter:['data-concluido','class','style']});
-    }
-
-    // fallback delayed progress (mobile render delay)
-    setTimeout(updateProgress, 300);
-    setTimeout(updateProgress, 900);
-  }
-
-  document.addEventListener('DOMContentLoaded', init);
-})();
+  // inicializa HUD
+  ttUpdateHud();
 </script>
 
 <style>
@@ -710,6 +1050,7 @@
     position: fixed;
     right: 16px;
     bottom: 16px;
+    touch-action: none;
     width: 56px;
     height: 56px;
     border-radius: 999px;
@@ -718,7 +1059,7 @@
     color: #fff;
     font-size: 22px;
     box-shadow: 0 16px 30px rgba(0,0,0,.18);
-    z-index: 9998;
+    z-index: 10050;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -730,7 +1071,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity .18s ease;
-    z-index: 9997;
+    z-index: 10040;
   }
   .tt-backdrop.show{ opacity: 1; pointer-events: auto; }
   .tt-timer-panel{
@@ -746,7 +1087,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity .18s ease, transform .18s ease;
-    z-index: 9999;
+    z-index: 10060;
   }
   .tt-timer-panel.open{
     opacity: 1;
@@ -854,5 +1195,27 @@
 
   /* garante que o FAB não atrapalhe os botões do foco */
   body.tt-focus .tt-fab{ bottom: 78px; }
+
+  /* =========================
+     MOBILE: evitar FAB atrás da bottom-nav
+  ========================= */
+  @media (max-width: 768px){
+    .tt-fab{
+      bottom: calc(16px + 72px + env(safe-area-inset-bottom));
+      z-index: 10050;
+    }
+    .tt-timer-panel{
+      bottom: calc(84px + 72px + env(safe-area-inset-bottom));
+      z-index: 10060;
+    }
+    .tt-backdrop{ z-index: 10040; }
+    .tt-series-done-btn, .tt-series-undo-btn{
+      height: 54px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tt-series-undo-btn{ min-width: 54px; }
+  }
 </style>
 {% endblock %}

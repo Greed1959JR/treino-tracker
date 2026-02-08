@@ -2209,183 +2209,42 @@ body{
   main.container{ padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 
-
-/* =========================
-   Sessão de treino — fixes (timer, foco, detalhes, dark)
-========================= */
-
-/* Garantir que conteúdo não fique atrás da bottom-nav */
-.tt-page, main, .container, .container-fluid{
-  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
-}
-body.tt-has-bottom-nav .tt-page,
-body.tt-has-bottom-nav main{
-  padding-bottom: calc(90px + env(safe-area-inset-bottom));
-}
-
-/* Toast */
-.tt-toast{
-  position: fixed;
-  left: 50%;
-  bottom: calc(86px + env(safe-area-inset-bottom));
-  transform: translateX(-50%) translateY(10px);
-  padding: 10px 14px;
-  border-radius: 14px;
-  color: #fff;
-  font-weight: 700;
-  font-size: 14px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .18s ease, transform .18s ease;
-  z-index: 2000;
-  max-width: min(92vw, 520px);
-  text-align: center;
-}
-.tt-toast.show{
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* Pop micro-animação */
-.tt-pop{ animation: ttPop .22s ease; }
-@keyframes ttPop{
-  0%{ transform: scale(1); }
-  60%{ transform: scale(1.03); }
-  100%{ transform: scale(1); }
-}
-
-/* Botão flutuante do timer (FAB) */
-.tt-fab{
-  position: fixed;
-  right: 16px;
-  bottom: calc(86px + env(safe-area-inset-bottom));
-  width: 54px;
-  height: 54px;
-  border-radius: 18px;
-  border: 1px solid rgba(255,255,255,0.22);
-  background: rgba(17,24,39,0.70);
-  color: #fff;
-  font-size: 20px;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 10px 26px rgba(0,0,0,0.25);
-  z-index: 1500;
-}
-.tt-fab:active{ transform: translateY(1px); }
-
-/* Backdrop do timer */
-.tt-backdrop{
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .18s ease;
-  z-index: 1490;
-}
-.tt-backdrop.show{
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Painel do timer */
-.tt-timer-panel{
-  position: fixed;
-  left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom));
-  transform: translateX(-50%) translateY(12px);
-  width: min(92vw, 420px);
-  background: rgba(255,255,255,0.92);
-  border: 1px solid rgba(17,24,39,0.10);
-  border-radius: 18px;
-  padding: 12px 12px 10px;
-  box-shadow: 0 16px 40px rgba(0,0,0,0.20);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .18s ease, transform .18s ease;
-  z-index: 1501;
-}
-.tt-timer-panel.open{
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
-}
-.tt-timer-time{
-  font-size: 44px;
-  font-weight: 900;
-  letter-spacing: 1px;
-  text-align: center;
-  margin: 8px 0 2px;
-}
-
-/* Detalhes colapsáveis */
-.tt-advanced{
-  margin-top: 10px;
-  border-top: 1px solid rgba(17,24,39,0.08);
-  padding-top: 10px;
-}
-.tt-advanced-toggle{
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(111,66,193,.18);
-  background: rgba(111,66,193,.06);
-  color: #4c1d95;
-  font-weight: 800;
-  font-size: 14px;
-}
-.tt-advanced-toggle:active{ transform: translateY(1px); }
-.tt-advanced-hint{ font-weight: 600; opacity: .75; }
-.tt-advanced-chev{ transition: transform .18s ease; font-weight: 900; }
-.tt-advanced-toggle[aria-expanded="true"] .tt-advanced-chev{ transform: rotate(180deg); }
-.tt-advanced-body{
-  margin-top: 10px;
-  padding: 10px 10px 2px;
-  border-radius: 14px;
-  background: rgba(255,255,255,.65);
-  border: 1px solid rgba(17,24,39,0.06);
-}
-
-/* Modo foco: HUD sempre acima da bottom nav */
-#ttFocusHud{
-  position: sticky;
-  top: 10px;
-  z-index: 1200;
-}
-.tt-focus-on #ttFocusHud{ display: block !important; }
-
-/* Dark mode: corrigir contraste em componentes com fundo claro fixo */
-html[data-theme="dark"] .tt-advanced-body{
-  background: rgba(17,24,39,.55);
-  border-color: rgba(255,255,255,0.08);
-}
-html[data-theme="dark"] .tt-advanced-toggle{
-  background: rgba(167,139,250,.10);
-  border-color: rgba(167,139,250,.25);
-  color: #f1f5f9;
-}
-html[data-theme="dark"] .tt-timer-panel{
-  background: rgba(17,24,39,0.88);
-  border-color: rgba(255,255,255,0.10);
-  color: #f1f5f9;
-}
-html[data-theme="dark"] .tt-fab{
-  background: rgba(17,24,39,0.82);
-  border-color: rgba(255,255,255,0.18);
-}
-html[data-theme="dark"] .badge.bg-light{
+/* =======================
+   DARK MODE FIXES (v8)
+   - garante contraste em badges/cards específicos
+   - corrige timer panel (que era branco no tema escuro)
+======================= */
+:root[data-theme="dark"] .badge.bg-light{
   background: rgba(255,255,255,0.10) !important;
-  color: #f1f5f9 !important;
-  border-color: rgba(255,255,255,0.12) !important;
+  border-color: rgba(255,255,255,0.18) !important;
 }
-html[data-theme="dark"] .card.tt-card{
-  background: rgba(17,24,39,0.55);
-  color: #f1f5f9;
+:root[data-theme="dark"] .badge.text-dark{
+  color: var(--tt-text) !important;
 }
-html[data-theme="dark"] .text-muted{
-  color: rgba(226,232,240,0.72) !important;
+
+/* Sessão: detalhes/toggles (quando existem) */
+:root[data-theme="dark"] .tt-advanced-toggle{
+  background: rgba(255,255,255,0.08) !important;
+  border-color: rgba(255,255,255,0.18) !important;
+  color: var(--tt-text) !important;
+}
+:root[data-theme="dark"] .tt-advanced-hint{ color: var(--tt-muted) !important; }
+:root[data-theme="dark"] .tt-advanced-body{
+  background: rgba(255,255,255,0.06) !important;
+  border-color: rgba(255,255,255,0.14) !important;
+}
+
+/* Timer: o painel era branco; no escuro vira "glass" */
+:root[data-theme="dark"] .tt-timer-panel{
+  background: rgba(20, 16, 32, 0.92) !important;
+  border: 1px solid rgba(255,255,255,0.14);
+  color: var(--tt-text) !important;
+}
+:root[data-theme="dark"] .tt-backdrop{ background: rgba(0,0,0,0.45) !important; }
+
+/* Texto "muted" dentro de cards custom */
+:root[data-theme="dark"] .tt-home-sub,
+:root[data-theme="dark"] .tt-kpi small,
+:root[data-theme="dark"] .tt-section-title{
+  color: var(--tt-muted) !important;
 }
