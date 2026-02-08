@@ -95,6 +95,45 @@
   </main>
 
   {% if 'usuario_id' in session %}
+    {% set role = (current_profile.active_role if current_profile else 'student') %}
+    <nav class="tt-bottomnav" aria-label="Navegação inferior">
+      {% if role == 'coach' %}
+        <a class="tt-bottomnav-item" href="{{ url_for('coach_dashboard') }}" data-match="/coach">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          <span>Coach</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('coach_dashboard') }}#alunos" data-match="/coach">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-8 1a3.5 3.5 0 1 0-3.5-3.5A3.5 3.5 0 0 0 8 12Zm8 2c-3.33 0-6 1.34-6 3v2h12v-2c0-1.66-2.67-3-6-3ZM8 14c-2.67 0-4.8 1.07-4.8 2.4V19h4v-2c0-1.22.64-2.27 1.7-3.04A7.6 7.6 0 0 0 8 14Z"/></svg>
+          <span>Alunos</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('ver_treinos') }}" data-match="/ver_treinos">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v14l-7-3-7 3V6a2 2 0 0 1 2-2Z"/></svg>
+          <span>Treinos</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('perfil') }}" data-match="/perfil">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+          <span>Perfil</span>
+        </a>
+      {% else %}
+        <a class="tt-bottomnav-item" href="{{ url_for('home') }}" data-match="/menu">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          <span>Início</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('ver_treinos') }}" data-match="/ver_treinos">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v14l-7-3-7 3V6a2 2 0 0 1 2-2Z"/></svg>
+          <span>Treinos</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('historico') }}" data-match="/historico">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5l4 2-.8 1.5L10 14V8h2Zm0-6a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 18h-2v-2h2Z"/></svg>
+          <span>Histórico</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('perfil') }}" data-match="/perfil">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+          <span>Perfil</span>
+        </a>
+      {% endif %}
+    </nav>
+
     </div>
   </div>
   <label class="tt-overlay" for="ttNavToggle" aria-hidden="true"></label>
@@ -124,6 +163,8 @@
 </aside>
 
 <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/app_ui.js') }}"></script>
 
 <script>
   // PWA: registra Service Worker (melhora sensação de "app" no Android/Chrome)
