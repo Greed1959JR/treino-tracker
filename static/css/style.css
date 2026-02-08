@@ -2302,3 +2302,88 @@ body{
 .tt-kebab-menu a:hover{ background: rgba(123,44,191,.12); }
 :root[data-theme="dark"] .tt-kebab-menu a:hover{ background: rgba(124,58,237,.18); }
 .tt-kebab-sep{ height:1px; background: var(--tt-border); margin: 6px 8px; }
+
+
+/* =======================
+   Dark mode contrast hardening (global)
+   - Evita texto sumindo em HOME/LOGIN/TREINOS/HISTÓRICO/PERFIL
+======================= */
+:root[data-theme="dark"] body{
+  color: var(--tt-text);
+  background: var(--tt-body-bg);
+}
+:root[data-theme="dark"] .tt-hero,
+:root[data-theme="dark"] .tt-kpi,
+:root[data-theme="dark"] .tt-home-card,
+:root[data-theme="dark"] .tt-surface,
+:root[data-theme="dark"] .card{
+  background: var(--tt-card) !important;
+  color: var(--tt-text) !important;
+  border-color: var(--tt-border) !important;
+}
+:root[data-theme="dark"] .tt-hero .tt-subtitle,
+:root[data-theme="dark"] .tt-muted,
+:root[data-theme="dark"] small,
+:root[data-theme="dark"] .form-text{
+  color: var(--tt-muted) !important;
+}
+:root[data-theme="dark"] .btn-outline-secondary,
+:root[data-theme="dark"] .btn-outline-light{
+  color: var(--tt-text) !important;
+  border-color: rgba(255,255,255,.18) !important;
+}
+:root[data-theme="dark"] .btn-outline-secondary:hover,
+:root[data-theme="dark"] .btn-outline-light:hover{
+  background: rgba(255,255,255,.08) !important;
+}
+:root[data-theme="dark"] .form-control,
+:root[data-theme="dark"] .form-select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] input{
+  background: rgba(18,10,32,0.75) !important;
+  color: var(--tt-text) !important;
+  border-color: rgba(255,255,255,.14) !important;
+}
+:root[data-theme="dark"] ::placeholder{
+  color: rgba(255,255,255,.55) !important;
+}
+
+/* =======================
+   Training mode: hide bottom nav & top chrome
+   - Some o menu inferior durante treino e modo foco
+======================= */
+body.tt-training .tt-bottomnav,
+body.tt-training .tt-bottom-nav,
+body.tt-training .tt-bottomnav-wrap,
+body.tt-training .tt-topbar,
+body.tt-training header.tt-topbar,
+body.tt-training .tt-app-header{
+  display: none !important;
+}
+body.tt-focus-on .tt-bottomnav,
+body.tt-focus-on .tt-bottom-nav,
+body.tt-focus-on .tt-bottomnav-wrap{
+  display: none !important;
+}
+/* Garante espaço extra no treino sem depender do menu */
+body.tt-training{
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+/* =======================
+   Sessão: comentário não quebrar layout
+======================= */
+.tt-comment-badge{
+  flex: 1 1 100% !important;
+  max-width: 100% !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+}
+
+/* =======================
+   Timer FAB: sempre acima de qualquer nav (quando visível)
+======================= */
+.tt-timer-fab{
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 9999 !important;
+}

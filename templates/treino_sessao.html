@@ -14,7 +14,7 @@
     <div class="tt-kebab-menu" id="ttSessionMenu" aria-hidden="true">
       <a href="{{ url_for('menu') }}">🏠 Início</a>
       <a href="{{ url_for('ver_treinos') }}">🏋️ Treinos</a>
-      <a href="{{ url_for('historico_lista') }}">🕒 Histórico</a>
+      <a href="{{ url_for('historico') }}">🕒 Histórico</a>
       <a href="{{ url_for('perfil') }}">👤 Perfil</a>
       <div class="tt-kebab-sep"></div>
       <a href="{{ url_for('ver_treinos') }}">← Sair da sessão</a>
@@ -84,7 +84,7 @@
         <span class="badge bg-light text-dark border">Carga: <span class="ttqs-carga">{{ it.carga if it.carga is not none else '-' }}</span></span>
         <span class="badge bg-light text-dark border">Séries: <span class="ttqs-series">{{ it.series if it.series is not none else '-' }}</span></span>
         <span class="badge bg-light text-dark border">Reps: <span class="ttqs-reps">{{ it.repeticoes if it.repeticoes is not none else '-' }}</span></span>
-        <span class="badge bg-light text-dark border ttqs-coment-wrap" style="display: {{ '' if it.comentario else 'none' }};">Comentário: <span class="ttqs-coment">{{ it.comentario or '' }}</span></span>
+        <span class="badge bg-light text-dark border ttqs-coment-wrap tt-comment-badge" style="display: {{ '' if it.comentario else 'none' }};">Comentário: <span class="ttqs-coment">{{ it.comentario or '' }}</span></span>
       </div>
       <div class="tt-advanced">
         <button class="tt-advanced-toggle" type="button" aria-expanded="false">
@@ -430,7 +430,7 @@
     set('.ttqs-reps', reps);
 
     const comEl = card.querySelector('.ttqs-coment');
-    const comWrap = card.querySelector('.ttqs-coment-wrap');
+    const comWrap = card.querySelector('.ttqs-coment-wrap tt-comment-badge');
     if (comWrap) comWrap.style.display = com ? '' : 'none';
     if (comEl) comEl.textContent = com || '';
   }
