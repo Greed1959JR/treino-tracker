@@ -1,120 +1,172 @@
 {% extends "base.html" %}
-{% block title %}Detalhe do Treino · Treino Tracker{% endblock %}
+{% block title %}Sessão · {{ treino.nome }} · Treino Tracker{% endblock %}
+{% block topbar_title %}Sessão{% endblock %}
+
+{% macro gif_src(g) -%}
+  {%- if not g -%}
+    {{ url_for('static', filename='img/logo_tt_nav.png') }}
+  {%- elif g.startswith('http') or g.startswith('/') -%}
+    {{ g }}
+  {%- else -%}
+    {{ url_for('static', filename='gifs/' ~ g) }}
+  {%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <div>
-    <h3 class="mb-0 fw-semibold">{{ treino.nome }}</h3>
-    <small class="text-muted">
-      Treino realizado em {{ sessao.iniciado_em|dt_br }}
-    </small>
-  </div>
-
-  <a href="{{ url_for('historico') }}" class="btn btn-outline-secondary btn-sm">
-    ← Voltar
-  </a>
-</div>
-
-{% if sessao.observacao %}
-  <div class="alert alert-secondary">
-    <strong>Observação:</strong> {{ sessao.observacao }}
-  </div>
-{% endif %}
-
-{% if (notas_treino and notas_treino|length>0) or (notas_sessao and notas_sessao|length>0) %}
-  <div class="card border-0 shadow-sm p-3 mb-3">
-    <h5 class="fw-semibold mb-2">Notas do Personal <span class="text-muted small">(marcadas como lidas ao abrir)</span></h5>
-
-    {% if notas_treino and notas_treino|length>0 %}
-      <div class="mb-3">
-        <div class="text-muted mb-1"><small>Sobre o treino</small></div>
-        <div class="list-group">
-          {% for n in notas_treino %}
-            <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
-              <div class="w-100">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                  {% if n.student_read_at is none %}<span class="badge bg-danger">Nova</span>{% endif %}
-                  <small class="text-muted">{{ n.created_at|dt_br }}</small>
-                </div>
-                <div class="mt-1">{{ n.note }}</div>
-              </div>
-              {% if n.student_read_at is none %}
-                <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-                  <button class="btn btn-sm btn-success">Marcar como lida</button>
-                </form>
-              {% endif %}
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-    {% endif %}
-
-    {% if notas_sessao and notas_sessao|length>0 %}
+<div class="tt-page">
+  <div class="tt-card p-3 mb-3">
+    <div class="d-flex align-items-start justify-content-between gap-3">
       <div>
-        <div class="text-muted mb-1"><small>Sobre esta sessão</small></div>
-        <div class="list-group">
-          {% for n in notas_sessao %}
-            <div class="list-group-item d-flex justify-content-between align-items-start gap-2">
-              <div class="w-100">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                  {% if n.student_read_at is none %}<span class="badge bg-danger">Nova</span>{% endif %}
-                  <small class="text-muted">{{ n.created_at|dt_br }}</small>
-                </div>
-                <div class="mt-1">{{ n.note }}</div>
-              </div>
-              {% if n.student_read_at is none %}
-                <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-                  <button class="btn btn-sm btn-success">Marcar como lida</button>
-                </form>
-              {% endif %}
-            </div>
-          {% endfor %}
-        </div>
+        <div class="tt-subtle">Treino realizado</div>
+        <h1 class="tt-h1 mt-1">{{ treino.nome }}</h1>
+        <div class="tt-subtle mt-1">{{ sessao.iniciado_em|dt_br }}</div>
+      </div>
+      <a class="tt-btn tt-btn-ghost" href="{{ url_for('historico') }}">← Voltar</a>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <span class="tt-pill">{{ itens|length }} exercícios</span>
+      {# conta PRs #}
+      {% set pr_count = 0 %}
+      {% for it in itens %}
+        {% if it.is_pr %}{% set pr_count = pr_count + 1 %}{% endif %}
+      {% endfor %}
+      {% if pr_count > 0 %}
+        <span class="tt-pill tt-pill-success">{{ pr_count }} PR{{ 's' if pr_count != 1 else '' }}</span>
+      {% endif %}
+      {% if sessao.finalizado_em %}
+        <span class="tt-pill">Finalizado</span>
+      {% endif %}
+    </div>
+
+    {% if sessao.observacao %}
+      <div class="tt-note mt-3">
+        <div class="tt-note-title">Observação</div>
+        <div class="tt-note-body">{{ sessao.observacao }}</div>
       </div>
     {% endif %}
   </div>
-{% endif %}
 
-<div class="row g-3">
-  {% for it in itens %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <div class="card border-0 shadow-sm p-3 h-100">
-        <div class="fw-semibold mb-1">
-          {{ it.exercicios.get('nome', '-') }}
-        </div>
-
-        <div class="text-muted small mb-2">
-          {{ it.exercicios.get('grupo', '-') }}
-        </div>
-
-        <div><strong>Carga:</strong> {{ it.carga or '-' }}
-          {% if it.is_pr %}
-            <span class="badge text-bg-success ms-2">PR</span>
-          {% endif %}
-          {% if it.delta_carga is not none %}
-            {% if it.delta_carga > 0 %}
-              <span class="badge text-bg-primary ms-2">+{{ '%.1f'|format(it.delta_carga) }} kg</span>
-            {% elif it.delta_carga < 0 %}
-              <span class="badge text-bg-warning ms-2">{{ '%.1f'|format(it.delta_carga) }} kg</span>
-            {% else %}
-              <span class="badge text-bg-light ms-2">0 kg</span>
-            {% endif %}
-          {% endif %}
-        </div>
-        {% if it.last_carga is not none %}
-          <div class="text-muted small">Última vez: {{ it.last_carga }} kg</div>
-        {% endif %}
-
-        <div><strong>Séries:</strong> {{ it.series or '-' }}</div>
-        <div><strong>Repetições:</strong> {{ it.repeticoes or '-' }}</div>
-        <div><strong>Comentário:</strong> {{ it.comentario or '-' }}</div>
-        <div class="mt-2">
-          <a class="btn btn-sm btn-outline-purple" href="{{ url_for('analytics_exercicio', exercicio_id=it.exercicio_id) }}">📈 Ver gráfico</a>
+  {# Notas do personal (se existirem) #}
+  {% if (notas_treino and notas_treino|length>0) or (notas_sessao and notas_sessao|length>0) %}
+    <div class="tt-card p-3 mb-3">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="tt-h1" style="font-size:16px;">Notas do personal</div>
+          <div class="tt-subtle">Ao abrir, você já vê o que foi importante.</div>
         </div>
       </div>
+
+      {% if notas_treino and notas_treino|length>0 %}
+        <div class="mt-3">
+          <div class="tt-subtle mb-2">Sobre o treino</div>
+          <div class="tt-list">
+            {% for n in notas_treino %}
+              <div class="tt-card p-3">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      {% if n.student_read_at is none %}<span class="tt-pill tt-pill-danger">Nova</span>{% endif %}
+                      <span class="tt-subtle">{{ n.created_at|dt_br }}</span>
+                    </div>
+                    <div class="mt-2" style="font-weight:650;">{{ n.note }}</div>
+                  </div>
+                  {% if n.student_read_at is none %}
+                    <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                      <button class="tt-btn tt-btn-primary" type="submit" data-vibrate="18">Lida</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if notas_sessao and notas_sessao|length>0 %}
+        <div class="mt-3">
+          <div class="tt-subtle mb-2">Sobre esta sessão</div>
+          <div class="tt-list">
+            {% for n in notas_sessao %}
+              <div class="tt-card p-3">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      {% if n.student_read_at is none %}<span class="tt-pill tt-pill-danger">Nova</span>{% endif %}
+                      <span class="tt-subtle">{{ n.created_at|dt_br }}</span>
+                    </div>
+                    <div class="mt-2" style="font-weight:650;">{{ n.note }}</div>
+                  </div>
+                  {% if n.student_read_at is none %}
+                    <form method="POST" action="{{ url_for('notas_marcar_lida', note_id=n.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                      <button class="tt-btn tt-btn-primary" type="submit" data-vibrate="18">Lida</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
     </div>
-  {% endfor %}
+  {% endif %}
+
+  {# Exercícios executados #}
+  <div class="tt-grid" style="grid-template-columns: 1fr; gap: 12px;">
+    {% for it in itens %}
+      {% set ex = it.exercicios or {} %}
+      {% set g = ex.get('gif') %}
+      <div class="tt-card p-3 tt-press">
+        <div class="d-flex gap-3">
+          <div class="tt-ex-thumb" style="flex:0 0 auto;">
+            <img src="{{ gif_src(g) }}" alt="{{ ex.get('nome','Exercício') }}" loading="lazy">
+          </div>
+          <div style="flex:1 1 auto; min-width:0;">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <div>
+                <div class="tt-item-title" style="font-size:15px;">{{ ex.get('nome','-') }}</div>
+                <div class="tt-subtle">{{ ex.get('grupo','-') }}</div>
+              </div>
+              <div class="d-flex align-items-center gap-2 flex-wrap" style="justify-content:flex-end;">
+                {% if it.is_pr %}<span class="tt-pill tt-pill-success">PR</span>{% endif %}
+                {% if it.delta_carga is not none %}
+                  {% if it.delta_carga > 0 %}
+                    <span class="tt-pill">+{{ '%.1f'|format(it.delta_carga) }} kg</span>
+                  {% elif it.delta_carga < 0 %}
+                    <span class="tt-pill">{{ '%.1f'|format(it.delta_carga) }} kg</span>
+                  {% else %}
+                    <span class="tt-pill">0 kg</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="tt-kv mt-2">
+              <div class="tt-kv-item"><span class="tt-subtle">Carga</span><strong>{{ it.carga or '-' }}</strong></div>
+              <div class="tt-kv-item"><span class="tt-subtle">Séries</span><strong>{{ it.series or '-' }}</strong></div>
+              <div class="tt-kv-item"><span class="tt-subtle">Reps</span><strong>{{ it.repeticoes or '-' }}</strong></div>
+            </div>
+
+            {% if it.last_carga is not none %}
+              <div class="tt-subtle mt-2">Última vez: {{ it.last_carga }} kg</div>
+            {% endif %}
+
+            {% if it.comentario %}
+              <div class="tt-note mt-2">
+                <div class="tt-note-title">Comentário</div>
+                <div class="tt-note-body">{{ it.comentario }}</div>
+              </div>
+            {% endif %}
+
+            <div class="mt-3">
+              <a class="tt-btn tt-btn-ghost" href="{{ url_for('analytics_exercicio', exercicio_id=it.exercicio_id) }}" data-vibrate="12">📈 Ver gráfico</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}
