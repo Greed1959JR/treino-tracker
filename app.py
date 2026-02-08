@@ -3342,6 +3342,130 @@ def reject_invite(invite_id):
     flash("Convite recusado.", "success")
     return redirect(url_for("perfil"))
 
+
+@app.route("/prs")
+@login_required
+def prs():
+    """Página de recordes (PRs) do usuário: maior carga, maior reps e maior volume por exercício."""
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    # 1) Sessões finalizadas (limit pra performance)
+    sessoes = (
+        supabase.table("treino_sessoes")
+        .select("id")
+        .eq("usuario_id", usuario_id)
+        .not_.is_("finalizado_em", "null")
+        .order("finalizado_em", desc=True)
+        .limit(600)
+        .execute()
+        .data
+        or []
+    )
+    sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
+    if not sessao_ids:
+        return render_template("prs.html", prs=[])
+
+    # 2) Exercícios executados nas sessões (precisamos mapear sxe_id -> exercicio_id)
+    sxes = (
+        supabase.table("treino_sessao_exercicios")
+        .select("id,exercicio_id")
+        .in_("sessao_id", sessao_ids)
+        .execute()
+        .data
+        or []
+    )
+    sxe_map = {r.get("id"): r.get("exercicio_id") for r in sxes if r.get("id") and r.get("exercicio_id")}
+    sxe_ids = list(sxe_map.keys())
+    ex_ids = sorted(set(sxe_map.values()))
+    if not sxe_ids or not ex_ids:
+        return render_template("prs.html", prs=[])
+
+    # 3) Séries (sets) executadas
+    series = (
+        supabase.table("treino_sessao_series")
+        .select("treino_sessao_exercicio_id,carga,repeticoes,concluida")
+        .in_("treino_sessao_exercicio_id", sxe_ids)
+        .limit(5000)
+        .execute()
+        .data
+        or []
+    )
+
+    # 4) Calcula PR por exercício
+    stats = {}  # ex_id -> dict
+    def _to_float(v):
+        try:
+            if v is None or v == "":
+                return None
+            return float(v)
+        except Exception:
+            return None
+
+    def _to_int(v):
+        try:
+            if v is None or v == "":
+                return None
+            return int(v)
+        except Exception:
+            return None
+
+    for r in series:
+        if r.get("concluida") is False:
+            continue
+        sxe_id = r.get("treino_sessao_exercicio_id")
+        ex_id = sxe_map.get(sxe_id)
+        if not ex_id:
+            continue
+
+        carga = _to_float(r.get("carga"))
+        reps = _to_int(r.get("repeticoes"))
+        if carga is None and reps is None:
+            continue
+
+        d = stats.setdefault(ex_id, {"max_carga": None, "max_reps": None, "max_volume": None})
+        if carga is not None:
+            d["max_carga"] = carga if d["max_carga"] is None else max(d["max_carga"], carga)
+        if reps is not None:
+            d["max_reps"] = reps if d["max_reps"] is None else max(d["max_reps"], reps)
+        if carga is not None and reps is not None:
+            vol = carga * reps
+            d["max_volume"] = vol if d["max_volume"] is None else max(d["max_volume"], vol)
+
+    if not stats:
+        return render_template("prs.html", prs=[])
+
+    # 5) Enriquecer com nome/grupo do exercício
+    exs = (
+        supabase.table("exercicios")
+        .select("id,nome,grupo")
+        .in_("id", list(stats.keys()))
+        .execute()
+        .data
+        or []
+    )
+    ex_by_id = {e.get("id"): e for e in exs if e.get("id")}
+
+    prs_list = []
+    for ex_id, d in stats.items():
+        e = ex_by_id.get(ex_id, {})
+        prs_list.append({
+            "exercicio_id": ex_id,
+            "nome": e.get("nome") or "Exercício",
+            "grupo": e.get("grupo") or "",
+            "max_carga": d.get("max_carga"),
+            "max_reps": d.get("max_reps"),
+            "max_volume": d.get("max_volume"),
+        })
+
+    # ordena: primeiro por grupo, depois por nome
+    prs_list.sort(key=lambda x: ((x.get("grupo") or ""), (x.get("nome") or "")))
+
+    return render_template("prs.html", prs=prs_list)
+
+
+
 @app.route('/analytics')
 @login_required
 def analytics():
