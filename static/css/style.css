@@ -2209,42 +2209,69 @@ body{
   main.container{ padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 
-/* =======================
-   DARK MODE FIXES (v8)
-   - garante contraste em badges/cards específicos
-   - corrige timer panel (que era branco no tema escuro)
-======================= */
-:root[data-theme="dark"] .badge.bg-light{
-  background: rgba(255,255,255,0.10) !important;
-  border-color: rgba(255,255,255,0.18) !important;
+
+/* =========================
+   FIXES: dark mode + mobile + training session
+========================= */
+
+/* esconder topbar/sidemenu/bottom-nav quando estiver treinando */
+.tt-training .tt-topbar{ display:none !important; }
+.tt-training .tt-sidemenu{ display:none !important; }
+.tt-hide-bottomnav .tt-bottom-nav,
+.tt-focus .tt-bottom-nav{ display:none !important; }
+.tt-hide-bottomnav main,
+.tt-training main{ padding-bottom: max(16px, env(safe-area-inset-bottom)) !important; }
+
+/* FAB do timer acima da barra (quando houver) */
+.tt-timer-fab{
+  bottom: calc(var(--tt-bottom-nav-h, 72px) + 18px + env(safe-area-inset-bottom));
 }
-:root[data-theme="dark"] .badge.text-dark{
-  color: var(--tt-text) !important;
+.tt-fab-pos.tt-timer-fab{
+  bottom: auto; right: auto;
 }
 
-/* Sessão: detalhes/toggles (quando existem) */
-:root[data-theme="dark"] .tt-advanced-toggle{
-  background: rgba(255,255,255,0.08) !important;
-  border-color: rgba(255,255,255,0.18) !important;
-  color: var(--tt-text) !important;
+/* comentário grande não quebrar layout */
+.ttqs-coment-wrap{
+  flex: 1 1 100%;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
 }
-:root[data-theme="dark"] .tt-advanced-hint{ color: var(--tt-muted) !important; }
-:root[data-theme="dark"] .tt-advanced-body{
-  background: rgba(255,255,255,0.06) !important;
+
+/* Dark mode: hero/home cards com contraste */
+:root[data-theme="dark"] .tt-hero{
+  background: rgba(8, 10, 20, 0.55) !important;
+  border: 1px solid rgba(255,255,255,0.10) !important;
+}
+:root[data-theme="dark"] .tt-hero,
+:root[data-theme="dark"] .tt-hero *{
+  color: rgba(248,250,252,0.96) !important;
+}
+:root[data-theme="dark"] .tt-hero .tt-btn-outline{
+  color: rgba(248,250,252,0.95) !important;
+  border-color: rgba(255,255,255,0.24) !important;
+}
+:root[data-theme="dark"] .tt-kpi{
+  background: rgba(15, 23, 42, 0.45) !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  color: rgba(248,250,252,0.92) !important;
+}
+:root[data-theme="dark"] .tt-home-card{
+  background: rgba(15, 23, 42, 0.35) !important;
+  border-color: rgba(255,255,255,0.10) !important;
+}
+:root[data-theme="dark"] .tt-home-card .tt-muted{ color: rgba(226,232,240,0.75) !important; }
+
+/* Sessão: badges claros no dark */
+:root[data-theme="dark"] .badge.bg-light.text-dark{
+  background: rgba(2,6,23,0.42) !important;
+  color: rgba(248,250,252,0.92) !important;
   border-color: rgba(255,255,255,0.14) !important;
 }
 
-/* Timer: o painel era branco; no escuro vira "glass" */
-:root[data-theme="dark"] .tt-timer-panel{
-  background: rgba(20, 16, 32, 0.92) !important;
-  border: 1px solid rgba(255,255,255,0.14);
-  color: var(--tt-text) !important;
-}
-:root[data-theme="dark"] .tt-backdrop{ background: rgba(0,0,0,0.45) !important; }
-
-/* Texto "muted" dentro de cards custom */
-:root[data-theme="dark"] .tt-home-sub,
-:root[data-theme="dark"] .tt-kpi small,
-:root[data-theme="dark"] .tt-section-title{
-  color: var(--tt-muted) !important;
+/* prevenir “quebra estranha” de botões no mobile */
+@media (max-width: 480px){
+  .tt-series-pill{ min-width: 56px; }
+  .tt-card .btn{ white-space: nowrap; }
+  .tt-advanced-toggle{ gap: 8px; }
 }
