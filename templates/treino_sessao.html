@@ -74,31 +74,40 @@
         <span class="badge bg-light text-dark border">Reps: <span class="ttqs-reps">{{ it.repeticoes if it.repeticoes is not none else '-' }}</span></span>
         <span class="badge bg-light text-dark border ttqs-coment-wrap" style="display: {{ '' if it.comentario else 'none' }};">Comentário: <span class="ttqs-coment">{{ it.comentario or '' }}</span></span>
       </div>
+      <div class="tt-advanced">
+        <button class="tt-advanced-toggle" type="button" aria-expanded="false">
+          ⚙️ Ajustar detalhes <span class="tt-advanced-hint">(carga, reps, notas)</span>
+          <span class="tt-advanced-chev" aria-hidden="true">⌄</span>
+        </button>
 
-      <div class="mb-2 tt-field">
-        <label class="form-label small mb-1">Carga</label>
-        <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" placeholder="Ex: 20">
+        <div class="tt-advanced-body" hidden>
+          <div class="mb-2 tt-field">
+            <label class="form-label small mb-1">Carga</label>
+            <input type="text" class="form-control" data-field="carga" value="{{ it.carga or '' }}" inputmode="decimal" placeholder="Ex: 20">
+          </div>
+
+          <div class="mb-2 tt-field">
+            <label class="form-label small mb-1">Séries</label>
+            <input type="number" min="1" class="form-control" data-field="series" value="{{ it.series or '' }}" placeholder="Ex: 4">
+          </div>
+
+          <div class="mb-2 tt-field">
+            <label class="form-label small mb-1">Repetições</label>
+            <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
+          </div>
+
+          <div class="mb-2 tt-field">
+            <label class="form-label small mb-1">Comentário</label>
+            <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
+          </div>
+
+          <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-success btn-sm flex-fill tt-save" type="button">💾 Salvar</button>
+            <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">🗑 Remover</button>
+          </div>
+        </div>
       </div>
 
-      <div class="mb-2 tt-field">
-        <label class="form-label small mb-1">Séries</label>
-        <input type="number" min="1" class="form-control" data-field="series" value="{{ it.series or '' }}" placeholder="Ex: 4">
-      </div>
-
-      <div class="mb-2 tt-field">
-        <label class="form-label small mb-1">Repetições</label>
-        <input type="number" class="form-control" data-field="repeticoes" value="{{ it.repeticoes or '' }}" placeholder="Ex: 12">
-      </div>
-
-      <div class="mb-2 tt-field">
-        <label class="form-label small mb-1">Comentário</label>
-        <input type="text" class="form-control" data-field="comentario" value="{{ it.comentario or '' }}" placeholder="Opcional">
-      </div>
-
-      <div class="d-flex gap-2 mt-2">
-        <button class="btn btn-success btn-sm flex-fill tt-save" type="button">💾 Salvar</button>
-        <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">🗑 Remover</button>
-      </div>
 
       <!-- =========================
            SÉRIES (fluxo principal)
@@ -111,7 +120,7 @@
           <div class="tt-series-pill"><span class="tt-series-done">{{ it.series if it.concluido else 0 }}</span>/<span class="tt-series-total">{{ it.series or 0 }}</span></div>
         </div>
         <div class="d-flex gap-2 mt-2">
-          <button class="btn btn-purple flex-fill tt-series-done-btn" type="button">✅ Série concluída</button>
+          <button class="btn btn-purple flex-fill tt-series-done-btn" type="button">✅ Concluir série</button>
           <button class="btn btn-outline-secondary tt-series-undo-btn" type="button" aria-label="Desfazer série" title="Desfazer série">↩</button>
         </div>
       </div>
@@ -178,6 +187,38 @@
     el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 1400);
   }
+
+
+  // Feedback "app-like"
+  function ttHaptic(ms=18){
+    try{ if (navigator.vibrate) navigator.vibrate(ms); }catch(_){}
+  }
+  function ttPop(el){
+    if (!el) return;
+    el.classList.remove('tt-pop');
+    // força reflow
+    void el.offsetWidth;
+    el.classList.add('tt-pop');
+    setTimeout(()=> el.classList.remove('tt-pop'), 220);
+  }
+
+  // Toggle dos "Detalhes" (carga/reps/notas) por exercício
+  document.addEventListener('click', (e)=>{
+    const t = e.target.closest('.tt-advanced-toggle');
+    if (!t) return;
+    const wrap = t.closest('.tt-advanced');
+    const body = wrap?.querySelector('.tt-advanced-body');
+    if (!body) return;
+    const isOpen = !body.hasAttribute('hidden');
+    if (isOpen){
+      body.setAttribute('hidden','');
+      t.setAttribute('aria-expanded','false');
+    } else {
+      body.removeAttribute('hidden');
+      t.setAttribute('aria-expanded','true');
+      ttHaptic(12);
+    }
+  });
 
   // =========================
   // PROGRESSO
@@ -574,6 +615,57 @@
     const doneBtn = e.target.closest('.tt-series-done-btn');
     const undoBtn = e.target.closest('.tt-series-undo-btn');
     if (!doneBtn && !undoBtn) return;
+
+    // micro-feedback
+    if (doneBtn){ ttHaptic(18); ttPop(doneBtn); }
+
+  /* =========================
+     DETALHES (carga/reps/notas) - colapsável
+  ========================= */
+  .tt-advanced{
+    margin-top: 10px;
+    border-top: 1px solid rgba(17,24,39,0.08);
+    padding-top: 10px;
+  }
+  .tt-advanced-toggle{
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(111,66,193,.18);
+    background: rgba(111,66,193,.06);
+    color: #4c1d95;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .tt-advanced-toggle:active{ transform: translateY(1px); }
+  .tt-advanced-hint{ font-weight: 600; opacity: .75; }
+  .tt-advanced-chev{
+    transition: transform .18s ease;
+    font-weight: 900;
+  }
+  .tt-advanced-toggle[aria-expanded="true"] .tt-advanced-chev{ transform: rotate(180deg); }
+  .tt-advanced-body{
+    margin-top: 10px;
+    padding: 10px 10px 2px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.65);
+    border: 1px solid rgba(17,24,39,0.06);
+  }
+
+  /* pop animation */
+  .tt-pop{ animation: ttPop .22s ease; }
+  @keyframes ttPop{
+    0%{ transform: scale(1); }
+    60%{ transform: scale(1.03); }
+    100%{ transform: scale(1); }
+  }
+
+    if (undoBtn){ ttHaptic(10); ttPop(undoBtn); }
+
 
     const card = (doneBtn || undoBtn).closest('[data-sxe]');
     if (!card) return;
