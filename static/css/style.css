@@ -166,7 +166,7 @@ body{
   overflow: hidden;
   flex: 0 0 auto;
 }
-.tt-brand-logo img{ width: 100%; height: 100%; object-fit: contain; }
+.tt-brand-logo img{ width: 170%; height: 170%; object-fit: contain; }
 
 .tt-brand-text{
   font-weight: 700;
@@ -257,14 +257,63 @@ body{
 
 :root[data-theme="dark"] .tt-burger{ background: rgba(18,18,18,.55); }
 
-.tt-burger span{
-  display: block;
-  width: 18px;
-  height: 2px;
-  background: var(--tt-text);
-  margin: 3px 0;
-  border-radius: 4px;
+/* Ícone do hambúrguer (SVG) + animação para X */
+.tt-burger-svg{ width: 20px; height: 20px; }
+.tt-burger-svg rect{
+  fill: var(--tt-text);
+  transition: transform .18s ease, opacity .18s ease;
+  transform-box: fill-box;
+  transform-origin: center;
 }
+
+/* Quando o menu estiver aberto (checkbox marcado), o hambúrguer vira X */
+.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l1{ transform: translateY(4.5px) rotate(45deg); }
+.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l2{ opacity: 0; }
+.tt-nav-toggle:checked ~ .tt-shell .tt-burger-svg .l3{ transform: translateY(-4.5px) rotate(-45deg); }
+
+/* Botão de ícone no topo (ex.: sino de notificações) */
+.tt-icon-btn{
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border: 1px solid var(--tt-border);
+  background: rgba(255,255,255,.55);
+  color: var(--tt-text);
+}
+
+:root[data-theme="dark"] .tt-icon-btn{ background: rgba(18,18,18,.55); }
+
+.tt-icon-btn:hover{ background: rgba(255,255,255,.70); }
+:root[data-theme="dark"] .tt-icon-btn:hover{ background: rgba(18,18,18,.70); }
+
+.tt-icon{ width: 20px; height: 20px; fill: currentColor; opacity: .92; }
+
+.tt-badge{
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: #ef4444;
+  color: #fff;
+  border: 2px solid rgba(255,255,255,.70);
+}
+:root[data-theme="dark"] .tt-badge{ border-color: rgba(18,18,18,.70); }
+
+/* Ícones SVG do menu (sidebar) */
+.tt-ico-svg{ width: 18px; height: 18px; fill: currentColor; opacity: .95; }
 
 .tt-topbar-title{ font-weight: 700; color: var(--tt-text); }
 
@@ -680,146 +729,3 @@ body{
   opacity: 0.55 !important;
 }
 
-
-
-/* =======================
-   SIDEBAR COLLAPSE (DESKTOP)
-   - Usa o checkbox #ttNavToggle: unchecked = colapsado no desktop
-======================= */
-@media (min-width: 901px){
-  /* quando checkbox ESTÁ marcado, colapsa */
-  #ttNavToggle:checked ~ .tt-shell .tt-sidebar{
-    width: 88px;
-    flex-basis: 88px;
-    padding: 16px 10px;
-  }
-  #ttNavToggle:checked ~ .tt-shell .tt-brand{ justify-content: center; }
-  #ttNavToggle:checked ~ .tt-shell .tt-brand-text{ display:none; }
-  #ttNavToggle:checked ~ .tt-shell .tt-nav-item span{ display:none; }
-  #ttNavToggle:checked ~ .tt-shell .tt-nav-item{ justify-content:center; }
-  #ttNavToggle:checked ~ .tt-shell .tt-nav-item i{ margin:0; }
-  /* separador e ações */
-  #ttNavToggle:checked ~ .tt-shell .tt-nav-sep{ margin: 10px 8px; }
-}
-
-/* =======================
-   MOBILE OFF-CANVAS
-======================= */
-@media (max-width: 900px){
-  .tt-sidebar{ position: fixed; left:0; top:0; z-index: 2000; transform: translateX(-105%); transition: transform .18s ease; width: 280px; }
-  .tt-main{ flex: 1 1 auto; }
-  /* backdrop */
-  .tt-backdrop{ display:none; position: fixed; inset:0; background: rgba(0,0,0,.45); z-index: 1500; }
-  #ttNavToggle:checked ~ .tt-shell .tt-sidebar{ transform: translateX(0); }
-  #ttNavToggle:checked ~ .tt-shell .tt-backdrop{ display:block; }
-  .tt-close{ display:inline-flex; margin-left:auto; }
-}
-
-
-/* TT badge logo (fallback) */
-.tt-brand-logo{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);flex:0 0 42px;overflow:hidden}
-.tt-logo-badge{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;font-weight:800;letter-spacing:.5px;color:#fff;font-size:14px;}
-.tt-brand-link{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none;}
-.tt-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
-@media (max-width:900px){.tt-brand{padding-right:6px;}}
-
-/* === FIX: botão do menu (hambúrguer) sempre com cara de app (mobile/desktop) === */
-.tt-burger{
-  border-radius: 12px !important;
-  box-shadow: 0 10px 24px rgba(0,0,0,.16);
-}
-.tt-burger svg{
-  width: 22px;
-  height: 22px;
-  color: var(--tt-text);
-}
-:root[data-theme="dark"] .tt-burger{
-  background: rgba(18,18,18,.55) !important;
-  border-color: rgba(255,255,255,.14) !important;
-}
-:root[data-theme="dark"] .tt-burger svg{ color: rgba(255,255,255,.92); }
-
-
-
-/* =======================
-   NAV ICONS (SVG) + BURGER ANIMATION
-======================= */
-.tt-ico-svg{
-  width: 18px;
-  height: 18px;
-  display: block;
-  color: inherit;
-}
-
-/* Burger now uses 3 spans (animates to X) */
-.tt-burger .tt-burger-lines{
-  width: 22px;
-  height: 16px;
-  display: inline-block;
-  position: relative;
-}
-
-.tt-burger .tt-burger-lines span{
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  transform-origin: center;
-  transition: transform .22s ease, top .22s ease, opacity .18s ease;
-}
-
-.tt-burger .tt-burger-lines span:nth-child(1){ top: 2px; }
-.tt-burger .tt-burger-lines span:nth-child(2){ top: 7px; }
-.tt-burger .tt-burger-lines span:nth-child(3){ top: 12px; }
-
-#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(1){
-  top: 7px;
-  transform: rotate(45deg);
-}
-#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(2){
-  opacity: 0;
-}
-#ttNavToggle:checked ~ .tt-shell .tt-burger .tt-burger-lines span:nth-child(3){
-  top: 7px;
-  transform: rotate(-45deg);
-}
-
-/* Remove any old burger svg styling */
-.tt-burger svg{ display:none !important; }
-
-/* =======================
-   AUTO THEME (system)
-======================= */
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme]){
-    /* if JS hasn't set data-theme, default to dark vars */
-  }
-}
-
-/* =======================
-   BOOTSTRAP TEXT in DARK THEME
-======================= */
-:root[data-theme="dark"] .text-muted{ color: rgba(255,255,255,.65) !important; }
-:root[data-theme="dark"] .btn-outline-secondary{
-  color: rgba(255,255,255,.88) !important;
-  border-color: rgba(255,255,255,.22) !important;
-}
-:root[data-theme="dark"] .btn-outline-secondary:hover{
-  background: rgba(255,255,255,.12) !important;
-}
-
-
-
-/* =======================
-   FIX FINAL: burger visível e consistente (evita “quadrado bugado”)
-======================= */
-.tt-burger{ color: var(--tt-text) !important; }
-.tt-burger .tt-burger-lines{ display:inline-block; }
-.tt-burger .tt-burger-lines span{
-  margin: 0 !important;
-  width: auto !important;
-  background: currentColor !important;
-}
-:root[data-theme="dark"] .tt-burger{ color: rgba(255,255,255,.92) !important; }
