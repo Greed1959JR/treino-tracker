@@ -5,269 +5,314 @@
   <div class="ia-hero">
     <div class="ia-hero__left">
       <h2 class="ia-title">IA Treinos <span class="ia-badge">Personal IA</span></h2>
-      <p class="ia-subtitle">Responda o que souber (pode escolher <strong>Não sei</strong>) e descreva seu objetivo. O gerador usa apenas exercícios do seu app.</p>
+      <p class="ia-subtitle">Responda o que souber (pode escolher <strong>Não sei</strong>) e avance por etapas. No final, a IA monta treinos usando apenas exercícios do seu app.</p>
     </div>
     <div class="ia-hero__right">
       <div class="ia-mini">
         <div class="ia-mini__label">Dica</div>
-        <div class="ia-mini__text">Quanto mais você preenche, mais “cirúrgico” o treino fica. Mas dá pra gerar mesmo com quase tudo em <strong>Não sei</strong>.</div>
+        <div class="ia-mini__text" id="iaMiniTip">Treino bom é aquele que você consegue repetir por semanas, progredindo aos poucos.</div>
       </div>
     </div>
   </div>
 
-  <!-- FORM -->
-  <form id="iaForm" class="ia-grid" method="POST" action="{{ url_for('ia_treinos') }}">
+  <!-- Stepper -->
+  <div class="ia-stepper" role="navigation" aria-label="Etapas do formulário">
+    <div class="ia-stepper__meta">
+      <div class="ia-stepper__title">Configuração</div>
+      <div class="ia-stepper__counter"><span id="iaStepNow">1</span>/<span id="iaStepTotal">5</span></div>
+    </div>
+
+    <div class="ia-stepper__track" aria-hidden="true">
+      <span class="ia-stepper__dot is-on"></span>
+      <span class="ia-stepper__dot"></span>
+      <span class="ia-stepper__dot"></span>
+      <span class="ia-stepper__dot"></span>
+      <span class="ia-stepper__dot"></span>
+      <span class="ia-stepper__bar"><span class="ia-stepper__barFill" id="iaStepBar"></span></span>
+    </div>
+
+    <div class="ia-stepper__labels">
+      <div class="ia-stepper__label is-on" data-step-label="0">Perfil</div>
+      <div class="ia-stepper__label" data-step-label="1">Objetivo</div>
+      <div class="ia-stepper__label" data-step-label="2">Rotina</div>
+      <div class="ia-stepper__label" data-step-label="3">Limitações</div>
+      <div class="ia-stepper__label" data-step-label="4">Gerar</div>
+    </div>
+  </div>
+
+  <form id="iaForm" class="ia-grid ia-wizard" method="POST" action="{{ url_for('ia_treinos') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
 
-    <!-- Pedido + quantidade -->
-    <section class="ia-card ia-card--wide">
-      <header class="ia-card__header">
+    <!-- Step 1: Perfil -->
+    <section class="ia-card ia-step is-on" data-step="0">
+      <div class="ia-card__head">
         <div>
-          <h3 class="ia-card__title">O que você quer?</h3>
-          <p class="ia-card__hint">Ex.: “hipertrofia, 4x/semana, 60min, foco em costas e glúteo”.</p>
+          <div class="ia-card__kicker">Etapa 1</div>
+          <h3 class="ia-card__title">Perfil básico</h3>
+          <p class="ia-card__desc">Se você não souber, escolha <strong>Não sei</strong>. Quanto mais completo, melhor o treino.</p>
         </div>
-        <div class="ia-card__meta">
-          <label class="ia-label">Quantidade de treinos</label>
-          <input class="ia-input" type="number" min="1" max="10" name="quantidade" value="1">
-          <div class="ia-help">Máx. 10</div>
-        </div>
-      </header>
+      </div>
 
-      <textarea class="ia-textarea" name="pedido" rows="3" placeholder="Escreva aqui o que você quer..."></textarea>
+      <div class="ia-fields">
+        <div class="ia-field">
+          <label class="ia-label" for="idade">Idade</label>
+          <select class="ia-input" id="idade" name="idade">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(12, 81) %}
+            <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="altura_cm">Altura (cm)</label>
+          <select class="ia-input" id="altura_cm" name="altura_cm">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(130, 211) %}
+            <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="peso_kg">Peso (kg)</label>
+          <select class="ia-input" id="peso_kg" name="peso_kg">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(35, 181) %}
+            <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="gordura_percent">% Gordura (estimada)</label>
+          <select class="ia-input" id="gordura_percent" name="gordura_percent">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(5, 51) %}
+            <option value="{{ i }}">{{ i }}%</option>
+            {% endfor %}
+          </select>
+          <div class="ia-help">Se não tiver bioimpedância/plicômetro, pode deixar em “Não sei”.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Objetivo -->
+    <section class="ia-card ia-step" data-step="1">
+      <div class="ia-card__head">
+        <div>
+          <div class="ia-card__kicker">Etapa 2</div>
+          <h3 class="ia-card__title">Objetivo e nível</h3>
+          <p class="ia-card__desc">Isso define a estrutura: volume, intensidade e descanso.</p>
+        </div>
+      </div>
+
+      <div class="ia-fields">
+        <div class="ia-field">
+          <label class="ia-label" for="nivel">Nível</label>
+          <select class="ia-input" id="nivel" name="nivel">
+            <option value="Não sei" selected>Não sei</option>
+            <option value="Iniciante">Iniciante</option>
+            <option value="Intermediário">Intermediário</option>
+            <option value="Avançado">Avançado</option>
+          </select>
+        </div>
+
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="objetivo">Objetivo</label>
+          <select class="ia-input" id="objetivo" name="objetivo">
+            <option value="Não sei" selected>Não sei</option>
+            <option value="Hipertrofia">Hipertrofia (ganho de massa)</option>
+            <option value="Força">Força</option>
+            <option value="Emagrecimento">Emagrecimento</option>
+            <option value="Condicionamento">Condicionamento</option>
+            <option value="Misto">Misto</option>
+          </select>
+        </div>
+
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="foco">Foco extra</label>
+          <input class="ia-input" id="foco" name="foco" placeholder="Ex: costas e glúteo, postura, corrida… (ou Não sei)" value="Não sei">
+          <div class="ia-chips" data-target="foco">
+            <button class="ia-chip" type="button" data-value="Costas">Costas</button>
+            <button class="ia-chip" type="button" data-value="Glúteo">Glúteo</button>
+            <button class="ia-chip" type="button" data-value="Peito">Peito</button>
+            <button class="ia-chip" type="button" data-value="Pernas">Pernas</button>
+            <button class="ia-chip" type="button" data-value="Ombros">Ombros</button>
+            <button class="ia-chip" type="button" data-value="Core">Core</button>
+            <button class="ia-chip" type="button" data-value="Postura">Postura</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Rotina -->
+    <section class="ia-card ia-step" data-step="2">
+      <div class="ia-card__head">
+        <div>
+          <div class="ia-card__kicker">Etapa 3</div>
+          <h3 class="ia-card__title">Rotina e equipamentos</h3>
+          <p class="ia-card__desc">A IA adapta o treino ao seu tempo e ao que você tem disponível.</p>
+        </div>
+      </div>
+
+      <div class="ia-fields">
+        <div class="ia-field">
+          <label class="ia-label" for="dias_semana">Dias/semana</label>
+          <select class="ia-input" id="dias_semana" name="dias_semana">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(1, 8) %}
+            <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="tempo_min">Tempo (min)</label>
+          <select class="ia-input" id="tempo_min" name="tempo_min">
+            <option value="Não sei" selected>Não sei</option>
+            {% for i in range(20, 121, 5) %}
+            <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="local">Local</label>
+          <select class="ia-input" id="local" name="local">
+            <option value="Não sei" selected>Não sei</option>
+            <option value="Academia">Academia</option>
+            <option value="Casa">Casa</option>
+            <option value="Misto">Misto</option>
+          </select>
+        </div>
+
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="equipamentos">Equipamentos</label>
+          <textarea class="ia-input ia-input--area" id="equipamentos" name="equipamentos" rows="2" placeholder="Ex: halteres, banco, barra, máquinas… (ou Não sei)">Não sei</textarea>
+          <div class="ia-chips" data-target="equipamentos">
+            <button class="ia-chip" type="button" data-value="Halteres">Halteres</button>
+            <button class="ia-chip" type="button" data-value="Barra">Barra</button>
+            <button class="ia-chip" type="button" data-value="Máquinas">Máquinas</button>
+            <button class="ia-chip" type="button" data-value="Elástico">Elástico</button>
+            <button class="ia-chip" type="button" data-value="Peso corporal">Peso corporal</button>
+            <button class="ia-chip" type="button" data-value="Esteira">Esteira</button>
+            <button class="ia-chip" type="button" data-value="Bicicleta">Bicicleta</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: Limitações -->
+    <section class="ia-card ia-step" data-step="3">
+      <div class="ia-card__head">
+        <div>
+          <div class="ia-card__kicker">Etapa 4</div>
+          <h3 class="ia-card__title">Limitações e dores</h3>
+          <p class="ia-card__desc">Isso é essencial para a IA evitar exercícios que te prejudiquem.</p>
+        </div>
+      </div>
+
+      <div class="ia-fields">
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="restricoes">Restrições / dores</label>
+          <textarea class="ia-input ia-input--area" id="restricoes" name="restricoes" rows="2" placeholder="Ex: dor no joelho, lombar, ombro… (ou Não sei)">Não sei</textarea>
+          <div class="ia-chips" data-target="restricoes">
+            <button class="ia-chip" type="button" data-value="Joelho">Joelho</button>
+            <button class="ia-chip" type="button" data-value="Lombar">Lombar</button>
+            <button class="ia-chip" type="button" data-value="Ombro">Ombro</button>
+            <button class="ia-chip" type="button" data-value="Punho">Punho</button>
+            <button class="ia-chip" type="button" data-value="Quadril">Quadril</button>
+            <button class="ia-chip" type="button" data-value="Cervical">Cervical</button>
+          </div>
+        </div>
+
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="divisao">Divisão desejada</label>
+          <input class="ia-input" id="divisao" name="divisao" placeholder="Ex: Full body, ABC, ABCD… (ou Não sei)" value="Não sei">
+          <div class="ia-chips" data-target="divisao">
+            <button class="ia-chip" type="button" data-value="Full body">Full body</button>
+            <button class="ia-chip" type="button" data-value="ABC">ABC</button>
+            <button class="ia-chip" type="button" data-value="ABCD">ABCD</button>
+            <button class="ia-chip" type="button" data-value="Upper/Lower">Upper/Lower</button>
+            <button class="ia-chip" type="button" data-value="PPL">PPL</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 5: Gerar -->
+    <section class="ia-card ia-step" data-step="4">
+      <div class="ia-card__head">
+        <div>
+          <div class="ia-card__kicker">Etapa 5</div>
+          <h3 class="ia-card__title">Pedido e quantidade</h3>
+          <p class="ia-card__desc">Diga em uma frase o que você quer. A IA gera exatamente a quantidade escolhida.</p>
+        </div>
+      </div>
+
+      <div class="ia-fields">
+        <div class="ia-field ia-field--wide">
+          <label class="ia-label" for="pedido">O que você quer?</label>
+          <textarea class="ia-input ia-input--area" id="pedido" name="pedido" rows="3" placeholder="Ex: Quero hipertrofia, 4x por semana, 60min, foco em costas e glúteo."></textarea>
+        </div>
+
+        <div class="ia-field">
+          <label class="ia-label" for="quantidade">Quantidade de treinos</label>
+          <input class="ia-input" id="quantidade" name="quantidade" type="number" min="1" max="10" value="1">
+          <div class="ia-help">Dica: 4 treinos costuma virar ABCD ou Upper/Lower.</div>
+        </div>
+      </div>
 
       <div class="ia-actions">
         <button id="btnGerar" class="ia-btn ia-btn--primary" type="submit">
           <span class="ia-btn__text">Gerar treinos com IA</span>
           <span class="ia-spinner" aria-hidden="true"></span>
         </button>
-
         <div id="iaStatus" class="ia-status" aria-live="polite"></div>
       </div>
     </section>
 
-    <!-- Perfil -->
-    <section class="ia-card">
-      <header class="ia-card__header">
-        <h3 class="ia-card__title">Perfil</h3>
-        <p class="ia-card__hint">Se não souber, escolha <strong>Não sei</strong> ou deixe em branco.</p>
-      </header>
-
-      <div class="ia-fields">
-        <div class="ia-field">
-          <label class="ia-label">Idade</label>
-          <select class="ia-input" name="idade">
-            <option value="">Não sei</option>
-            {% for n in range(14, 81) %}
-              <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="ia-field">
-          <label class="ia-label">Altura (cm)</label>
-          <select class="ia-input" name="altura_cm">
-            <option value="">Não sei</option>
-            {% for n in range(140, 211) %}
-              <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="ia-field">
-          <label class="ia-label">Peso (kg)</label>
-          <input class="ia-input" type="number" step="0.1" min="30" max="250" name="peso_kg" placeholder="Não sei">
-        </div>
-
-        <div class="ia-field">
-          <label class="ia-label">% Gordura</label>
-          <select class="ia-input" name="gordura_percent">
-            <option value="">Não sei</option>
-            {% for n in range(5, 51) %}
-              <option value="{{ n }}">{{ n }}%</option>
-            {% endfor %}
-          </select>
-          <div class="ia-help">Estimativa serve.</div>
-        </div>
-
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Nível</label>
-          <select class="ia-input" name="nivel">
-            <option value="">Não sei</option>
-            <option value="iniciante">Iniciante</option>
-            <option value="intermediario">Intermediário</option>
-            <option value="avancado">Avançado</option>
-          </select>
-        </div>
-      </div>
-    </section>
-
-    <!-- Objetivo e rotina -->
-    <section class="ia-card">
-      <header class="ia-card__header">
-        <h3 class="ia-card__title">Objetivo & Rotina</h3>
-        <p class="ia-card__hint">Isso é o que mais impacta a prescrição.</p>
-      </header>
-
-      <div class="ia-fields">
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Objetivo</label>
-          <select class="ia-input" name="objetivo">
-            <option value="">Não sei</option>
-            <option value="hipertrofia">Hipertrofia</option>
-            <option value="forca">Força</option>
-            <option value="emagrecimento">Emagrecimento</option>
-            <option value="condicionamento">Condicionamento</option>
-            <option value="misto">Misto</option>
-          </select>
-        </div>
-
-        <div class="ia-field">
-          <label class="ia-label">Dias/semana</label>
-          <select class="ia-input" name="dias_semana">
-            <option value="">Não sei</option>
-            {% for n in range(1, 8) %}
-              <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="ia-field">
-          <label class="ia-label">Tempo (min)</label>
-          <select class="ia-input" name="tempo_min">
-            <option value="">Não sei</option>
-            {% for n in [20,25,30,35,40,45,50,55,60,70,80,90] %}
-              <option value="{{ n }}">{{ n }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Local</label>
-          <select class="ia-input" name="local">
-            <option value="">Não sei</option>
-            <option value="academia">Academia</option>
-            <option value="casa">Casa</option>
-            <option value="ao_ar_livre">Ao ar livre</option>
-          </select>
-        </div>
-
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Equipamentos</label>
-          <div class="ia-chips" data-target="equipamentos">
-            <button class="ia-chip" type="button" data-value="peso corporal">Peso corporal</button>
-            <button class="ia-chip" type="button" data-value="halteres">Halteres</button>
-            <button class="ia-chip" type="button" data-value="barra">Barra</button>
-            <button class="ia-chip" type="button" data-value="maquinas">Máquinas</button>
-            <button class="ia-chip" type="button" data-value="elastico">Elástico</button>
-            <button class="ia-chip" type="button" data-value="kettlebell">Kettlebell</button>
-          </div>
-          <input id="equipamentos" class="ia-input" name="equipamentos" placeholder="Ou escreva (opcional) — ex: halteres, banco" />
-          <div class="ia-help">Clique nos chips para preencher rápido.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Preferências -->
-    <section class="ia-card">
-      <header class="ia-card__header">
-        <h3 class="ia-card__title">Preferências</h3>
-        <p class="ia-card__hint">Opcional, mas ajuda a IA a escolher uma divisão melhor.</p>
-      </header>
-
-      <div class="ia-fields">
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Divisão desejada</label>
-          <select class="ia-input" name="divisao">
-            <option value="">Não sei</option>
-            <option value="full body">Full body</option>
-            <option value="superior/inferior">Superior / Inferior</option>
-            <option value="ABC">ABC</option>
-            <option value="ABCD">ABCD</option>
-            <option value="PPL">Push Pull Legs</option>
-          </select>
-        </div>
-
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Foco extra</label>
-          <div class="ia-chips" data-target="foco">
-            <button class="ia-chip" type="button" data-value="gluteo">Glúteo</button>
-            <button class="ia-chip" type="button" data-value="costas">Costas</button>
-            <button class="ia-chip" type="button" data-value="peito">Peito</button>
-            <button class="ia-chip" type="button" data-value="pernas">Pernas</button>
-            <button class="ia-chip" type="button" data-value="postura">Postura</button>
-            <button class="ia-chip" type="button" data-value="core">Core</button>
-          </div>
-          <input id="foco" class="ia-input" name="foco" placeholder="Ou escreva (opcional) — ex: ombro, panturrilha" />
-        </div>
-      </div>
-    </section>
-
-    <!-- Restrições -->
-    <section class="ia-card">
-      <header class="ia-card__header">
-        <h3 class="ia-card__title">Restrições / dores</h3>
-        <p class="ia-card__hint">Se houver dor/lesão, descreva aqui pra IA adaptar.</p>
-      </header>
-
-      <div class="ia-fields">
-        <div class="ia-field ia-field--wide">
-          <label class="ia-label">Restrições</label>
-          <div class="ia-chips" data-target="restricoes">
-            <button class="ia-chip" type="button" data-value="joelho">Joelho</button>
-            <button class="ia-chip" type="button" data-value="lombar">Lombar</button>
-            <button class="ia-chip" type="button" data-value="ombro">Ombro</button>
-            <button class="ia-chip" type="button" data-value="punho">Punho</button>
-            <button class="ia-chip" type="button" data-value="quadril">Quadril</button>
-          </div>
-          <textarea id="restricoes" class="ia-textarea ia-textarea--sm" name="restricoes" rows="2" placeholder="Não sei / sem restrições (ou descreva)"></textarea>
-        </div>
-      </div>
-    </section>
+    <!-- Footer nav -->
+    <div class="ia-nav">
+      <button type="button" class="ia-nav__btn" id="iaPrev">← Voltar</button>
+      <button type="button" class="ia-nav__btn ia-nav__btn--primary" id="iaNext">Próximo →</button>
+    </div>
   </form>
 
-  <!-- PREVIEW -->
-  <section class="ia-preview" id="previewSection">
-    {% if preview %}
-      {% if preview.type == 'non_workout' %}
-        <div class="ia-alert ia-alert--info">{{ preview.message }}</div>
-      {% elif preview.type == 'workouts' %}
-        <h3 class="ia-preview__title">Prévia</h3>
-        <div class="ia-preview__grid">
-          {% for w in preview.workouts %}
-            <div class="ia-workout">
-              <div class="ia-workout__title">{{ w.nome or w.nome_treino }}</div>
-              {% if w.descricao %}<div class="ia-workout__desc">{{ w.descricao }}</div>{% endif %}
-              <ol class="ia-workout__list">
-                {% for ex in w.exercicios %}
-                  <li>
-                    <strong>{{ ex.nome or ex.exercicio_nome }}</strong>
-                    — {{ ex.series }} séries • reps: {{ ex.reps }}
-                    {% if ex.observacao %}<div class="ia-workout__obs">{{ ex.observacao }}</div>{% endif %}
-                  </li>
-                {% endfor %}
-              </ol>
-            </div>
-          {% endfor %}
-        </div>
+  <section class="ia-preview" id="previewSection"></section>
 
-        <div class="ia-save">
-          <button id="btnSalvar" class="ia-btn ia-btn--success" type="button">
-            <span class="ia-btn__text">Salvar treinos</span>
-            <span class="ia-spinner" aria-hidden="true"></span>
-          </button>
-          <div id="iaSaveStatus" class="ia-status" aria-live="polite"></div>
+  <!-- Loading overlay -->
+  <div class="ia-overlay" id="iaOverlay" aria-hidden="true">
+    <div class="ia-overlay__panel" role="status" aria-live="polite">
+      <div class="ia-overlay__top">
+        <div class="ia-overlay__title">Montando seu treino…</div>
+        <div class="ia-overlay__sub" id="iaOverlayTip">Analisando suas respostas.</div>
+      </div>
 
-          <!-- fallback sem JS -->
-          <noscript>
-            <form method="POST" action="{{ url_for('ia_treinos_salvar') }}" class="mt-3">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-              <button class="ia-btn ia-btn--success" type="submit">Salvar treinos</button>
-            </form>
-          </noscript>
+      <div class="ia-progress">
+        <div class="ia-progress__bar"><div class="ia-progress__fill" id="iaProgressFill"></div></div>
+        <div class="ia-progress__meta"><span id="iaProgressPct">0%</span> • Pode levar alguns segundos</div>
+      </div>
+
+      <div class="ia-skeleton">
+        <div class="ia-skelCard">
+          <div class="ia-skelLine w60"></div>
+          <div class="ia-skelLine w90"></div>
+          <div class="ia-skelLine w80"></div>
+          <div class="ia-skelLine w70"></div>
         </div>
-      {% endif %}
-    {% endif %}
-  </section>
+        <div class="ia-skelCard">
+          <div class="ia-skelLine w50"></div>
+          <div class="ia-skelLine w85"></div>
+          <div class="ia-skelLine w75"></div>
+          <div class="ia-skelLine w65"></div>
+        </div>
+      </div>
+
+      <div class="ia-overlay__footer">Dica: se o treino ficar “fácil”, o segredo é <strong>progredir carga</strong> ou reps aos poucos.</div>
+    </div>
+  </div>
 </div>
 
 <script src="{{ url_for('static', filename='js/ia_treinos.js') }}"></script>
