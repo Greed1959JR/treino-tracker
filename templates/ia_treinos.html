@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}IA Treinos · Treino Tracker{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="mb-1">Personal IA</h2>
+      <div class="text-muted">Responda o básico e eu monto treinos. Se você não souber algo, marque <strong>Não sei</strong>.</div>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('ia_treinos_gerar') }}" class="card p-3 mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label fw-semibold">O que você quer?</label>
+        <textarea class="form-control" name="pedido" rows="3" placeholder="Ex.: Quero 4 treinos por semana pra hipertrofia, 60 min, foco em costas e glúteo, academia.">{{ form.pedido or '' }}</textarea>
+        <div class="form-text">Se você escrever sobre outra coisa, eu respondo sem erro, mas aqui eu só monto treinos.</div>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label class="form-label fw-semibold">Quantos treinos gerar?</label>
+        <select class="form-select" name="quantidade">
+          {% for i in range(1, 11) %}
+            <option value="{{ i }}" {{ 'selected' if (form.quantidade|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12"><hr class="my-2"></div>
+
+      <div class="col-6 col-md-3">
+        <label class="form-label">Idade</label>
+        <select class="form-select" name="idade">
+          <option value="">Não sei</option>
+          {% for i in range(12, 81) %}
+            <option value="{{ i }}" {{ 'selected' if (form.idade|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label class="form-label">Altura (cm)</label>
+        <select class="form-select" name="altura_cm">
+          <option value="">Não sei</option>
+          {% for i in range(130, 221) %}
+            <option value="{{ i }}" {{ 'selected' if (form.altura_cm|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label class="form-label">Peso (kg)</label>
+        <select class="form-select" name="peso_kg">
+          <option value="">Não sei</option>
+          {% for i in range(35, 201) %}
+            <option value="{{ i }}" {{ 'selected' if (form.peso_kg|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label class="form-label">Gordura corporal (%)</label>
+        <select class="form-select" name="gordura_percent">
+          <option value="">Não sei</option>
+          {% for i in range(5, 61) %}
+            <option value="{{ i }}" {{ 'selected' if (form.gordura_percent|int == i) else '' }}>{{ i }}%</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <label class="form-label">Objetivo</label>
+        {% set val = form.objetivo or '' %}
+        <select class="form-select" name="objetivo">
+          <option value="" {{ 'selected' if val=='' else '' }}>Não sei</option>
+          <option value="hipertrofia" {{ 'selected' if val=='hipertrofia' else '' }}>Hipertrofia</option>
+          <option value="forca" {{ 'selected' if val=='forca' else '' }}>Força</option>
+          <option value="emagrecimento" {{ 'selected' if val=='emagrecimento' else '' }}>Emagrecimento</option>
+          <option value="condicionamento" {{ 'selected' if val=='condicionamento' else '' }}>Condicionamento</option>
+          <option value="misto" {{ 'selected' if val=='misto' else '' }}>Misto</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <label class="form-label">Nível</label>
+        {% set val = form.nivel or '' %}
+        <select class="form-select" name="nivel">
+          <option value="" {{ 'selected' if val=='' else '' }}>Não sei</option>
+          <option value="iniciante" {{ 'selected' if val=='iniciante' else '' }}>Iniciante</option>
+          <option value="intermediario" {{ 'selected' if val=='intermediario' else '' }}>Intermediário</option>
+          <option value="avancado" {{ 'selected' if val=='avancado' else '' }}>Avançado</option>
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label class="form-label">Dias/semana</label>
+        <select class="form-select" name="dias_semana">
+          <option value="">Não sei</option>
+          {% for i in range(1, 8) %}
+            <option value="{{ i }}" {{ 'selected' if (form.dias_semana|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label class="form-label">Tempo/treino (min)</label>
+        <select class="form-select" name="tempo_min">
+          <option value="">Não sei</option>
+          {% for i in [20,30,40,45,50,60,70,80,90] %}
+            <option value="{{ i }}" {{ 'selected' if (form.tempo_min|int == i) else '' }}>{{ i }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <label class="form-label">Local</label>
+        {% set val = form.local_treino or '' %}
+        <select class="form-select" name="local_treino">
+          <option value="" {{ 'selected' if val=='' else '' }}>Não sei</option>
+          <option value="academia" {{ 'selected' if val=='academia' else '' }}>Academia</option>
+          <option value="casa" {{ 'selected' if val=='casa' else '' }}>Casa</option>
+          <option value="misto" {{ 'selected' if val=='misto' else '' }}>Misto</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-md-8">
+        <label class="form-label">Equipamentos (vírgula)</label>
+        <input class="form-control" name="equipamentos" placeholder="Ex.: halteres, barra, máquinas, elástico, peso corporal" value="{{ form.equipamentos or '' }}">
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label">Restrições / lesões (opcional)</label>
+        <input class="form-control" name="restricoes" placeholder="Ex.: dor no joelho, lombar sensível" value="{{ form.restricoes or '' }}">
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label class="form-label">Divisão preferida</label>
+        {% set val = form.divisao or '' %}
+        <select class="form-select" name="divisao">
+          <option value="" {{ 'selected' if val=='' else '' }}>Não sei</option>
+          <option value="A/B" {{ 'selected' if val=='A/B' else '' }}>A/B</option>
+          <option value="ABC" {{ 'selected' if val=='ABC' else '' }}>ABC</option>
+          <option value="ABCD" {{ 'selected' if val=='ABCD' else '' }}>ABCD</option>
+          <option value="fullbody" {{ 'selected' if val=='fullbody' else '' }}>Full body</option>
+          <option value="PPL" {{ 'selected' if val=='PPL' else '' }}>Push/Pull/Legs</option>
+        </select>
+      </div>
+
+      <div class="col-12 col-md-3">
+        <label class="form-label">Foco (opcional)</label>
+        <input class="form-control" name="foco" placeholder="Ex.: costas, glúteo" value="{{ form.foco or '' }}">
+      </div>
+
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">Gerar com IA</button>
+        {% if ai_result and ai_result.type == 'workouts' %}
+          <form method="POST" action="{{ url_for('ia_treinos_limpar') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline-secondary" type="submit">Limpar preview</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+
+  {% if ai_result %}
+    {% if ai_result.type == 'non_workout' %}
+      <div class="alert alert-info">{{ ai_result.message }}</div>
+    {% elif ai_result.type == 'workouts' %}
+      <div class="card p-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <h4 class="mb-0">Preview dos treinos</h4>
+          <form method="POST" action="{{ url_for('ia_treinos_salvar') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-success" type="submit">Salvar treinos</button>
+          </form>
+        </div>
+
+        {% for t in ai_result.workouts %}
+          <div class="border rounded p-3 mb-3">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+              <div>
+                <div class="fw-semibold">{{ t.nome }}</div>
+                <div class="text-muted small">{{ t.descricao }}</div>
+              </div>
+              <span class="badge text-bg-secondary">{{ (t.exercicios|length) }} exercícios</span>
+            </div>
+            <div class="mt-2">
+              <ol class="mb-0">
+                {% for ex in t.exercicios %}
+                  <li class="mb-1">
+                    <strong>{{ ex.nome }}</strong> — {{ ex.series }}x {{ ex.reps }}
+                    {% if ex.descanso_seg and ex.descanso_seg > 0 %} · descanso {{ ex.descanso_seg }}s{% endif %}
+                    {% if ex.observacao %}<div class="text-muted small">{{ ex.observacao }}</div>{% endif %}
+                  </li>
+                {% endfor %}
+              </ol>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <div class="text-muted small mt-3">
+    Dica: você pode marcar <strong>Não sei</strong> em tudo e ainda assim eu vou montar algo seguro e progressivo.
+  </div>
+</div>
+{% endblock %}
