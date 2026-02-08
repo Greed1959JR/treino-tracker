@@ -23,7 +23,7 @@
       <span aria-hidden="true">📄</span> PDF
     </a>
 
-    <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" data-vibrate="12">
+    <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" data-vibrate="12">
       <span aria-hidden="true">＋</span> Adicionar
     </a>
   </div>
@@ -74,7 +74,7 @@
 <div class="tt-card tt-empty">
   <div class="tt-empty-title">Sem exercícios</div>
   <div class="tt-empty-sub">Adicione pelo menos 1 exercício para iniciar.</div>
-  <a class="tt-btn tt-btn-primary tt-press" href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}">Adicionar exercício</a>
+  <a class="tt-btn tt-btn-primary tt-press" href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}">Adicionar exercício</a>
 </div>
 {% endif %}
 
@@ -86,7 +86,7 @@
       <span aria-hidden="true">▶</span> Iniciar treino
     </button>
   </form>
-  <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicio', treino_id=treino.id) }}" data-vibrate="12">＋</a>
+  <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" data-vibrate="12">＋</a>
   <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('ver_treinos') }}">←</a>
 </div>
 

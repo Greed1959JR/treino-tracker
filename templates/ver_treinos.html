@@ -114,28 +114,18 @@
     closeAllMenus();
   });
 
-  // DRAG & DROP (salvar ordem)
+  // DRAG & DROP (touch-friendly) — usa SortableJS quando disponível
   const list = document.getElementById("treinosList");
-  let dragged = null;
-
-  function getOrderIds(){
-    return Array.from(list.querySelectorAll(".tt-treino-card[draggable='true']")).map(li => li.dataset.id);
-  }
-
-  async function salvarOrdem(){
+  async function salvarOrdem(ids){
     try{
       const resp = await fetch("/treinos/reordenar", {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
         credentials: "same-origin",
-        body: JSON.stringify({ ordem_ids: getOrderIds() })
+        body: JSON.stringify({ ordem_ids: ids })
       });
       const data = await resp.json().catch(()=>({}));
-      if (!resp.ok || !data.ok) {
-        console.error(data);
-        showToast("Erro ao salvar ordem", true);
-        return;
-      }
+      if (!resp.ok || !data.ok) throw new Error("bad response");
       showToast("✅ Ordem salva");
       if (navigator.vibrate) navigator.vibrate(10);
     } catch(e){
@@ -144,33 +134,48 @@
     }
   }
 
-  list.addEventListener("dragstart", (e) => {
-    const li = e.target.closest(".tt-treino-card");
-    if (!li) return;
-    dragged = li;
-    li.classList.add("dragging");
-    e.dataTransfer.effectAllowed = "move";
-  });
+  function idsFromDom(){
+    return Array.from(list.querySelectorAll("[data-tt-item]")).map(li=>li.dataset.id);
+  }
 
-  list.addEventListener("dragend", () => {
-    if (dragged) dragged.classList.remove("dragging");
-    dragged = null;
-  });
-
-  list.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    const over = e.target.closest(".tt-treino-card");
-    if (!over || !dragged || over === dragged) return;
-
-    const rect = over.getBoundingClientRect();
-    const after = (e.clientY - rect.top) > rect.height / 2;
-    if (after) over.after(dragged);
-    else over.before(dragged);
-  });
-
-  list.addEventListener("drop", async (e) => {
-    e.preventDefault();
-    await salvarOrdem();
-  });
+  if (window.Sortable && list){
+    Sortable.create(list, {
+      animation: 150,
+      draggable: ".tt-treino-card",
+      handle: ".tt-drag",
+      // Mobile:
+      delay: 180,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 8,
+      onEnd: async function(){ await salvarOrdem(idsFromDom()); }
+    });
+  } else {
+    // fallback desktop drag
+    let dragged = null;
+    list.addEventListener("dragstart", (e) => {
+      const li = e.target.closest(".tt-treino-card");
+      if (!li) return;
+      dragged = li;
+      li.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    list.addEventListener("dragend", () => {
+      if (dragged) dragged.classList.remove("dragging");
+      dragged = null;
+    });
+    list.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const over = e.target.closest(".tt-treino-card");
+      if (!over || !dragged || over === dragged) return;
+      const rect = over.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      if (after) over.after(dragged);
+      else over.before(dragged);
+    });
+    list.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      await salvarOrdem(idsFromDom());
+    });
+  }
 </script>
 {% endblock %}
