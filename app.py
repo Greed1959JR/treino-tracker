@@ -152,15 +152,7 @@ def _jwt_get_exp(access_token: str) -> int | None:
         exp = data.get('exp')
         return int(exp) if exp is not None else None
     except Exception:
-
-@app.route("/prs")
-@login_required
-def prs():
-    """Página de recordes pessoais (PRs)."""
-    return render_template("prs.html")
-
-
-  return None
+        return None
 
 
 def _auth_refresh(refresh_token: str):
@@ -1970,6 +1962,14 @@ def menu():
 def exercicios_alias():
     # Algumas versões antigas/prefetch chamam /exercicios. Mantemos um alias para evitar 404.
     return redirect(url_for('menu'))
+
+
+@app.route("/prs")
+@login_required
+def prs():
+    """Página de recordes pessoais (PRs)."""
+    return render_template("prs.html")
+
 
 
 # =========================
