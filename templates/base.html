@@ -65,16 +65,14 @@
           {# 🔔 Notificações (convites/notes). Fica no topo como apps profissionais #}
           {% set role = (current_profile.active_role if current_profile else 'student') %}
           {% set notif_href = (url_for('coach_notas') if role == 'coach' else url_for('notas')) %}
-          <a class="tt-icon-btn" href="{{ notif_href }}" aria-label="Notificações">
+          <button class="tt-icon-btn" type="button" id="ttNotifBtn" aria-label="Notificações" data-fallback-href="{{ notif_href }}">
             <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Z"/>
-              <path d="M18 16.5H6c1.2-1.2 2-2.2 2-5.5a4 4 0 1 1 8 0c0 3.3.8 4.3 2 5.5Z"/>
-              <path d="M9.1 4.8A3.9 3.9 0 0 1 12 3.5c1.1 0 2.1.4 2.9 1.1" fill="none"/>
+              <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 1 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2Z"></path>
             </svg>
-            {% if notifications_count|int > 0 %}
+            {% if notifications_count and notifications_count > 0 %}
               <span class="tt-badge" aria-label="{{ notifications_count }} notificações">{{ notifications_count }}</span>
             {% endif %}
-          </a>
+          </button>
         </div>
       </header>
 
@@ -109,5 +107,52 @@
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
   <script src="{{ url_for('static', filename='js/prefetch.js') }}"></script>
+<!-- Drawer de Notificações (abre pelo sino no topo) -->
+<input class="tt-drawer-toggle" type="checkbox" id="tt-notif-toggle" aria-hidden="true">
+<label class="tt-notif-backdrop" for="tt-notif-toggle" aria-hidden="true"></label>
+<aside class="tt-notif-drawer" role="dialog" aria-label="Notificações">
+  <div class="tt-notif-header">
+    <div class="tt-notif-title">Notificações</div>
+    <label class="tt-notif-close" for="tt-notif-toggle" aria-label="Fechar">×</label>
+  </div>
+  <div class="tt-notif-body" id="ttNotifBody">
+    <div class="tt-notif-skeleton">Carregando…</div>
+  </div>
+  <div class="tt-notif-footer">
+    <a class="tt-notif-link" href="{{ notif_href }}">Ver todas</a>
+  </div>
+</aside>
+
+<script>
+  (function() {
+    const btn = document.getElementById('ttNotifBtn');
+    const toggle = document.getElementById('tt-notif-toggle');
+    const body = document.getElementById('ttNotifBody');
+    let loaded = false;
+
+    function openDrawer() {
+      toggle.checked = true;
+      // carrega uma vez por abertura (com cache simples)
+      body.innerHTML = '<div class="tt-notif-skeleton">Carregando…</div>';
+      fetch('/notificacoes/painel', { headers: { 'X-Requested-With': 'fetch' } })
+        .then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(html => { body.innerHTML = html; loaded = true; })
+        .catch(() => {
+          const fallback = btn?.dataset?.fallbackHref || '{{ notif_href }}';
+          body.innerHTML = '<div class="tt-notif-error">Não foi possível carregar agora. <a href="' + fallback + '">Abrir página</a></div>';
+        });
+    }
+
+    if (btn) {
+      btn.addEventListener('click', function() {
+        openDrawer();
+      });
+    }
+  })();
+</script>
+
 </body>
 </html>
