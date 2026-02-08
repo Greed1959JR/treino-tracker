@@ -152,7 +152,15 @@ def _jwt_get_exp(access_token: str) -> int | None:
         exp = data.get('exp')
         return int(exp) if exp is not None else None
     except Exception:
-        return None
+
+@app.route("/prs")
+@login_required
+def prs():
+    """Página de recordes pessoais (PRs)."""
+    return render_template("prs.html")
+
+
+  return None
 
 
 def _auth_refresh(refresh_token: str):
