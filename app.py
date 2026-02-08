@@ -531,79 +531,74 @@ def _load_current_profile():
     g.profile = row
 
 
-@app.before_request
-def _load_notification_counters():
-    """Carrega contadores simples para o sino de notificações no menu.
 
-    - Aluno: convites pendentes + notas não lidas.
-    - Coach: mantém coach_unread_total (se usado) e zera o restante.
+@app.before_request
+def _load_badge_counts():
+    """Carrega contadores rápidos para UI (badge do sino).
+
+    - student: convites pendentes + notas não lidas
+    - coach: convites pendentes + notas não lidas pelo aluno
     """
+
     g.unread_notes_count = 0
+    g.coach_unread_total = 0
     g.pending_invites_count = 0
     g.notifications_count = 0
-    g.coach_unread_total = 0
 
     uid = session.get("usuario_id")
     if not uid:
         return
 
-    role = (getattr(g, "profile", None) or {}).get("active_role") or "student"
+    role = (getattr(g, "profile", {}) or {}).get("active_role") or "student"
 
-    # Aluno
-    if role == "student":
-        try:
-            notes = (
+    try:
+        if role == "coach":
+            # Notas ainda não lidas pelos alunos
+            g.coach_unread_total = (
                 supabase.table("personal_notes")
-                .select("id")
-                .eq("student_id", uid)
-                .is_("student_read_at", "null")
-                .limit(1000)
-                .execute()
-                .data
-                or []
-            )
-            g.unread_notes_count = len(notes)
-        except Exception:
-            g.unread_notes_count = 0
-
-        try:
-            invites = (
-                supabase.table("personal_invites")
-                .select("id")
-                .eq("student_id", uid)
-                .eq("status", "pending")
-                .limit(1000)
-                .execute()
-                .data
-                or []
-            )
-            g.pending_invites_count = len(invites)
-        except Exception:
-            g.pending_invites_count = 0
-
-        g.notifications_count = int(g.unread_notes_count) + int(g.pending_invites_count)
-        return
-
-    # Coach
-    if role == "coach":
-        try:
-            # Total de notas ainda não lidas pelo aluno (útil como indicador no menu)
-            notes = (
-                supabase.table("personal_notes")
-                .select("id")
+                .select("id", count="exact")
                 .eq("personal_id", uid)
                 .is_("student_read_at", "null")
-                .limit(2000)
                 .execute()
-                .data
-                or []
+                .count
+                or 0
             )
-            g.coach_unread_total = len(notes)
-        except Exception:
-            g.coach_unread_total = 0
-
-        g.notifications_count = int(g.coach_unread_total)
-        return
+            # Convites pendentes enviados
+            g.pending_invites_count = (
+                supabase.table("personal_invites")
+                .select("id", count="exact")
+                .eq("personal_id", uid)
+                .eq("status", "pending")
+                .execute()
+                .count
+                or 0
+            )
+            g.notifications_count = int(g.coach_unread_total or 0) + int(g.pending_invites_count or 0)
+        else:
+            # Notas do personal não lidas
+            g.unread_notes_count = (
+                supabase.table("personal_notes")
+                .select("id", count="exact")
+                .eq("student_id", uid)
+                .is_("student_read_at", "null")
+                .execute()
+                .count
+                or 0
+            )
+            # Convites recebidos pendentes
+            g.pending_invites_count = (
+                supabase.table("personal_invites")
+                .select("id", count="exact")
+                .eq("student_id", uid)
+                .eq("status", "pending")
+                .execute()
+                .count
+                or 0
+            )
+            g.notifications_count = int(g.unread_notes_count or 0) + int(g.pending_invites_count or 0)
+    except Exception:
+        # Se falhar por qualquer motivo (ex.: tabela não existe), não quebra a UI
+        g.notifications_count = int(getattr(g, "unread_notes_count", 0) or 0) + int(getattr(g, "coach_unread_total", 0) or 0)
 
 
 
@@ -612,9 +607,9 @@ def _inject_current_profile():
     return {
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
+        "coach_unread_total": getattr(g, "coach_unread_total", 0),
         "pending_invites_count": getattr(g, "pending_invites_count", 0),
         "notifications_count": getattr(g, "notifications_count", 0),
-        "coach_unread_total": getattr(g, "coach_unread_total", 0),
     }
 
 # =========================
@@ -3505,111 +3500,6 @@ def analytics_exercicio(exercicio_id):
     )
 
 
-
-
-@app.route("/prs")
-@login_required
-def prs():
-    """Recordes pessoais (PRs) por exercício, calculados a partir das séries concluídas."""
-    usuario_id = session["usuario_id"]
-
-    # sessões finalizadas
-    sessoes = (
-        supabase.table("treino_sessoes")
-        .select("id, finalizado_em")
-        .eq("usuario_id", usuario_id)
-        .not_.is_("finalizado_em", "null")
-        .order("finalizado_em", desc=True)
-        .limit(1000)
-        .execute()
-        .data
-    ) or []
-
-    sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
-    if not sessao_ids:
-        return render_template("prs.html", prs=[], last_updated=None)
-
-    # exercícios da sessão (mapeia sxe -> exercicio)
-    sxes = (
-        supabase.table("treino_sessao_exercicios")
-        .select("id, sessao_id, exercicio_id")
-        .in_("sessao_id", sessao_ids)
-        .execute()
-        .data
-    ) or []
-
-    sxe_ids = [r.get("id") for r in sxes if r.get("id")]
-    if not sxe_ids:
-        return render_template("prs.html", prs=[], last_updated=None)
-
-    sxe_to_ex = {r["id"]: r.get("exercicio_id") for r in sxes if r.get("id")}
-    sxe_to_sessao = {r["id"]: r.get("sessao_id") for r in sxes if r.get("id")}
-    sessao_to_date = {s["id"]: s.get("finalizado_em") for s in sessoes if s.get("id")}
-
-    # séries concluídas
-    series = (
-        supabase.table("treino_sessao_series")
-        .select("treino_sessao_exercicio_id, carga, repeticoes, concluida")
-        .in_("treino_sessao_exercicio_id", sxe_ids)
-        .execute()
-        .data
-    ) or []
-
-    # nomes dos exercícios
-    ex_ids = sorted({ex_id for ex_id in sxe_to_ex.values() if ex_id})
-    ex_map = {}
-    if ex_ids:
-        ex_rows = (
-            supabase.table("exercicios")
-            .select("id, nome, grupo")
-            .in_("id", ex_ids)
-            .execute()
-            .data
-        ) or []
-        ex_map = {r["id"]: r for r in ex_rows if r.get("id")}
-
-    # agrega
-    agg = {}
-    for row in series:
-        if row.get("concluida") is False:
-            continue
-        sxe_id = row.get("treino_sessao_exercicio_id")
-        ex_id = sxe_to_ex.get(sxe_id)
-        if not ex_id:
-            continue
-        carga = float(row.get("carga") or 0)
-        reps = int(row.get("repeticoes") or 0)
-        vol = carga * reps
-
-        sessao_id = sxe_to_sessao.get(sxe_id)
-        done_at = sessao_to_date.get(sessao_id)
-
-        a = agg.setdefault(ex_id, {
-            "exercicio_id": ex_id,
-            "nome": (ex_map.get(ex_id) or {}).get("nome", "Exercício"),
-            "grupo": (ex_map.get(ex_id) or {}).get("grupo"),
-            "pr_carga": 0.0,
-            "pr_reps": 0,
-            "pr_volume": 0.0,
-            "last_done": done_at,
-        })
-
-        if carga > a["pr_carga"]:
-            a["pr_carga"] = carga
-        if reps > a["pr_reps"]:
-            a["pr_reps"] = reps
-        if vol > a["pr_volume"]:
-            a["pr_volume"] = vol
-
-        # mantém a data mais recente
-        if done_at and (a["last_done"] is None or str(done_at) > str(a["last_done"])):
-            a["last_done"] = done_at
-
-    prs_list = list(agg.values())
-    prs_list.sort(key=lambda x: (x.get("grupo") or "", x.get("nome") or ""))
-
-    last_updated = sessoes[0].get("finalizado_em") if sessoes else None
-    return render_template("prs.html", prs=prs_list, last_updated=last_updated)
 @app.route("/checkins", methods=["GET", "POST"])
 @login_required
 def checkins():
@@ -4080,77 +3970,7 @@ def treino_detalhado(id):
             "comentario": a.get("comentario"),
         })
 
-    
-    # Sugestão de progressão (bem simples): usa o último treino finalizado desse exercício
-    sugestoes = {}
-    try:
-        usuario_id = session.get("usuario_id")
-        ex_ids = [d.get("exercicio", {}).get("id") for d in detalhes if d.get("exercicio", {}).get("id")]
-        ex_ids = [x for x in ex_ids if x]
-        if usuario_id and ex_ids:
-            sessoes = (supabase.table("treino_sessoes")
-                .select("id, finalizado_em")
-                .eq("usuario_id", usuario_id)
-                .not_.is_("finalizado_em", "null")
-                .order("finalizado_em", desc=True)
-                .limit(30)
-                .execute().data) or []
-            sessao_ids = [s.get("id") for s in sessoes if s.get("id")]
-            if sessao_ids:
-                sxes = (supabase.table("treino_sessao_exercicios")
-                    .select("id, sessao_id, exercicio_id")
-                    .in_("sessao_id", sessao_ids)
-                    .in_("exercicio_id", ex_ids)
-                    .execute().data) or []
-
-                # pega o mais recente por exercício
-                by_ex = {}
-                order_map = {sid:i for i, sid in enumerate(sessao_ids)}
-                for r in sxes:
-                    ex_id = r.get("exercicio_id")
-                    if not ex_id or not r.get("id"):
-                        continue
-                    cur = by_ex.get(ex_id)
-                    if cur is None or order_map.get(r.get("sessao_id"), 999) < order_map.get(cur.get("sessao_id"), 999):
-                        by_ex[ex_id] = r
-
-                # busca séries desses registros
-                sxe_ids = [r.get("id") for r in by_ex.values() if r.get("id")]
-                if sxe_ids:
-                    series = (supabase.table("treino_sessao_series")
-                        .select("treino_sessao_exercicio_id, carga, repeticoes, concluida")
-                        .in_("treino_sessao_exercicio_id", sxe_ids)
-                        .execute().data) or []
-
-                    # agrega por sxe
-                    s_by = {}
-                    for s in series:
-                        if s.get("concluida") is False:
-                            continue
-                        sxe_id = s.get("treino_sessao_exercicio_id")
-                        if not sxe_id: 
-                            continue
-                        s_by.setdefault(sxe_id, []).append(s)
-
-                    for ex_id, r in by_ex.items():
-                        arr = s_by.get(r.get("id"), [])
-                        if not arr:
-                            continue
-                        best = max(arr, key=lambda x: float(x.get("carga") or 0))
-                        best_carga = float(best.get("carga") or 0)
-                        best_reps = int(best.get("repeticoes") or 0)
-
-                        # regra: bateu 10+ reps no melhor set -> +2.5kg, senão mantém
-                        inc = 2.5 if best_reps >= 10 else 0.0
-                        sugestoes[ex_id] = {
-                            "base_carga": best_carga,
-                            "base_reps": best_reps,
-                            "sug_carga": round(best_carga + inc, 2),
-                        }
-    except Exception:
-        sugestoes = {}
-
-    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes, sugestoes=sugestoes)
+    return render_template("ver_treino_detalhado.html", treino=treino, detalhes=detalhes)
 
 
 @app.route("/treino/<id>/editar", methods=["GET"])
