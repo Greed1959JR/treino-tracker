@@ -2,7 +2,8 @@
    Obs: como este SW fica em /static/js/, o escopo padrão é /static/.
    Ainda assim, ele melhora cache de assets e evita "piscadas" de rede.
 */
-const CACHE_NAME = 'tt-static-v1';
+// Bump this when changing any cached asset (ex: CSS fixes for dark mode)
+const CACHE_NAME = 'tt-static-v2';
 const ASSETS = [
   '/static/css/style.css',
   '/static/js/theme.js',
