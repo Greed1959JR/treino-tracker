@@ -1,0 +1,38 @@
+/* ==============================
+   PATCH: GIFs grandes em "Criar treino"
+   Escopado – não afeta dark mode nem outras telas
+   ============================== */
+
+/* Cards de seleção (criar treino manual) */
+.tt-pick-item .tt-card > div:first-child{
+  height: 160px !important;
+  overflow: hidden !important;
+}
+
+.tt-pick-item .tt-card img{
+  display: block;
+  width: 100% !important;
+  height: 160px !important;
+  object-fit: cover !important;
+}
+
+/* Criar treino por grupos */
+.tt-card img.tt-img,
+.tt-card .tt-img{
+  display: block;
+  width: 100% !important;
+  height: 160px !important;
+  object-fit: cover !important;
+}
+
+/* Mobile */
+@media (max-width: 480px){
+  .tt-pick-item .tt-card > div:first-child{
+    height: 150px !important;
+  }
+  .tt-pick-item .tt-card img,
+  .tt-card img.tt-img,
+  .tt-card .tt-img{
+    height: 150px !important;
+  }
+}
