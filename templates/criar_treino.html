@@ -27,7 +27,8 @@
   </div>
 
   <div class="row g-3" id="ttPickGrid">
-    {% for e in exs %}
+    {# app.py envia a lista como "exercicios" #}
+    {% for e in exercicios %}
       <div class="col-12 col-sm-6 col-lg-4 tt-pick-item" data-search="{{ (e.nome)|lower }}">
         <div class="tt-card tt-press overflow-hidden">
           <div style="height: 160px; overflow: hidden;">
