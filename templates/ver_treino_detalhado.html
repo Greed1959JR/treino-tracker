@@ -33,7 +33,12 @@
 <div class="tt-grid">
   {% for item in detalhes %}
   <div class="tt-ex-card tt-card tt-press">
-    <a class="tt-ex-link" href="{{ url_for('exercicio_detalhe', id=item.id) }}">
+    {#
+      IMPORTANTE: nesta tela o clique no exercício estava indo para exercicio_detalhe com o ID errado
+      (item.id = id do vínculo do treino), causando erro 500.
+      Aqui deixamos o card apenas para visualizar/organizar, sem abrir detalhes.
+    #}
+    <div class="tt-ex-link" role="group" aria-label="Exercício">
       <div class="tt-ex-thumb">
         <img src="{{ item.exercicio.gif }}" alt="GIF do exercício {{ item.exercicio.nome }}">
       </div>
@@ -56,7 +61,7 @@
           <div class="tt-ex-note">{{ item.comentario }}</div>
         {% endif %}
       </div>
-    </a>
+    </div>
 
     <form method="POST"
           action="{{ url_for('remover_exercicio', id=item.id) }}"

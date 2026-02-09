@@ -87,7 +87,8 @@
     if (!list || typeof Sortable === 'undefined') return;
 
     async function salvarOrdem() {
-      const ids = Array.from(list.querySelectorAll('.tt-treino-card')).map(el => el.dataset.id);
+      // Backend espera { ordem_ids: [...] }
+      const ordem_ids = Array.from(list.querySelectorAll('.tt-treino-card')).map(el => el.dataset.id);
       try {
         const resp = await fetch('{{ url_for("reordenar_treinos") }}', {
           method: 'POST',
@@ -95,8 +96,7 @@
             'Content-Type': 'application/json',
             'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
           },
-      // backend espera: { ordem_ids: [...] }
-      body: JSON.stringify({ ordem_ids: ids })
+          body: JSON.stringify({ ordem_ids })
         });
         if (!resp.ok) throw new Error('Falha ao salvar');
       } catch (e) {
@@ -106,6 +106,8 @@
 
     Sortable.create(list, {
       animation: 150,
+      forceFallback: true,
+      fallbackTolerance: 5,
       delay: 120,
       delayOnTouchOnly: true,
       touchStartThreshold: 8,
