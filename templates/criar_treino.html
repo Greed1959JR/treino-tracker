@@ -30,16 +30,16 @@
     {# app.py envia a lista como "exercicios" #}
     {% for e in exercicios %}
       <div class="col-12 col-sm-6 col-lg-4 tt-pick-item" data-search="{{ (e.nome)|lower }}">
-        <div class="tt-card tt-press overflow-hidden">
-          <div style="height: 160px; overflow: hidden;">
-            <img src="{{ e.gif }}" alt="{{ e.nome }}" style="width:100%; height:160px; object-fit:cover;">
+        <div class="tt-card tt-press overflow-hidden tt-pick-card" role="button" tabindex="0" aria-label="Selecionar exercício: {{ e.nome }}">
+          <div class="tt-pick-media">
+            <img class="tt-pick-gif" src="{{ e.gif }}" alt="{{ e.nome }}" loading="lazy">
           </div>
 
           <div class="p-3">
             <div class="d-flex align-items-start justify-content-between gap-2">
               <div class="fw-semibold">{{ e.nome }}</div>
               <div class="form-check m-0">
-                <input class="form-check-input tt-pick-check" type="checkbox" name="exercicios" value="{{ e.id }}" id="ex_{{ e.id }}">
+                <input class="form-check-input tt-pick-check" type="checkbox" name="exercicios" value="{{ e.id }}" id="ex_{{ e.id }}" aria-label="Adicionar {{ e.nome }}">
               </div>
             </div>
 
@@ -83,13 +83,45 @@
     });
   }
 
-  // mostrar extras quando marcar
+  function isInteractive(el){
+    if(!el) return false;
+    return !!el.closest('a,button,input,select,textarea,label');
+  }
+
+  // mostrar extras quando marcar + estado visual
   document.querySelectorAll('.tt-pick-check').forEach(chk => {
-    const wrap = chk.closest('.tt-card');
-    const extra = wrap ? wrap.querySelector('.tt-pick-extra') : null;
-    const sync = () => { if(extra) extra.style.display = chk.checked ? '' : 'none'; };
+    const card = chk.closest('.tt-card');
+    const extra = card ? card.querySelector('.tt-pick-extra') : null;
+    const sync = () => {
+      if(extra) extra.style.display = chk.checked ? '' : 'none';
+      if(card) card.classList.toggle('tt-selected', !!chk.checked);
+    };
     chk.addEventListener('change', sync);
     sync();
+  });
+
+  // clicar no card inteiro = alternar checkbox
+  document.querySelectorAll('.tt-pick-card').forEach(card => {
+    const chk = card.querySelector('.tt-pick-check');
+    if(!chk) return;
+
+    const toggle = () => {
+      chk.checked = !chk.checked;
+      chk.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    card.addEventListener('click', (e) => {
+      // não “rouba” clique de inputs (carga/comentário) nem do checkbox
+      if(isInteractive(e.target)) return;
+      toggle();
+    });
+
+    card.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle();
+      }
+    });
   });
 })();
 </script>

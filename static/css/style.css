@@ -2520,3 +2520,42 @@ body.tt-training{
   border-color: rgba(255,255,255,0.10);
 }
 :root[data-theme="dark"] .tt-item-chevron{ color: rgba(255,255,255,0.55); }
+
+
+/* =======================
+   CRIAR TREINO (cards de exercícios)
+======================= */
+.tt-pick-media{
+  /* Mantém o card consistente e evita GIF “gigante” no mobile */
+  height: clamp(120px, 22vw, 160px);
+  overflow: hidden;
+}
+.tt-pick-gif{
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.tt-pick-card.tt-selected{
+  border-color: rgba(123,44,191,0.55);
+  box-shadow: 0 0 0 3px rgba(123,44,191,0.18);
+}
+:root[data-theme="dark"] .tt-pick-card.tt-selected{
+  border-color: rgba(124,58,237,0.70);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.22);
+}
+
+
+/* =======================
+   IA TREINOS (texto não pode “vazar” da tela)
+======================= */
+.ia-alert,
+.ia-mini__text,
+.ia-workout__desc,
+.ia-workout__obs,
+.ia-workout__list,
+.ia-workout__list li{
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

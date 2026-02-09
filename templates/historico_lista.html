@@ -7,7 +7,7 @@
   <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
     <div>
       <h1 class="tt-h1">Histórico</h1>
-      <div class="tt-subtle">Seus treinos finalizados — toque para ver detalhes e PRs.</div>
+      <div class="tt-subtle">Seus treinos — toque para ver detalhes, PRs e continuar sessões em andamento.</div>
     </div>
   </div>
 
@@ -38,14 +38,16 @@
   {% else %}
     <div class="tt-list" id="ttHistList" data-tt-list>
       {% for s in sessoes %}
-        <a class="tt-item tt-press" data-tt-item data-tt-name="{{ s.treino_nome or 'Treino' }}" href="{{ url_for('historico_detalhe', sessao_id=s.id) }}">
+        <a class="tt-item tt-press" data-tt-item data-tt-name="{{ s.treino_nome or 'Treino' }}" href="{{ url_for('treino_em_andamento', sessao_id=s.id) if not s.finalizado_em else url_for('historico_detalhe', sessao_id=s.id) }}">
           <div class="tt-item-main">
             <div class="tt-item-title">{{ s.treino_nome or "Treino" }}</div>
             <div class="tt-item-sub">
               <span>{{ s.iniciado_em|dt_br }}</span>
+              <span class="mx-2">•</span>
               {% if s.finalizado_em %}
-                <span class="mx-2">•</span>
                 <span>Finalizado</span>
+              {% else %}
+                <span>Em andamento</span>
               {% endif %}
             </div>
           </div>
