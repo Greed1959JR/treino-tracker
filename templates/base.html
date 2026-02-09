@@ -56,7 +56,12 @@
     <div class="tt-main">
       <header class="tt-topbar">
         <label class="tt-burger" for="ttNavToggle" aria-label="Abrir/fechar menu">
-          <span></span><span></span><span></span>
+          <!-- Ícone em SVG (mais robusto no Android/PWA e não depende de spans) -->
+          <svg class="tt-burger-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 6h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
         </label>
 
         <div class="tt-topbar-title">
