@@ -3,7 +3,7 @@
    Ainda assim, ele melhora cache de assets e evita "piscadas" de rede.
 */
 // Bump this when changing any cached asset (ex: CSS fixes for dark mode)
-const CACHE_NAME = 'tt-static-v2';
+const CACHE_NAME = 'tt-static-v3';
 const ASSETS = [
   '/static/css/style.css',
   '/static/js/theme.js',
