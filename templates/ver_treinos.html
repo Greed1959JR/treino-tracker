@@ -28,7 +28,6 @@
 <ul class="tt-list" id="treinosList" data-tt-list>
   {% for t in treinos %}
   <li class="tt-card tt-treino-card tt-press"
-      draggable="true"
       data-id="{{ t.id }}"
       data-tt-item
       data-tt-name="{{ t.nome }}">
@@ -88,8 +87,7 @@
     if (!list || typeof Sortable === 'undefined') return;
 
     async function salvarOrdem() {
-      // Backend espera { ordem_ids: [...] }
-      const ordem_ids = Array.from(list.querySelectorAll('.tt-treino-card')).map(el => el.dataset.id);
+      const ids = Array.from(list.querySelectorAll('.tt-treino-card')).map(el => el.dataset.id);
       try {
         const resp = await fetch('{{ url_for("reordenar_treinos") }}', {
           method: 'POST',
@@ -97,7 +95,7 @@
             'Content-Type': 'application/json',
             'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
           },
-          body: JSON.stringify({ ordem_ids })
+          body: JSON.stringify({ ordem_ids: ids })
         });
         if (!resp.ok) throw new Error('Falha ao salvar');
       } catch (e) {

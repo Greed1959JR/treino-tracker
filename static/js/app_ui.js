@@ -67,42 +67,6 @@
   });
 
   // -------------------------
-  // Menu popover (⋮) - Meus Treinos / outros
-  // - abre/fecha ao clicar no botão
-  // - fecha ao clicar fora ou apertar Esc
-  // -------------------------
-  function closeAllMenus(exceptPop){
-    document.querySelectorAll('.tt-menu-pop.open').forEach(pop => {
-      if (exceptPop && pop === exceptPop) return;
-      pop.classList.remove('open');
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.tt-menu-btn');
-    if (btn){
-      e.preventDefault();
-      e.stopPropagation();
-      const wrap = btn.closest('.tt-menu');
-      const pop = wrap ? wrap.querySelector('.tt-menu-pop') : null;
-      if (!pop) return;
-
-      const willOpen = !pop.classList.contains('open');
-      closeAllMenus();
-      if (willOpen) pop.classList.add('open');
-      return;
-    }
-
-    // clique dentro do menu não fecha
-    if (e.target.closest('.tt-menu-pop')) return;
-    closeAllMenus();
-  }, true);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllMenus();
-  });
-
-  // -------------------------
   // Search filter helper (reutilizável)
   // -------------------------
   const normalize = (s) => (s || "")
@@ -352,5 +316,46 @@
       }, 650);
     }
   }
+
+
+  // -------------------------
+  // Overflow menu (⋮) toggle
+  // -------------------------
+  function closeAllMenus(exceptPop){
+    document.querySelectorAll(".tt-menu-pop.open").forEach(pop => {
+      if (exceptPop && pop === exceptPop) return;
+      pop.classList.remove("open");
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tt-menu-btn");
+    const pop = e.target.closest(".tt-menu-pop");
+
+    // Click on menu button
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const wrap = btn.closest(".tt-menu");
+      if (!wrap) return;
+      const myPop = wrap.querySelector(".tt-menu-pop");
+      if (!myPop) return;
+
+      const willOpen = !myPop.classList.contains("open");
+      closeAllMenus(willOpen ? myPop : null);
+      myPop.classList.toggle("open", willOpen);
+      return;
+    }
+
+    // Click inside menu -> allow links/buttons
+    if (pop) return;
+
+    // Click outside
+    closeAllMenus();
+  }, true);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAllMenus();
+  });
 
 })();
