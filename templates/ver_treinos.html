@@ -28,6 +28,7 @@
 <ul class="tt-list" id="treinosList" data-tt-list>
   {% for t in treinos %}
   <li class="tt-card tt-treino-card tt-press"
+      draggable="true"
       data-id="{{ t.id }}"
       data-tt-item
       data-tt-name="{{ t.nome }}">
