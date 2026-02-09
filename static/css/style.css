@@ -505,6 +505,15 @@ body{
   color: #fff;
 }
 
+/* Checked/active state for custom outline button (Bootstrap doesn't know our custom variant) */
+.btn-check:checked + .btn-outline-purple,
+.btn-check:active + .btn-outline-purple,
+.btn-outline-purple.active{
+  background: var(--tt-purple);
+  border-color: var(--tt-purple);
+  color: #fff !important;
+}
+
 /* =======================
    MENU (padronizar altura dos botoes)
 ======================= */

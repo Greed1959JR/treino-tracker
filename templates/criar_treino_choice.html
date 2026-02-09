@@ -32,7 +32,8 @@
         <span class="tt-pill">manual</span>
       </div>
       <div class="tt-subtle mb-3">Escolha exercícios e monte o treino do seu jeito, com total controle.</div>
-      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press" href="{{ url_for('criar_treino_manual') }}">Criar manualmente</a>
+      {# Manual com seleção de grupos (fluxo recomendado) #}
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press" href="{{ url_for('grupos') }}">Criar manualmente</a>
     </div>
   </div>
 </div>
