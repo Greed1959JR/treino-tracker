@@ -81,10 +81,13 @@
   {% endfor %}
 </ul>
 <script>
-  // Reordenação touch-friendly (mobile) com SortableJS
+  // Reordenação touch-friendly (mobile/desktop) com SortableJS
+  // OBS: o SortableJS é incluído no final do <body> (base.html).
+  // Como este script fica dentro do conteúdo da página, ele roda antes.
+  // Por isso inicializamos no `load` e ainda fazemos retry rápido se necessário.
   (function () {
     const list = document.getElementById('treinosList');
-    if (!list || typeof Sortable === 'undefined') return;
+    if (!list) return;
 
     async function salvarOrdem() {
       // Backend espera { ordem_ids: [...] }
@@ -104,17 +107,27 @@
       }
     }
 
-    Sortable.create(list, {
-      animation: 150,
-      forceFallback: true,
-      fallbackTolerance: 5,
-      delay: 120,
-      delayOnTouchOnly: true,
-      touchStartThreshold: 8,
-      handle: '.tt-drag',
-      draggable: '.tt-treino-card',
-      onEnd: salvarOrdem
-    });
+    function initSortable(tries){
+      if (typeof Sortable === 'undefined') {
+        if ((tries || 0) < 20) return setTimeout(()=> initSortable((tries||0)+1), 50);
+        return;
+      }
+
+      Sortable.create(list, {
+        animation: 150,
+        forceFallback: true,
+        fallbackTolerance: 5,
+        delay: 120,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 8,
+        handle: '.tt-drag',
+        draggable: '.tt-treino-card',
+        onEnd: salvarOrdem
+      });
+    }
+
+    // Garante que o Sortable já foi carregado pelo base.html
+    window.addEventListener('load', ()=> initSortable(0));
   })();
 </script>
 {% endblock %}
