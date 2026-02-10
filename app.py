@@ -3815,12 +3815,22 @@ def vincular_exercicio():
 @login_required
 def exercicios_por_grupo(grupo):
     usuario_id = session.get("usuario_id")
-    response = (supabase.table("exercicios")
-        .select("*")
-        .eq("grupo", grupo)
-        .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
-        .execute())
-    exs = response.data
+    # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
+    try:
+        response = (supabase.table("exercicios")
+            .select("*")
+            .eq("grupo", grupo)
+            .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
+            .execute())
+        exs = response.data
+    except Exception:
+        # Caso o banco ainda não tenha as colunas is_global/owner_id
+        exs = (supabase.table("exercicios")
+            .select("*")
+            .eq("grupo", grupo)
+            .execute()
+            .data)
+
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
     return render_template('exercicios_grupo.html', grupo=grupo, exs=exs, grupos_all=grupos_all)
@@ -4612,12 +4622,21 @@ def criar_treino_grupos():
 
     usuario_id = session.get("usuario_id")
 
-    exercicios = (supabase.table("exercicios")
-        .select("*")
-        .in_("grupo", grupos)
-        .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
-        .execute()
-        .data)
+    # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
+    try:
+        exercicios = (supabase.table("exercicios")
+            .select("*")
+            .in_("grupo", grupos)
+            .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
+            .execute()
+            .data)
+    except Exception:
+        exercicios = (supabase.table("exercicios")
+            .select("*")
+            .in_("grupo", grupos)
+            .execute()
+            .data)
+
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
