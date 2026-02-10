@@ -3814,9 +3814,63 @@ def vincular_exercicio():
 @app.route('/exercicios/<grupo>')
 @login_required
 def exercicios_por_grupo(grupo):
-    response = supabase.table("exercicios").select("*").eq("grupo", grupo).execute()
+    usuario_id = session.get("usuario_id")
+    response = (supabase.table("exercicios")
+        .select("*")
+        .eq("grupo", grupo)
+        .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
+        .execute())
     exs = response.data
-    return render_template('exercicios_grupo.html', grupo=grupo, exs=exs)
+    grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
+    grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
+    return render_template('exercicios_grupo.html', grupo=grupo, exs=exs, grupos_all=grupos_all)
+
+
+@app.route('/exercicios/criar', methods=['POST'])
+@login_required
+def criar_exercicio_usuario():
+    """Cria um exercício do próprio usuário (nome + grupo obrigatórios).
+    Retorna JSON com o exercício criado para ser usado imediatamente na UI.
+    (CSRF é aplicado globalmente pelo @app.before_request)
+    """
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return jsonify({"ok": False, "error": "Não autenticado."}), 401
+
+    payload = request.get_json(silent=True) or request.form or {}
+    nome = (payload.get("nome") or "").strip()
+    grupo = (payload.get("grupo") or "").strip()
+    instrucoes = (payload.get("instrucoes") or "").strip() or None
+
+    if not nome:
+        return jsonify({"ok": False, "error": "Informe o nome do exercício."}), 400
+    if not grupo:
+        return jsonify({"ok": False, "error": "Selecione o grupo muscular."}), 400
+
+    try:
+        res = (supabase.table("exercicios")
+               .insert({
+                    "nome": nome,
+                    "grupo": grupo,
+                    "instrucoes": instrucoes,
+                    "gif": None,
+                    "owner_id": usuario_id,
+                    "is_global": False
+               })
+               .execute())
+        created = (res.data or [None])[0]
+        if not created:
+            return jsonify({"ok": False, "error": "Não foi possível criar o exercício."}), 500
+
+        return jsonify({"ok": True, "exercicio": {
+            "id": created.get("id"),
+            "nome": created.get("nome"),
+            "grupo": created.get("grupo"),
+            "gif": created.get("gif"),
+            "instrucoes": created.get("instrucoes")
+        }})
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"Erro ao criar exercício: {str(e)}"}), 500
 
 
 @app.route('/ver_treinos')
@@ -4556,16 +4610,23 @@ def criar_treino_grupos():
     grupos_param = request.args.get("grupos", "")
     grupos = [g.strip() for g in grupos_param.split(",") if g.strip()]
 
-    exercicios = supabase.table("exercicios") \
-        .select("*") \
-        .in_("grupo", grupos) \
-        .execute() \
-        .data
+    usuario_id = session.get("usuario_id")
+
+    exercicios = (supabase.table("exercicios")
+        .select("*")
+        .in_("grupo", grupos)
+        .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
+        .execute()
+        .data)
+
+    grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
+    grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
 
     return render_template(
         "criar_treino_grupos.html",
         exercicios=exercicios,
-        grupos=grupos
+        grupos=grupos,
+        grupos_all=grupos_all
     )
 
 @app.route("/teste")

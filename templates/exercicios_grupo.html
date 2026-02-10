@@ -1,6 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Exercícios · {{ grupo }} · Treino Tracker{% endblock %}
-{% block topbar_title %}Exercícios{% endblock %}
+{% block title %}Exercícios · {{ grupo }} · Treino Tracker
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const list = document.getElementById('ttExList');
+    if (!list || !ex) return;
+    // Se estou numa página de grupo, só insere se bater o grupo atual
+    const currentGrupo = '{{ grupo }}';
+    if ((ex.grupo || '') !== currentGrupo) return;
+    const a = document.createElement('a');
+    a.className = 'tt-card p-3 tt-press tt-ex-link';
+    a.setAttribute('data-tt-item','');
+    a.setAttribute('data-tt-name', ex.nome || '');
+    a.href = '/exercicio/' + ex.id; // rota existente de detalhe
+    a.innerHTML = `
+      <div class="tt-ex-thumb"><div class="tt-empty">Sem mídia</div></div>
+      <div class="tt-ex-body">
+        <div class="tt-ex-name">${(ex.nome||'').replace(/</g,'&lt;')}</div>
+        <div class="tt-ex-meta"></div>
+      </div>
+    `;
+    list.prepend(a);
+  });
+</script>
+
+{% endblock %}
+{% block topbar_title %}Exercícios
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const list = document.getElementById('ttExList');
+    if (!list || !ex) return;
+    // Se estou numa página de grupo, só insere se bater o grupo atual
+    const currentGrupo = '{{ grupo }}';
+    if ((ex.grupo || '') !== currentGrupo) return;
+    const a = document.createElement('a');
+    a.className = 'tt-card p-3 tt-press tt-ex-link';
+    a.setAttribute('data-tt-item','');
+    a.setAttribute('data-tt-name', ex.nome || '');
+    a.href = '/exercicio/' + ex.id; // rota existente de detalhe
+    a.innerHTML = `
+      <div class="tt-ex-thumb"><div class="tt-empty">Sem mídia</div></div>
+      <div class="tt-ex-body">
+        <div class="tt-ex-name">${(ex.nome||'').replace(/</g,'&lt;')}</div>
+        <div class="tt-ex-meta"></div>
+      </div>
+    `;
+    list.prepend(a);
+  });
+</script>
+
+{% endblock %}
 
 {% macro gif_src(g) -%}
   {%- if not g -%}
@@ -32,6 +88,9 @@
     <div class="d-flex flex-wrap gap-2 mt-3">
       <span class="tt-pill">{{ (exs|length) if exs else 0 }} exercícios</span>
       <a class="tt-pill" href="{{ url_for('criar_treino') }}">Criar treino</a>
+    </div>
+    <div class="mt-2">
+      <a href="#" class="tt-link" data-tt-open-create-ex data-tt-prefill-grupo="{{ grupo }}">Não achou? Criar exercício</a>
     </div>
   </div>
 
@@ -65,4 +124,32 @@
     </div>
   {% endif %}
 </div>
+
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const list = document.getElementById('ttExList');
+    if (!list || !ex) return;
+    // Se estou numa página de grupo, só insere se bater o grupo atual
+    const currentGrupo = '{{ grupo }}';
+    if ((ex.grupo || '') !== currentGrupo) return;
+    const a = document.createElement('a');
+    a.className = 'tt-card p-3 tt-press tt-ex-link';
+    a.setAttribute('data-tt-item','');
+    a.setAttribute('data-tt-name', ex.nome || '');
+    a.href = '/exercicio/' + ex.id; // rota existente de detalhe
+    a.innerHTML = `
+      <div class="tt-ex-thumb"><div class="tt-empty">Sem mídia</div></div>
+      <div class="tt-ex-body">
+        <div class="tt-ex-name">${(ex.nome||'').replace(/</g,'&lt;')}</div>
+        <div class="tt-ex-meta"></div>
+      </div>
+    `;
+    list.prepend(a);
+  });
+</script>
+
 {% endblock %}

@@ -1,6 +1,112 @@
 {% extends "base.html" %}
-{% block title %}Criar treino · Treino Tracker{% endblock %}
-{% block topbar_title %}Criar treino{% endblock %}
+{% block title %}Criar treino · Treino Tracker
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  // Quando criar exercício, adiciona no grid e já marca selecionado
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const grid = document.getElementById('ttCriarGruposGrid');
+    if (!grid || !ex) return;
+    const id = String(ex.id);
+    const nome = ex.nome || '';
+    const grupo = ex.grupo || '';
+    const card = document.createElement('div');
+    card.className = 'col-12 col-md-6 col-lg-4 tt-cg-item';
+    card.setAttribute('data-search', (nome + ' ' + grupo).toLowerCase());
+    card.innerHTML = `
+      <input class="tt-check" type="checkbox" id="ex_${id}" name="exercicios" value="${id}" checked>
+      <label class="tt-ex-card tt-press" for="ex_${id}">
+        <div class="tt-media"><div class="tt-empty">Sem mídia</div></div>
+        <div class="p-3">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold">${nome.replace(/</g,'&lt;')}</div>
+              <div class="tt-subtle">${grupo.replace(/</g,'&lt;')}</div>
+            </div>
+            <span class="tt-mark">✓</span>
+          </div>
+        </div>
+      </label>
+      <div class="tt-cg-controls">
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="carga_${id}">Carga</label>
+          <input class="tt-cg-input" type="text" inputmode="decimal" id="carga_${id}" name="carga_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="series_${id}">Séries</label>
+          <input class="tt-cg-input" type="number" min="1" id="series_${id}" name="series_${id}" value="3">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="reps_${id}">Reps</label>
+          <input class="tt-cg-input" type="number" min="1" id="reps_${id}" name="reps_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="comentario_${id}">Obs</label>
+          <input class="tt-cg-input" type="text" id="comentario_${id}" name="comentario_${id}" placeholder="--">
+        </div>
+      </div>
+    `;
+    grid.prepend(card);
+  });
+</script>
+
+{% endblock %}
+{% block topbar_title %}Criar treino
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  // Quando criar exercício, adiciona no grid e já marca selecionado
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const grid = document.getElementById('ttCriarGruposGrid');
+    if (!grid || !ex) return;
+    const id = String(ex.id);
+    const nome = ex.nome || '';
+    const grupo = ex.grupo || '';
+    const card = document.createElement('div');
+    card.className = 'col-12 col-md-6 col-lg-4 tt-cg-item';
+    card.setAttribute('data-search', (nome + ' ' + grupo).toLowerCase());
+    card.innerHTML = `
+      <input class="tt-check" type="checkbox" id="ex_${id}" name="exercicios" value="${id}" checked>
+      <label class="tt-ex-card tt-press" for="ex_${id}">
+        <div class="tt-media"><div class="tt-empty">Sem mídia</div></div>
+        <div class="p-3">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold">${nome.replace(/</g,'&lt;')}</div>
+              <div class="tt-subtle">${grupo.replace(/</g,'&lt;')}</div>
+            </div>
+            <span class="tt-mark">✓</span>
+          </div>
+        </div>
+      </label>
+      <div class="tt-cg-controls">
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="carga_${id}">Carga</label>
+          <input class="tt-cg-input" type="text" inputmode="decimal" id="carga_${id}" name="carga_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="series_${id}">Séries</label>
+          <input class="tt-cg-input" type="number" min="1" id="series_${id}" name="series_${id}" value="3">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="reps_${id}">Reps</label>
+          <input class="tt-cg-input" type="number" min="1" id="reps_${id}" name="reps_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="comentario_${id}">Obs</label>
+          <input class="tt-cg-input" type="text" id="comentario_${id}" name="comentario_${id}" placeholder="--">
+        </div>
+      </div>
+    `;
+    grid.prepend(card);
+  });
+</script>
+
+{% endblock %}
 
 {% block content %}
 <div class="tt-page-head">
@@ -32,6 +138,10 @@
   <div class="tt-search">
     <span class="tt-search-icon" aria-hidden="true">🔎</span>
     <input id="ttSearchCriarGrupos" class="tt-search-input" type="search" placeholder="Buscar exercício..." autocomplete="off">
+  </div>
+
+  <div class="mt-2">
+    <a href="#" class="tt-link" data-tt-open-create-ex data-tt-prefill-grupo="{{ grupos[0] if grupos else '' }}">Não achou? Criar exercício</a>
   </div>
 
   <div class="row g-3" id="ttCriarGruposGrid">
@@ -115,4 +225,57 @@
   });
 })();
 </script>
+
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script>
+  // Quando criar exercício, adiciona no grid e já marca selecionado
+  window.addEventListener('tt:exercicio-criado', function(ev){
+    const ex = ev.detail;
+    const grid = document.getElementById('ttCriarGruposGrid');
+    if (!grid || !ex) return;
+    const id = String(ex.id);
+    const nome = ex.nome || '';
+    const grupo = ex.grupo || '';
+    const card = document.createElement('div');
+    card.className = 'col-12 col-md-6 col-lg-4 tt-cg-item';
+    card.setAttribute('data-search', (nome + ' ' + grupo).toLowerCase());
+    card.innerHTML = `
+      <input class="tt-check" type="checkbox" id="ex_${id}" name="exercicios" value="${id}" checked>
+      <label class="tt-ex-card tt-press" for="ex_${id}">
+        <div class="tt-media"><div class="tt-empty">Sem mídia</div></div>
+        <div class="p-3">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold">${nome.replace(/</g,'&lt;')}</div>
+              <div class="tt-subtle">${grupo.replace(/</g,'&lt;')}</div>
+            </div>
+            <span class="tt-mark">✓</span>
+          </div>
+        </div>
+      </label>
+      <div class="tt-cg-controls">
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="carga_${id}">Carga</label>
+          <input class="tt-cg-input" type="text" inputmode="decimal" id="carga_${id}" name="carga_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="series_${id}">Séries</label>
+          <input class="tt-cg-input" type="number" min="1" id="series_${id}" name="series_${id}" value="3">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="reps_${id}">Reps</label>
+          <input class="tt-cg-input" type="number" min="1" id="reps_${id}" name="reps_${id}" placeholder="--">
+        </div>
+        <div class="tt-cg-row">
+          <label class="tt-cg-label" for="comentario_${id}">Obs</label>
+          <input class="tt-cg-input" type="text" id="comentario_${id}" name="comentario_${id}" placeholder="--">
+        </div>
+      </div>
+    `;
+    grid.prepend(card);
+  });
+</script>
+
 {% endblock %}

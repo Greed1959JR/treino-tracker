@@ -1,0 +1,44 @@
+{# Modal reutilizável: Criar exercício (usuário) #}
+<div class="modal fade" id="ttCreateExerciseModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content tt-card">
+      <div class="modal-header">
+        <h5 class="modal-title fw-semibold">Criar exercício</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+
+      <div class="modal-body">
+        <div class="tt-subtle mb-2">Nome e grupo muscular são obrigatórios.</div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="ttCreateExNome">Nome do exercício *</label>
+          <input id="ttCreateExNome" class="form-control" type="text" placeholder="Ex: Polichinelo" maxlength="120" autocomplete="off">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="ttCreateExGrupo">Grupo muscular *</label>
+          <select id="ttCreateExGrupo" class="form-select">
+            <option value="">Selecione...</option>
+            {% if grupos_all is defined and grupos_all %}
+              {% for g in grupos_all %}
+                <option value="{{ g }}">{{ g }}</option>
+              {% endfor %}
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label fw-semibold" for="ttCreateExInstr">Instruções (opcional)</label>
+          <textarea id="ttCreateExInstr" class="form-control" rows="4" placeholder="Dicas de execução, postura, respiração..."></textarea>
+        </div>
+
+        <div id="ttCreateExErr" class="text-danger small mt-2"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="tt-btn tt-btn-ghost tt-press" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" id="ttCreateExSubmit" class="tt-btn tt-btn-primary tt-press">Criar exercício</button>
+      </div>
+    </div>
+  </div>
+</div>
