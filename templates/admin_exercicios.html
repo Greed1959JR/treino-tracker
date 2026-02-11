@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Admin · Exercícios{% endblock %}
+{% block topbar_title %}Admin · Exercícios{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 980px;">
+  <h2 style="margin: 16px 0;">Exercícios sem GIF (criados por usuários)</h2>
+  <p style="opacity:.85;margin-top:-6px;">Cole um link (Supabase Storage público / GIF online) ou um nome de arquivo existente em <code>static/gifs/</code>. Se deixar vazio, fica “Sem mídia”.</p>
+
+  {% if not exercicios %}
+    <div class="card" style="padding:14px;margin-top:14px;">
+      <b>Nenhum exercício pendente 🎉</b>
+      <div style="opacity:.8;margin-top:6px;">Quando algum usuário criar exercício sem GIF, ele aparece aqui.</div>
+    </div>
+  {% endif %}
+
+  {% for ex in exercicios %}
+    <div class="card" style="padding:14px;margin-top:14px;">
+      <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+        <div style="min-width:180px;max-width:220px;">
+          {% set g = ex.gif %}
+          {% if not g %}
+            <div style="font-weight:700;">Sem mídia</div>
+          {% elif g.startswith('http') or g.startswith('/') %}
+            <img src="{{ g }}" alt="gif" style="width:200px;height:auto;border-radius:10px;"/>
+          {% else %}
+            <img src="{{ url_for('static', filename='gifs/' ~ g) }}" alt="gif" style="width:200px;height:auto;border-radius:10px;"/>
+          {% endif %}
+        </div>
+
+        <div style="flex:1;min-width:260px;">
+          <div style="font-size:18px;font-weight:800;">{{ ex.nome }}</div>
+          <div style="opacity:.85;margin-top:2px;">
+            <span><b>Grupo:</b> {{ ex.grupo or "—" }}</span>
+            <span style="margin-left:10px;"><b>Criado por:</b> {{ owners_map.get(ex.owner_id, ex.owner_id or "—") }}</span>
+          </div>
+          {% if ex.instrucoes %}
+            <div style="margin-top:8px;white-space:pre-wrap;opacity:.95;"><b>Instruções:</b> {{ ex.instrucoes }}</div>
+          {% else %}
+            <div style="margin-top:8px;opacity:.7;"><b>Instruções:</b> —</div>
+          {% endif %}
+
+          <form method="POST" action="{{ url_for('admin_set_exercicio_gif', exercicio_id=ex.id) }}" style="margin-top:12px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"/>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label style="font-weight:700;">GIF (URL ou nome do arquivo)</label>
+              <input class="form-control" name="gif" value="{{ ex.gif or '' }}" placeholder="ex: https://.../polichinelo.gif  OU  polichinelo.gif"/>
+              <small style="opacity:.75;">Dica: se você subir no Supabase Storage e pegar URL pública, cole aqui.</small>
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label style="font-weight:700;">Grupo muscular</label>
+              <select class="form-control" name="grupo" required>
+                <option value="" disabled {% if not ex.grupo %}selected{% endif %}>Selecione…</option>
+                {% for g in grupos_all %}
+                  <option value="{{ g }}" {% if ex.grupo == g %}selected{% endif %}>{{ g }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label style="font-weight:700;">Instruções (opcional)</label>
+              <textarea class="form-control" name="instrucoes" rows="3" placeholder="Como executar…">{{ ex.instrucoes or '' }}</textarea>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Salvar</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

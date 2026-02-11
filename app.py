@@ -219,6 +219,40 @@ def login_required(f):
     return decorated_function
 
 
+
+# =========================
+# Admin (acesso exclusivo)
+# =========================
+
+def _is_admin() -> bool:
+    """Define quem é admin.
+    Configure no Render/ambiente pelo menos UM:
+      - ADMIN_USER_ID (uuid do user no Supabase Auth)
+      - ADMIN_NOME (nome de login no app)
+    """
+    admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
+    admin_nome = (os.getenv("ADMIN_NOME") or "").strip()
+
+    uid = session.get("usuario_id")
+    nome = session.get("nome")
+
+    if admin_user_id and uid and uid == admin_user_id:
+        return True
+    if admin_nome and nome and nome.strip().lower() == admin_nome.lower():
+        return True
+    return False
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'usuario_id' not in session:
+            return redirect(url_for('login'))
+        if not _is_admin():
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
 # =========================
 # Perfis / Papéis (Aluno x Coach)
 # =========================
@@ -5212,3 +5246,93 @@ def notificacoes_aplicar_progressao():
             pass
 
     return jsonify({"ok": True})
+
+
+
+# =========================
+# Admin: revisar GIFs de exercícios criados por usuários
+# =========================
+
+@app.route("/admin/exercicios", methods=["GET"])
+@admin_required
+def admin_exercicios():
+    """Lista exercícios sem GIF (criadas por usuários) para o admin completar."""
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+
+        # Exercícios criados por usuários (is_global=false) e sem gif
+        res = (admin_sb.table("exercicios")
+               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em")
+               .eq("is_global", False)
+               .or_("gif.is.null,gif.eq.")
+               .order("criado_em", desc=True)
+               .limit(500)
+               .execute())
+        exercicios = res.data or []
+    except Exception as e:
+        exercicios = []
+        flash(f"Erro ao carregar exercícios: {e}", "danger")
+
+    # Busca nomes dos donos
+    owner_ids = sorted({e.get("owner_id") for e in exercicios if e.get("owner_id")})
+    owners_map = {}
+    if owner_ids:
+        try:
+            admin_sb = get_supabase_client(use_service_role=True)
+            # perfis: id,nome
+            pres = (admin_sb.table("perfis")
+                    .select("id,nome")
+                    .in_("id", owner_ids)
+                    .execute())
+            for p in (pres.data or []):
+                owners_map[p.get("id")] = p.get("nome") or p.get("id")
+        except Exception:
+            pass
+
+    # grupos para dropdown (opcional editar grupo no admin)
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        grupos_all = (admin_sb.table('grupos_musculares').select('nome').order('nome').execute().data) or []
+        grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
+    except Exception:
+        grupos_all = []
+
+    return render_template(
+        "admin_exercicios.html",
+        exercicios=exercicios,
+        owners_map=owners_map,
+        grupos_all=grupos_all,
+    )
+
+
+@app.route("/admin/exercicio/<exercicio_id>/gif", methods=["POST"])
+@admin_required
+def admin_set_exercicio_gif(exercicio_id):
+    """Define/atualiza o GIF (URL ou nome do arquivo) de um exercício."""
+    gif_value = (request.form.get("gif") or "").strip()
+    grupo_value = (request.form.get("grupo") or "").strip()
+    instrucoes_value = (request.form.get("instrucoes") or "").strip()
+
+    payload = {}
+    if gif_value:
+        payload["gif"] = gif_value
+    else:
+        # Permite limpar (ficar sem mídia)
+        payload["gif"] = None
+
+    if grupo_value:
+        payload["grupo"] = grupo_value
+
+    # instruções podem ser vazias (opcional). Se vier no form, atualiza.
+    if "instrucoes" in request.form:
+        payload["instrucoes"] = instrucoes_value or None
+
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        flash("Exercício atualizado!", "success")
+    except Exception as e:
+        flash(f"Erro ao atualizar exercício: {e}", "danger")
+
+    return redirect(url_for("admin_exercicios"))
+
