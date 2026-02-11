@@ -19,9 +19,16 @@
       .replace(/'/g, '&#039;');
   }
 
-  function openModal(prefillGrupo) {
+  // estado do modal (permite reaproveitar em páginas diferentes)
+  var _endpoint = '/exercicios/criar';
+  var _after = ''; // ex: 'reload'
+
+  function openModal(prefillGrupo, endpoint, afterAction) {
     var modalEl = qs('#ttCreateExerciseModal');
     if (!modalEl) return;
+
+    _endpoint = (endpoint || '').trim() || '/exercicios/criar';
+    _after = (afterAction || '').trim();
 
     // Prefill
     var nomeEl = qs('#ttCreateExNome', modalEl);
@@ -68,7 +75,7 @@
     if (btn) { btn.disabled = true; btn.textContent = 'Criando...'; }
 
     try {
-      var resp = await fetch('/exercicios/criar', {
+      var resp = await fetch(_endpoint || '/exercicios/criar', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -86,6 +93,11 @@
       var ex = data.exercicio;
       // Dispara evento global pra página decidir como inserir
       window.dispatchEvent(new CustomEvent('tt:exercicio-criado', { detail: ex }));
+
+      // Ação pós-criação (ex: recarregar página)
+      if (_after === 'reload') {
+        setTimeout(function(){ window.location.reload(); }, 250);
+      }
 
       // Fecha modal
       if (window.bootstrap && window.bootstrap.Modal) {
@@ -107,7 +119,9 @@
     if (!btn) return;
     ev.preventDefault();
     var prefillGrupo = btn.getAttribute('data-tt-prefill-grupo') || '';
-    openModal(prefillGrupo);
+    var endpoint = btn.getAttribute('data-tt-create-endpoint') || '';
+    var afterAction = btn.getAttribute('data-tt-after') || '';
+    openModal(prefillGrupo, endpoint, afterAction);
   });
 
   // Bind submit no modal

@@ -4058,12 +4058,114 @@ def treino_em_andamento(sessao_id):
         .data
     )
 
+    # Lista de grupos musculares (para o modal "Criar exercício")
+    try:
+        grupos_all = (supabase.table('grupos_musculares')
+                      .select('nome')
+                      .order('nome')
+                      .execute().data) or []
+        grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
+    except Exception:
+        grupos_all = []
+
     return render_template(
         "treino_sessao.html",
         sessao=sessao,
         treino=treino,
-        itens=itens
+        itens=itens,
+        grupos_all=grupos_all
     )
+
+
+@app.route('/sessao/<sessao_id>/criar_exercicio_e_adicionar', methods=['POST'])
+@login_required
+def criar_exercicio_e_adicionar(sessao_id):
+    """Cria um exercício do usuário e já adiciona na sessão atual (último da lista)."""
+    usuario_id = session.get('usuario_id')
+    if not usuario_id:
+        return jsonify({'ok': False, 'error': 'Não autenticado.'}), 401
+
+    # Confere se a sessão é do usuário
+    sessao = (
+        supabase.table('treino_sessoes')
+        .select('id, usuario_id')
+        .eq('id', sessao_id)
+        .single()
+        .execute()
+        .data
+    )
+    if not sessao or sessao.get('usuario_id') != usuario_id:
+        return jsonify({'ok': False, 'error': 'Sessão inválida.'}), 403
+
+    payload = request.get_json(silent=True) or request.form or {}
+    nome = (payload.get('nome') or '').strip()
+    grupo = (payload.get('grupo') or '').strip()
+    instrucoes = (payload.get('instrucoes') or '').strip() or None
+
+    if not nome:
+        return jsonify({'ok': False, 'error': 'Informe o nome do exercício.'}), 400
+    if not grupo:
+        return jsonify({'ok': False, 'error': 'Selecione o grupo muscular.'}), 400
+
+    try:
+        # 1) Cria exercício do usuário
+        res = (supabase.table('exercicios')
+               .insert({
+                   'nome': nome,
+                   'grupo': grupo,
+                   'instrucoes': instrucoes,
+                   'gif': None,
+                   'owner_id': usuario_id,
+                   'is_global': False
+               })
+               .execute())
+        created = (res.data or [None])[0]
+        if not created:
+            return jsonify({'ok': False, 'error': 'Não foi possível criar o exercício.'}), 500
+
+        exercicio_id = created.get('id')
+
+        # 2) Descobre próxima ordem na sessão
+        try:
+            last = (supabase.table('treino_sessao_exercicios')
+                    .select('ordem')
+                    .eq('sessao_id', sessao_id)
+                    .order('ordem', desc=True)
+                    .limit(1)
+                    .execute().data) or []
+            last_ord = (last[0].get('ordem') if last else 0) or 0
+            next_ord = int(last_ord) + 1
+        except Exception:
+            next_ord = 1
+
+        # 3) Insere na sessão (valores padrão; usuário ajusta depois)
+        sxe = (supabase.table('treino_sessao_exercicios')
+               .insert({
+                   'sessao_id': sessao_id,
+                   'exercicio_id': exercicio_id,
+                   'ordem': next_ord,
+                   'carga': None,
+                   'series': None,
+                   'repeticoes': None,
+                   'comentario': None,
+                   'concluido': False
+               })
+               .execute())
+        sxe_row = (sxe.data or [None])[0]
+
+        return jsonify({
+            'ok': True,
+            'exercicio': {
+                'id': created.get('id'),
+                'nome': created.get('nome'),
+                'grupo': created.get('grupo'),
+                'gif': created.get('gif'),
+                'instrucoes': created.get('instrucoes')
+            },
+            'sxe_id': (sxe_row or {}).get('id')
+        })
+    except Exception as e:
+        return jsonify({'ok': False, 'error': f'Erro ao criar/adicionar: {str(e)}'}), 500
 
 
 @app.route("/sessao_exercicio/<uuid:sxe_id>/atualizar", methods=["POST"])

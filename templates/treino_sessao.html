@@ -39,6 +39,26 @@
 </div>
 
 <!-- =========================
+     ADICIONAR EXERCÍCIO (PERSONALIZADO)
+     - cria exercício do usuário e já entra automaticamente na sessão
+========================= -->
+<div class="card border-0 shadow-sm p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <div class="fw-semibold">Adicionar exercício</div>
+      <div class="text-muted small">Crie um exercício rapidamente e use agora nesta sessão.</div>
+    </div>
+    <a class="btn btn-outline-purple btn-sm"
+       href="#"
+       data-tt-open-create-ex
+       data-tt-create-endpoint="{{ url_for('criar_exercicio_e_adicionar', sessao_id=sessao.id) }}"
+       data-tt-after="reload">
+      ➕ Colocar seu exercício
+    </a>
+  </div>
+</div>
+
+<!-- =========================
      MODO FOCO (tela limpa)
      - mostra 1 exercício por vez
      - swipe para próximo/anterior
@@ -1048,6 +1068,9 @@ fab.addEventListener("mousedown", start);
 
 </script>
 
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+
 <style>
   .gif-frame{ width:100%; }
   .exercise-gif{
@@ -1218,4 +1241,7 @@ fab.addEventListener("mousedown", start);
   /* garante que o FAB não atrapalhe os botões do foco */
   body.tt-focus .tt-fab{ bottom: 78px; }
 </style>
+
+{% include "_criar_exercicio_modal.html" %}
+<script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
 {% endblock %}
