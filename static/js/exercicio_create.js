@@ -115,12 +115,12 @@
 
   // Bind: botões que abrem modal
   document.addEventListener('click', function (ev) {
-    var btn = ev.target.closest('[data-tt-open-create-ex]');
+    var btn = ev.target.closest('[data-tt-open-create-ex],#ttOpenCreateExercise');
     if (!btn) return;
     ev.preventDefault();
     var prefillGrupo = btn.getAttribute('data-tt-prefill-grupo') || '';
-    var endpoint = btn.getAttribute('data-tt-create-endpoint') || '';
-    var afterAction = btn.getAttribute('data-tt-after') || '';
+    var endpoint = btn.getAttribute('data-tt-create-endpoint') || '/exercicios/criar';
+    var afterAction = btn.getAttribute('data-tt-after') || 'reload';
     openModal(prefillGrupo, endpoint, afterAction);
   });
 
