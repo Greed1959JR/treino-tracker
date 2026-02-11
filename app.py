@@ -4088,7 +4088,7 @@ def criar_exercicio_e_adicionar(sessao_id):
     # Confere se a sessão é do usuário
     sessao = (
         supabase.table('treino_sessoes')
-        .select('id, usuario_id')
+        .select('id, usuario_id, treino_id')
         .eq('id', sessao_id)
         .single()
         .execute()
@@ -4152,6 +4152,26 @@ def criar_exercicio_e_adicionar(sessao_id):
                })
                .execute())
         sxe_row = (sxe.data or [None])[0]
+
+        # 4) Também adiciona ao treino (persistência para próximas sessões)
+        try:
+            treino_id = sessao.get("treino_id")
+            if treino_id:
+                last_te = (supabase.table("treinos_exercicios")
+                           .select("ordem")
+                           .eq("treino_id", treino_id)
+                           .order("ordem", desc=True)
+                           .limit(1)
+                           .execute().data) or []
+                last_ord_te = int((last_te[0].get("ordem") if last_te else 0) or 0)
+                next_ord_te = last_ord_te + 1
+                supabase.table("treinos_exercicios").insert({
+                    "treino_id": treino_id,
+                    "exercicio_id": exercicio_id,
+                    "ordem": next_ord_te,
+                }).execute()
+        except Exception:
+            pass
 
         return jsonify({
             'ok': True,
