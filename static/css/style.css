@@ -2671,3 +2671,158 @@ h1,h2,h3,h4{ letter-spacing: -0.4px; }
   border: 1px solid rgba(255,255,255,0.14);
   background: rgba(255,255,255,0.08);
 }
+
+
+/* =======================
+   PREMIUM POLISH (v2)
+======================= */
+/* =======================
+   PREMIUM POLISH (v2)
+   - Mantém as cores atuais
+   - Aumenta "cara de app pago": tipografia, espaçamento, cards, botões, nav
+======================= */
+
+/* Better font rendering */
+html, body{
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:root{
+  --tt-radius-md: 14px;
+  --tt-radius-lg: 18px;
+  --tt-radius-xl: 24px;
+  --tt-shadow-sm: 0 10px 25px rgba(0,0,0,.06);
+  --tt-shadow-md: 0 18px 45px rgba(0,0,0,.10);
+  --tt-shadow-lg: 0 28px 70px rgba(0,0,0,.14);
+  --tt-outline: rgba(255,255,255,.14);
+}
+
+/* Consistent page width on desktop */
+.tt-content.container{
+  max-width: 1100px;
+}
+
+/* Cards: mais “produtão” */
+.tt-card{
+  border-radius: var(--tt-radius-xl);
+  box-shadow: var(--tt-shadow-sm);
+  overflow: hidden;
+}
+.tt-card:hover{
+  box-shadow: var(--tt-shadow-md);
+}
+
+/* Buttons: mais premium e consistentes */
+.tt-btn, .btn{
+  border-radius: 16px;
+}
+.tt-btn-primary, .btn-purple{
+  box-shadow: 0 14px 28px rgba(109,40,217,.22);
+}
+.tt-btn-primary:hover, .btn-purple:hover{
+  filter: brightness(1.02);
+}
+.tt-btn-ghost, .btn-outline-purple{
+  border-width: 1px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Forms: inputs com cara de app */
+.form-control, .form-select, .tt-input{
+  border-radius: 16px !important;
+  border: 1px solid var(--tt-border) !important;
+  background: var(--tt-input-bg) !important;
+  color: var(--tt-text) !important;
+}
+.form-control:focus, .form-select:focus, .tt-input:focus{
+  box-shadow: 0 0 0 4px var(--tt-focus-ring) !important;
+  border-color: rgba(109,40,217,.55) !important;
+}
+.form-label{
+  font-weight: 700;
+  letter-spacing: .2px;
+  color: var(--tt-muted);
+}
+
+/* Topbar: mais "app" */
+.tt-topbar{
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255,255,255,.14);
+}
+
+/* Bottom nav: estilo “Play Store apps” */
+.tt-bottomnav{
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 -14px 40px rgba(0,0,0,.12);
+}
+.tt-bottomnav-item{
+  border-radius: 16px;
+  padding: 10px 12px;
+}
+.tt-bottomnav-item.is-active{
+  background: rgba(255,255,255,.10);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+}
+
+/* Hero: mais impactante */
+.tt-hero{
+  border-radius: 28px;
+  padding: 18px;
+  box-shadow: var(--tt-shadow-md);
+  border: 1px solid rgba(255,255,255,.14);
+}
+.tt-hello{ font-size: 22px; }
+.tt-hero-actions .btn, .tt-hero-actions .tt-btn{
+  border-radius: 18px;
+}
+
+/* KPI cards */
+.tt-kpi{
+  border-radius: 18px;
+  box-shadow: 0 10px 24px rgba(0,0,0,.06);
+}
+
+/* Lists & tables: mais clean */
+.table{
+  --bs-table-bg: transparent;
+}
+.table>:not(caption)>*>*{
+  border-bottom-color: rgba(255,255,255,.08);
+}
+.table thead th{
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--tt-muted);
+  border-bottom-color: rgba(255,255,255,.10);
+}
+.table tbody tr{
+  border-radius: 14px;
+}
+.table tbody tr:hover{
+  background: rgba(255,255,255,.06);
+}
+
+/* Empty states */
+.tt-empty{
+  padding: 18px;
+  border-radius: var(--tt-radius-xl);
+  border: 1px dashed rgba(255,255,255,.18);
+  background: rgba(255,255,255,.06);
+}
+
+/* Subtle motion */
+@media (prefers-reduced-motion: no-preference){
+  .tt-card, .tt-home-card, .tt-btn, .btn, .tt-icon-btn{
+    transition: transform .12s ease, filter .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .tt-home-card:hover, .tt-card:hover{
+    transform: translateY(-1px);
+  }
+}
