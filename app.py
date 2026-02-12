@@ -4819,9 +4819,6 @@ def logout():
     return redirect(url_for("login"))
 
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 10000))
-    app.run(host='0.0.0.0', port=port)
 
 
 
@@ -5263,23 +5260,13 @@ def admin_exercicios():
         admin_sb = get_supabase_client(use_service_role=True)
 
         # Exercícios criados por usuários (is_global=false) e sem gif
-        # Nem todo schema tem "criado_em" em exercicios. Tentamos com criado_em e, se falhar, caímos para ordenação por id.
-        try:
-            res = (admin_sb.table("exercicios")
-                   .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em")
-                   .eq("is_global", False)
-                   .or_("gif.is.null,gif.eq.")
-                   .order("criado_em", desc=True)
-                   .limit(500)
-                   .execute())
-        except Exception:
-            res = (admin_sb.table("exercicios")
-                   .select("id,nome,grupo,instrucoes,gif,owner_id")
-                   .eq("is_global", False)
-                   .or_("gif.is.null,gif.eq.")
-                   .order("id", desc=True)
-                   .limit(500)
-                   .execute())
+        res = (admin_sb.table("exercicios")
+               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em")
+               .eq("is_global", False)
+               .or_("gif.is.null,gif.eq.")
+               .order("criado_em", desc=True)
+               .limit(500)
+               .execute())
         exercicios = res.data or []
     except Exception as e:
         exercicios = []
@@ -5348,3 +5335,6 @@ def admin_set_exercicio_gif(exercicio_id):
 
     return redirect(url_for("admin_exercicios"))
 
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 10000))
+    app.run(host='0.0.0.0', port=port)
