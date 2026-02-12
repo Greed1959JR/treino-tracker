@@ -520,7 +520,15 @@ def _set_security_headers(resp):
     # CSP (mantém compatibilidade com inline scripts/Bootstrap)
     csp = [
         "default-src 'self'",
-        "img-src 'self' data: blob: https:; '.join(csp))
+        "img-src 'self' data: blob:",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+    ]
+    resp.headers.setdefault('Content-Security-Policy', '; '.join(csp))
 
     # HSTS apenas em HTTPS
     if request.is_secure or (os.getenv('FLASK_ENV') == 'production' or os.getenv('RENDER') == 'true'):
