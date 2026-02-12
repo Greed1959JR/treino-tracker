@@ -2582,3 +2582,92 @@ body.tt-training{
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+
+/* =======================
+   PREMIUM UI POLISH
+   - Microdetalhes para "cara de app pago"
+   - Mantém compatibilidade com Bootstrap
+======================= */
+
+:root{
+  --tt-radius-lg: 18px;
+  --tt-radius-md: 14px;
+  --tt-shadow-soft: 0 10px 30px rgba(16, 24, 40, 0.10);
+  --tt-shadow-card: 0 12px 26px rgba(16, 24, 40, 0.12);
+  --tt-focus: 0 0 0 4px rgba(109,40,217,0.22);
+}
+
+/* Tipografia mais “produto” */
+body{ letter-spacing: -0.1px; }
+h1,h2,h3,h4{ letter-spacing: -0.4px; }
+
+/* Cards mais premium */
+.tt-card, .card{
+  border-radius: var(--tt-radius-lg);
+  box-shadow: var(--tt-shadow-card);
+  border: 1px solid rgba(255,255,255,0.10);
+  backdrop-filter: blur(10px);
+}
+
+/* Botões com sensação de app */
+.btn{
+  border-radius: 14px;
+  padding: .62rem .95rem;
+  font-weight: 600;
+}
+.btn-primary{
+  background: linear-gradient(135deg, var(--tt-purple), #6d28d9);
+  border: none;
+  box-shadow: 0 10px 18px rgba(109,40,217,0.28);
+}
+.btn-primary:hover{ filter: brightness(1.03); transform: translateY(-1px); }
+.btn-primary:active{ transform: translateY(0); }
+.btn-outline-light, .btn-outline-secondary{
+  border-radius: 14px;
+}
+
+/* Inputs com foco de app */
+.form-control, .form-select{
+  border-radius: 14px;
+  padding: .68rem .9rem;
+  border: 1px solid rgba(148,163,184,0.35);
+  background: rgba(255,255,255,0.78);
+}
+.form-control:focus, .form-select:focus{
+  border-color: rgba(109,40,217,0.55);
+  box-shadow: var(--tt-focus);
+}
+
+/* Bottom nav mais "app store" */
+.tt-bottom-nav{
+  border-top: 1px solid rgba(255,255,255,0.12);
+  backdrop-filter: blur(18px);
+}
+.tt-bottom-nav a{
+  transition: transform .12s ease, opacity .12s ease;
+}
+.tt-bottom-nav a:active{ transform: scale(.98); }
+
+/* Skeleton simples (para telas com carregamento) */
+.tt-skeleton{
+  background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+  background-size: 200% 100%;
+  animation: ttShimmer 1.2s infinite linear;
+  border-radius: 14px;
+}
+@keyframes ttShimmer{
+  0%{ background-position: 200% 0; }
+  100%{ background-position: -200% 0; }
+}
+
+/* Pequenos detalhes */
+.tt-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:.35rem;
+  padding:.35rem .6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.08);
+}

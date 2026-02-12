@@ -1,54 +1,84 @@
-/* Treino Tracker - Service Worker (básico)
-   Obs: como este SW fica em /static/js/, o escopo padrão é /static/.
-   Ainda assim, ele melhora cache de assets e evita "piscadas" de rede.
+/* Treino Tracker — Service Worker
+   Versão: premium-cache-v1
+   - Cache de assets estáticos (CSS/JS/ícones)
+   - Estratégia Stale-While-Revalidate para melhor “cara de app”
+   Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-// Bump this when changing any cached asset (ex: CSS fixes for dark mode)
-const CACHE_NAME = 'tt-static-v3';
+const CACHE_NAME = 'tt-static-v4';
 const ASSETS = [
   '/static/css/style.css',
+  '/static/css/password_toggle.css',
   '/static/js/theme.js',
+  '/static/js/app_ui.js',
   '/static/js/password_toggle.js',
   '/static/js/prefetch.js',
   '/static/js/notifications.js',
   '/static/img/logo_tt_nav.png',
-  '/static/img/logo_tt_transparent.png'
+  '/static/img/logo_tt_transparent.png',
+  '/static/manifest.webmanifest'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-    )).then(() => self.clients.claim())
+    caches.keys().then((keys) =>
+      Promise.all(keys.map((k) => (k === CACHE_NAME ? null : caches.delete(k))))
+    ).then(() => self.clients.claim())
   );
 });
 
+// Assets: Stale-While-Revalidate
+async function staleWhileRevalidate(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  const fetchPromise = fetch(request)
+    .then((resp) => {
+      // só cacheia respostas OK e same-origin
+      if (resp && resp.ok && new URL(request.url).origin === self.location.origin) {
+        cache.put(request, resp.clone());
+      }
+      return resp;
+    })
+    .catch(() => null);
+
+  return cached || (await fetchPromise) || cached;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  // Só GET
   if (req.method !== 'GET') return;
 
-  // Estratégia: cache-first para assets estáticos; network-first para o resto
   const url = new URL(req.url);
 
-  const isStatic = url.pathname.startsWith('/static/');
-  if (isStatic) {
-    event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        return res;
-      }).catch(() => cached))
-    );
+  // Não cacheia chamadas de API / auth
+  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/auth')) return;
+
+  // Assets estáticos: SWR
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith('/static/') || url.pathname.endsWith('.webmanifest'))
+  ) {
+    event.respondWith(staleWhileRevalidate(req));
     return;
   }
 
-  event.respondWith(
-    fetch(req).then((res) => res).catch(() => caches.match(req))
-  );
+  // Navegação: Network-first com fallback (evita tela branca em instabilidades)
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => resp)
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          // fallback simples: tenta servir a home (ou login) do cache se existir
+          return (await cache.match('/')) || (await cache.match('/login')) || Response.error();
+        })
+    );
+  }
 });

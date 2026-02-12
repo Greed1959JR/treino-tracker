@@ -7,6 +7,37 @@ import secrets
 import re
 from functools import wraps
 from flask_compress import Compress
+from collections import defaultdict, deque
+
+# =========================
+# Rate limiting (simples, em memória)
+# - Protege endpoints sensíveis (login/reset) contra brute force/abuso
+# - Em produção com múltiplas instâncias, ideal usar Redis (ex: Upstash)
+# =========================
+_RATE_BUCKETS = defaultdict(deque)
+
+
+def _client_ip() -> str:
+    xff = request.headers.get('X-Forwarded-For', '')
+    if xff:
+        return xff.split(',')[0].strip()
+    return request.remote_addr or 'unknown'
+
+
+def _rate_limit(bucket: str, limit: int, window_seconds: int):
+    """Retorna (allowed: bool, retry_after: int)."""
+    now = datetime.now(timezone.utc).timestamp()
+    q = _RATE_BUCKETS[bucket]
+    # drop old
+    cutoff = now - window_seconds
+    while q and q[0] < cutoff:
+        q.popleft()
+    if len(q) >= limit:
+        retry_after = int(q[0] + window_seconds - now)
+        return False, max(1, retry_after)
+    q.append(now)
+    return True, 0
+
 import unicodedata
 from werkzeug.local import LocalProxy
 
@@ -471,6 +502,40 @@ if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
 
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
+
+# =========================
+# Security headers (produção)
+# =========================
+@app.after_request
+def _set_security_headers(resp):
+    # Evita MIME sniffing
+    resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    # Clickjacking
+    resp.headers.setdefault('X-Frame-Options', 'DENY')
+    # Referrer
+    resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    # Permissões
+    resp.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+
+    # CSP (mantém compatibilidade com inline scripts/Bootstrap)
+    csp = [
+        "default-src 'self'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+    ]
+    resp.headers.setdefault('Content-Security-Policy', '; '.join(csp))
+
+    # HSTS apenas em HTTPS
+    if request.is_secure or (os.getenv('FLASK_ENV') == 'production' or os.getenv('RENDER') == 'true'):
+        resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
+
+    return resp
+
 Compress(app)
 
 
@@ -1066,9 +1131,24 @@ def health():
     return "ok", 200
 
 
+@app.route("/sw.js")
+def service_worker_root():
+    """Serve o Service Worker na raiz para permitir scope '/'."""
+    # O arquivo fonte fica em static/js/sw.js
+    path = os.path.join(app.root_path, 'static', 'js', 'sw.js')
+    # Cache-Control: sempre revalidar (SW muda pouco, mas precisa atualizar bem)
+    resp = send_file(path, mimetype='application/javascript')
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        allowed, retry = _rate_limit(f"login:{_client_ip()}", limit=12, window_seconds=300)
+        if not allowed:
+            flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
+            return render_template("login.html"), 429
         nome = (request.form.get("nome") or "").strip()
         senha = (request.form.get("senha") or "").strip()
 
@@ -1128,6 +1208,10 @@ def esqueci_senha():
     email de recuperação salvo em public.perfis.email_recuperacao.
     """
     if request.method == "POST":
+        allowed, retry = _rate_limit(f"reset_req:{_client_ip()}", limit=6, window_seconds=600)
+        if not allowed:
+            flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
+            return render_template("esqueci_senha.html"), 429
         nome = (request.form.get("nome") or "").strip()
         email_informado = (request.form.get("email_recuperacao") or "").strip()
         if not nome:
