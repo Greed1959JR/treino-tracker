@@ -219,8 +219,6 @@ def login_required(f):
     return decorated_function
 
 
-f(*args, **kwargs)
-    return decorated_function
 
 
 
