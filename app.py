@@ -219,6 +219,10 @@ def login_required(f):
     return decorated_function
 
 
+f(*args, **kwargs)
+    return decorated_function
+
+
 
 # =========================
 # Admin (acesso exclusivo)
@@ -252,6 +256,7 @@ def admin_required(f):
             abort(403)
         return f(*args, **kwargs)
     return decorated_function
+
 
 # =========================
 # Perfis / Papéis (Aluno x Coach)
@@ -5246,7 +5251,6 @@ def notificacoes_aplicar_progressao():
             pass
 
     return jsonify({"ok": True})
-
 
 
 # =========================
