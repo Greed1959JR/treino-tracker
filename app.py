@@ -7,9 +7,6 @@ import secrets
 import re
 from functools import wraps
 from flask_compress import Compress
-from flask_session import Session
-from werkzeug.middleware.proxy_fix import ProxyFix
-import logging
 from collections import defaultdict, deque
 
 # =========================
@@ -21,15 +18,9 @@ _RATE_BUCKETS = defaultdict(deque)
 
 
 def _client_ip() -> str:
-    """Obtém o IP do cliente de forma consistente atrás de proxy (Render).
-
-    Requer ProxyFix para confiar em X-Forwarded-For / X-Forwarded-Proto com segurança.
-    """
-    try:
-        if getattr(request, "access_route", None):
-            return request.access_route[0]
-    except Exception:
-        pass
+    xff = request.headers.get('X-Forwarded-For', '')
+    if xff:
+        return xff.split(',')[0].strip()
     return request.remote_addr or 'unknown'
 
 
@@ -488,10 +479,6 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 app = Flask(__name__)
 
-# Render/Proxy: confia com segurança nos headers X-Forwarded-* quando atrás do proxy
-# (necessário para request.is_secure, request.access_route etc.)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
-
 # =========================
 # Configuracao de sessao/seguranca
 # =========================
@@ -508,28 +495,10 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
-    # Sessão server-side (Flask-Session)
-    SESSION_TYPE=os.getenv("SESSION_TYPE", "filesystem"),
-    SESSION_FILE_DIR=os.getenv("SESSION_FILE_DIR", "/tmp/flask_session"),
-    SESSION_PERMANENT=True,
-    SESSION_USE_SIGNER=True,
-    SESSION_COOKIE_NAME=os.getenv("SESSION_COOKIE_NAME", "tt_session"),
 )
 # Se estiver em producao, force Secure (HTTPS)
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
-
-# Garante diretório de sessão no filesystem
-try:
-    os.makedirs(app.config.get("SESSION_FILE_DIR") or "/tmp/flask_session", exist_ok=True)
-except Exception:
-    pass
-
-# Ativa Flask-Session (sessões no servidor)
-Session(app)
-
-# Logging básico (sem dados sensíveis)
-logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
 
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
@@ -548,26 +517,16 @@ def _set_security_headers(resp):
     # Permissões
     resp.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
 
-    # CSP (com nonce; reduz risco de XSS sem quebrar compatibilidade)
-    nonce = getattr(g, "csp_nonce", "")
-    allow_unsafe_inline = (os.getenv("CSP_ALLOW_UNSAFE_INLINE", "false").strip().lower() in ("1","true","yes","y"))
-
-    script_src = "script-src 'self' https://cdn.jsdelivr.net"
-    if nonce:
-        script_src += f" 'nonce-{nonce}'"
-    if allow_unsafe_inline:
-        script_src += " 'unsafe-inline'"
-
+    # CSP (mantém compatibilidade com inline scripts/Bootstrap)
     csp = [
         "default-src 'self'",
         "img-src 'self' data: blob: https:",
         "font-src 'self' https://fonts.gstatic.com data:",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
-        script_src,
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
         "connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net",
         "frame-ancestors 'none'",
         "base-uri 'self'",
-        "object-src 'none'",
     ]
     resp.headers.setdefault('Content-Security-Policy', '; '.join(csp))
 
@@ -613,15 +572,6 @@ def _csrf_protect():
         _csrf_validate_or_400()
 
 
-
-@app.before_request
-def _set_csp_nonce():
-    # nonce por request para permitir scripts inline sem 'unsafe-inline'
-    g.csp_nonce = secrets.token_urlsafe(16)
-
-@app.context_processor
-def _inject_csp_nonce():
-    return {"csp_nonce": getattr(g, "csp_nonce", "")}
 
 @app.before_request
 def _attach_supabase_client_to_request():
@@ -5396,7 +5346,9 @@ def admin_exercicios():
         # Exercícios criados por usuários (is_global=false) e sem gif
         res = (admin_sb.table("exercicios")
                .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em")
-               .eq("is_global", False)
+               # Alguns registros podem ter is_global NULL; para pendências, queremos tudo que NÃO é global
+               .neq("is_global", True)
+               # Sem GIF: NULL ou string vazia
                .or_("gif.is.null,gif.eq.")
                .order("criado_em", desc=True)
                .limit(500)
