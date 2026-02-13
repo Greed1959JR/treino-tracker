@@ -5340,31 +5340,58 @@ def notificacoes_aplicar_progressao():
 @admin_required
 def admin_exercicios():
     """Lista exercícios sem GIF (criadas por usuários) para o admin completar."""
-    try:
-        admin_sb = get_supabase_client(use_service_role=True)
+    debug = {
+        "service_role_ok": False,
+        "pending_count": None,
+        "total_count": None,
+        "error": None,
+    }
 
-        # Exercícios criados por usuários (is_global=false) e sem gif
+    exercicios = []
+    try:
+        # Usa service_role para ignorar RLS (necessário para admin ver exercícios de outros usuários)
+        admin_sb = get_supabase_client(use_service_role=True)
+        debug["service_role_ok"] = True
+
+        # Contadores (apenas para diagnóstico em tela)
+        try:
+            total_res = admin_sb.table("exercicios").select("id", count="exact").limit(1).execute()
+            debug["total_count"] = getattr(total_res, "count", None)
+        except Exception:
+            pass
+
+        try:
+            pending_res = (admin_sb.table("exercicios")
+                           .select("id", count="exact")
+                           .neq("is_global", True)  # pega FALSE e NULL (muitos inserts não setam default)
+                           .or_("gif.is.null,gif.eq.")
+                           .limit(1)
+                           .execute())
+            debug["pending_count"] = getattr(pending_res, "count", None)
+        except Exception:
+            pass
+
+        # Lista pendentes
         res = (admin_sb.table("exercicios")
-               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em")
-               # Alguns registros podem ter is_global NULL; para pendências, queremos tudo que NÃO é global
+               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
                .neq("is_global", True)
-               # Sem GIF: NULL ou string vazia
                .or_("gif.is.null,gif.eq.")
                .order("criado_em", desc=True)
                .limit(500)
                .execute())
         exercicios = res.data or []
+
     except Exception as e:
-        exercicios = []
-        flash(f"Erro ao carregar exercícios: {e}", "danger")
+        debug["error"] = str(e)
+        # Mostra erro no topo (se base.html renderiza flashes)
+        flash(f"Admin/Exercícios: falha ao consultar Supabase (service_role). Detalhe: {e}", "danger")
 
     # Busca nomes dos donos
     owner_ids = sorted({e.get("owner_id") for e in exercicios if e.get("owner_id")})
     owners_map = {}
-    if owner_ids:
+    if owner_ids and debug.get("service_role_ok"):
         try:
             admin_sb = get_supabase_client(use_service_role=True)
-            # perfis: id,nome
             pres = (admin_sb.table("perfis")
                     .select("id,nome")
                     .in_("id", owner_ids)
@@ -5375,18 +5402,25 @@ def admin_exercicios():
             pass
 
     # grupos para dropdown (opcional editar grupo no admin)
-    try:
-        admin_sb = get_supabase_client(use_service_role=True)
-        grupos_all = (admin_sb.table('grupos_musculares').select('nome').order('nome').execute().data) or []
-        grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
-    except Exception:
-        grupos_all = []
+    grupos_all = []
+    if debug.get("service_role_ok"):
+        try:
+            admin_sb = get_supabase_client(use_service_role=True)
+            grupos_all = (admin_sb.table('grupos_musculares')
+                          .select('nome')
+                          .order('nome')
+                          .execute()
+                          .data) or []
+            grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
+        except Exception:
+            pass
 
     return render_template(
         "admin_exercicios.html",
         exercicios=exercicios,
         owners_map=owners_map,
         grupos_all=grupos_all,
+        debug=debug,
     )
 
 

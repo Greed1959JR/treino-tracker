@@ -7,6 +7,21 @@
   <h2 style="margin: 16px 0;">Exercícios sem GIF (criados por usuários)</h2>
   <p style="opacity:.85;margin-top:-6px;">Cole um link (Supabase Storage público / GIF online) ou um nome de arquivo existente em <code>static/gifs/</code>. Se deixar vazio, fica “Sem mídia”.</p>
 
+  {% if debug %}
+    <div class="card" style="padding:12px;margin-top:12px;border:1px dashed rgba(255,255,255,.25);">
+      <div style="font-weight:700;margin-bottom:6px;">Diagnóstico (admin)</div>
+      <div style="opacity:.85;font-size:.95rem;line-height:1.35;">
+        <div>Service role: <b>{{ "OK" if debug.service_role_ok else "NÃO" }}</b></div>
+        <div>Total em <code>exercicios</code>: <b>{{ debug.total_count if debug.total_count is not none else "—" }}</b></div>
+        <div>Pendentes (não-global e sem GIF): <b>{{ debug.pending_count if debug.pending_count is not none else "—" }}</b></div>
+        {% if debug.error %}
+          <div style="margin-top:6px;color:#ffb3b3;white-space:pre-wrap;">Erro: {{ debug.error }}</div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+
   {% if not exercicios %}
     <div class="card" style="padding:14px;margin-top:14px;">
       <b>Nenhum exercício pendente 🎉</b>
