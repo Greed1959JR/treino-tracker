@@ -3938,12 +3938,36 @@ def exercicios_por_grupo(grupo):
     usuario_id = session.get("usuario_id")
     # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
     try:
-        response = (supabase.table("exercicios")
-            .select("*")
-            .eq("grupo", grupo)
-            .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
-            .execute())
-        exs = response.data
+        # supabase-py antigo pode não ter .or_(); fazemos duas consultas e unimos
+        exs = []
+        seen = set()
+
+        # Globais
+        r1 = (supabase.table("exercicios")
+              .select("*")
+              .eq("grupo", grupo)
+              .eq("is_global", True)
+              .execute())
+        for e in (r1.data or []):
+            eid = e.get("id")
+            if eid is None or eid not in seen:
+                exs.append(e)
+                if eid is not None:
+                    seen.add(eid)
+
+        # Do usuário
+        if usuario_id:
+            r2 = (supabase.table("exercicios")
+                  .select("*")
+                  .eq("grupo", grupo)
+                  .eq("owner_id", usuario_id)
+                  .execute())
+            for e in (r2.data or []):
+                eid = e.get("id")
+                if eid is None or eid not in seen:
+                    exs.append(e)
+                    if eid is not None:
+                        seen.add(eid)
     except Exception:
         # Caso o banco ainda não tenha as colunas is_global/owner_id
         exs = (supabase.table("exercicios")
@@ -4867,12 +4891,36 @@ def criar_treino_grupos():
 
     # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
     try:
-        exercicios = (supabase.table("exercicios")
-            .select("*")
-            .in_("grupo", grupos)
-            .or_(f"is_global.eq.true,owner_id.eq.{usuario_id}")
-            .execute()
-            .data)
+        # supabase-py antigo pode não ter .or_(); fazemos duas consultas e unimos
+        exercicios = []
+        seen = set()
+
+        # Globais
+        r1 = (supabase.table("exercicios")
+              .select("*")
+              .in_("grupo", grupos)
+              .eq("is_global", True)
+              .execute())
+        for e in (r1.data or []):
+            eid = e.get("id")
+            if eid is None or eid not in seen:
+                exercicios.append(e)
+                if eid is not None:
+                    seen.add(eid)
+
+        # Do usuário
+        if usuario_id:
+            r2 = (supabase.table("exercicios")
+                  .select("*")
+                  .in_("grupo", grupos)
+                  .eq("owner_id", usuario_id)
+                  .execute())
+            for e in (r2.data or []):
+                eid = e.get("id")
+                if eid is None or eid not in seen:
+                    exercicios.append(e)
+                    if eid is not None:
+                        seen.add(eid)
     except Exception:
         exercicios = (supabase.table("exercicios")
             .select("*")
@@ -5361,13 +5409,14 @@ def admin_exercicios():
             pass
 
         try:
+            # supabase-py antigo pode não ter .or_(); calculamos pendentes no Python
             pending_res = (admin_sb.table("exercicios")
-                           .select("id", count="exact")
-                           .neq("is_global", True)  # pega FALSE e NULL (muitos inserts não setam default)
-                           .or_("gif.is.null,gif.eq.")
-                           .limit(1)
+                           .select("id,gif")
+                           .neq("is_global", True)  # pega FALSE e NULL
+                           .limit(5000)
                            .execute())
-            debug["pending_count"] = getattr(pending_res, "count", None)
+            _rows = pending_res.data or []
+            debug["pending_count"] = sum(1 for r in _rows if not (r.get("gif") or "").strip())
         except Exception:
             pass
 
@@ -5375,11 +5424,13 @@ def admin_exercicios():
         res = (admin_sb.table("exercicios")
                .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
                .neq("is_global", True)
-               .or_("gif.is.null,gif.eq.")
                .order("criado_em", desc=True)
-               .limit(500)
+               .limit(2000)
                .execute())
-        exercicios = res.data or []
+        # supabase-py antigo não tem .or_(); filtramos pendentes no Python
+        _all_rows = res.data or []
+        exercicios = [e for e in _all_rows if not (e.get("gif") or "").strip()]
+        exercicios = exercicios[:500]
 
     except Exception as e:
         debug["error"] = str(e)
