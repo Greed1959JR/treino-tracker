@@ -2,6 +2,8 @@ import os
 import json
 import re
 import requests
+import time
+import logging
 from typing import Any, Dict, List, Optional
 
 
@@ -22,9 +24,10 @@ def ai_extract_count_from_text(text: str) -> Optional[int]:
 
 
 def _openai_chat(messages: List[Dict[str, str]], model: str) -> str:
-    """
-    Chamada simples via HTTP para Chat Completions.
-    Mantém dependências mínimas (requests).
+    """Chamada HTTP para Chat Completions com retry/backoff.
+
+    - Timeout configurável (OPENAI_TIMEOUT_SECONDS)
+    - Retry em falhas transitórias (429/5xx) e erros de rede
     """
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -41,10 +44,34 @@ def _openai_chat(messages: List[Dict[str, str]], model: str) -> str:
         "temperature": 0.4,
         "max_tokens": 1800,
     }
-    r = requests.post(url, headers=headers, json=payload, timeout=45)
-    r.raise_for_status()
-    data = r.json()
-    return data["choices"][0]["message"]["content"]
+
+    timeout = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "45"))
+    max_retries = int(os.getenv("OPENAI_MAX_RETRIES", "3"))
+    backoff_base = float(os.getenv("OPENAI_RETRY_BACKOFF_BASE", "1.2"))
+
+    last_err: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            r = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            if r.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                wait = backoff_base ** attempt
+                logging.warning("OpenAI transient error %s; retrying in %.1fs (attempt %s/%s)",
+                                r.status_code, wait, attempt + 1, max_retries)
+                time.sleep(wait)
+                continue
+            r.raise_for_status()
+            data = r.json()
+            return data["choices"][0]["message"]["content"]
+        except Exception as e:
+            last_err = e
+            if attempt >= max_retries:
+                break
+            wait = backoff_base ** attempt
+            logging.warning("OpenAI request failed; retrying in %.1fs (attempt %s/%s). Error: %s",
+                            wait, attempt + 1, max_retries, type(e).__name__)
+            time.sleep(wait)
+
+    raise RuntimeError("Falha ao chamar OpenAI") from last_err
 
 
 def _safe_json_parse(text: str) -> Dict[str, Any]:

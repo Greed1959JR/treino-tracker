@@ -80,7 +80,7 @@
   </li>
   {% endfor %}
 </ul>
-<script>
+<script nonce="{{ csp_nonce }}">
   // Reordenação touch-friendly (mobile/desktop) com SortableJS
   // OBS: o SortableJS é incluído no final do <body> (base.html).
   // Como este script fica dentro do conteúdo da página, ele roda antes.

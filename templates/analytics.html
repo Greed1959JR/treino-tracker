@@ -41,7 +41,7 @@
   {% endif %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   (function(){
     const input = document.getElementById('ttSearchExercises');
     const list = document.getElementById('ttExerciseList');

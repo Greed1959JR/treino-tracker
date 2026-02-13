@@ -205,7 +205,7 @@
   <div class="text-muted small mt-2">Arraste o botão ⏱️ para reposicionar.</div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   // Toast simples (bonitinho e rápido)
   function ttToast(msg, isError=false) {
     let el = document.querySelector('.tt-toast');

@@ -10,6 +10,32 @@
 
   if(!btn || !drawer || !overlay || !body) return;
 
+  function sanitizeNotifHtml(html){
+    // Sanitização defensiva: remove scripts, handlers inline e URLs javascript:
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(String(html || ''), 'text/html');
+
+    // remove tags perigosas
+    doc.querySelectorAll('script, iframe, object, embed, link[rel="import"], meta').forEach(n => n.remove());
+
+    // remove atributos perigosos e valida href/src
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT, null);
+    while(walker.nextNode()){
+      const el = walker.currentNode;
+      // remove on* handlers
+      [...el.attributes].forEach(attr => {
+        const name = attr.name.toLowerCase();
+        const value = String(attr.value || '');
+        if(name.startsWith('on')) el.removeAttribute(attr.name);
+        if((name === 'href' || name === 'src') && value.trim().toLowerCase().startsWith('javascript:')){
+          el.removeAttribute(attr.name);
+        }
+      });
+    }
+
+    return doc.body.innerHTML;
+  }
+
   function openDrawer(){
     overlay.hidden = false;
     drawer.classList.add('open');
@@ -29,7 +55,7 @@
     try{
       const res = await fetch('/notificacoes/painel', { headers: { 'X-Requested-With': 'fetch' }});
       const html = await res.text();
-      body.innerHTML = html;
+      body.innerHTML = sanitizeNotifHtml(html);
       bindSwipe();
     }catch(e){
       body.innerHTML = '<div class="tt-notif-empty">Não foi possível carregar as notificações.</div>';

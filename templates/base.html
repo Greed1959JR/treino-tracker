@@ -147,7 +147,7 @@
   {% endif %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script>window.CSRF_TOKEN = document.querySelector("meta[name=csrf-token]")?.getAttribute("content");</script>
+  <script nonce="{{ csp_nonce }}">window.CSRF_TOKEN = document.querySelector("meta[name=csrf-token]")?.getAttribute("content");</script>
   <!-- Tema (modo escuro) + utilitários -->
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
@@ -173,7 +173,7 @@
 
 <script src="{{ url_for('static', filename='js/app_ui.js') }}"></script>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   // PWA: registra Service Worker (melhora sensação de "app" no Android/Chrome)
   (function(){
     if (!('serviceWorker' in navigator)) return;

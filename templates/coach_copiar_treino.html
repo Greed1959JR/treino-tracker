@@ -37,7 +37,7 @@
       <button class="btn btn-purple w-100">Copiar treino</button>
     </form>
 
-    <script>
+    <script nonce="{{ csp_nonce }}">
       function toggleAll(state){
         document.querySelectorAll('input[name="target_student_ids"]').forEach(cb => cb.checked = state);
       }

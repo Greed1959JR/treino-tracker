@@ -105,7 +105,7 @@
   </div>
 </form>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function(){
   const input = document.getElementById('ttSearchCriarGrupos');
   const grid = document.getElementById('ttCriarGruposGrid');
@@ -122,7 +122,7 @@
 
 {% include "_criar_exercicio_modal.html" %}
 <script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   (function(){
     const btn = document.getElementById('ttOpenCreateExercise');
     if (btn) btn.addEventListener('click', function(){ window.ttOpenCreateExerciseModal && window.ttOpenCreateExerciseModal(); });
