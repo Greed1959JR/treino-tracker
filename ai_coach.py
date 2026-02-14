@@ -145,7 +145,7 @@ def ai_generate_workouts(
         "6) Cada treino deve ter 6 a 10 exercícios (ajuste pelo tempo/dias/equipamentos).\n"
         "7) Campos por exercício no treino: nome, series (2-5), reps (pode ser faixa tipo \"8-12\"), observacao.\n"
         "8) new_exercises deve conter APENAS exercícios que NÃO existam na lista.\n"
-        "   Campos por item em new_exercises: nome, grupo (ex: Peito/Costas/Pernas/Ombros/Bíceps/Tríceps/Core), instrucoes (curtas), aliases (lista opcional).\n"
+        "   Campos por item em new_exercises: nome, grupo (ex: Peito/Costas/Pernas/Ombros/Bíceps/Tríceps/Core), instrucoes (curtas), aliases (lista OBRIGATÓRIA com 3-6 sinônimos/variações comuns, incluindo inglês se aplicável).\n"
         "9) Não faça recomendações médicas. Se houver lesões/restrições, adapte exercícios e inclua observação.\n"
     )
 

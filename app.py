@@ -4680,22 +4680,83 @@ def _normalize_exercise_name(nome: str) -> str:
 
 
 def _rpc_find_similar_exercises(q_normalizado: str, grupo: str | None = None, limit_n: int = 5) -> list[dict]:
-    """Usa RPC (pg_trgm) para buscar exercícios parecidos por nome_normalizado.
-    Requer a função SQL `find_similar_exercises` (arquivo SQL no zip).
-    Se RPC não existir, retorna [].
+    """Busca candidatos parecidos usando pg_trgm no Postgres/Supabase.
+
+    Preferimos a RPC `find_similar_exercises_v2` (que considera nome + aliases).
+    Faz fallback para `find_similar_exercises` se a v2 não existir.
+    Retorna lista de dicts com pelo menos: id (uuid), score (real), opcional matched_on.
     """
     q_normalizado = (q_normalizado or "").strip()
     if not q_normalizado:
         return []
+    payload = {"q": q_normalizado, "limit_n": int(limit_n or 5)}
+    if grupo:
+        payload["grupo"] = str(grupo)
+
+    # v2: nome + aliases
     try:
-        payload = {"q": q_normalizado, "limit_n": int(limit_n or 5)}
-        if grupo:
-            payload["grupo"] = str(grupo)
+        r = supabase.rpc("find_similar_exercises_v2", payload).execute()
+        return r.data or []
+    except Exception:
+        pass
+
+    # fallback: só nome_normalizado
+    try:
         r = supabase.rpc("find_similar_exercises", payload).execute()
         return r.data or []
     except Exception:
         return []
 
+
+def _fetch_alias_norm_map() -> dict[str, str]:
+    """Carrega aliases (alias_normalizado -> exercise_id) que o usuário tem acesso.
+
+    Se a tabela não existir ou houver erro, retorna {}.
+    """
+    try:
+        rows = (
+            supabase.table("exercise_aliases")
+            .select("exercise_id,alias_normalizado")
+            .execute()
+            .data
+            or []
+        )
+        out: dict[str, str] = {}
+        for r in rows:
+            if not r:
+                continue
+            ex_id = r.get("exercise_id")
+            an = (r.get("alias_normalizado") or "").strip()
+            if ex_id and an:
+                out[an] = ex_id
+        return out
+    except Exception:
+        return {}
+
+
+def _ensure_alias(exercise_id: str, alias_text: str, created_by: str = "ai") -> None:
+    """Garante que um alias exista apontando para o exercício.
+
+    - Normaliza no client para minimizar inserts ruins.
+    - Usa insert e ignora erro (por unique constraint).
+    """
+    exercise_id = str(exercise_id or "").strip()
+    alias_text = (alias_text or "").strip()
+    if not exercise_id or not alias_text:
+        return
+    an = _normalize_exercise_name(alias_text)
+    if not an:
+        return
+    try:
+        supabase.table("exercise_aliases").insert({
+            "exercise_id": exercise_id,
+            "alias": alias_text,
+            "alias_normalizado": an,
+            "created_by": created_by,
+        }).execute()
+    except Exception:
+        # Se já existe (unique), ou RLS bloqueou, ignore silenciosamente.
+        return
 
 def _insert_exercicio_ai(nome: str, grupo: str | None, instrucoes: str | None, owner_id: str | None) -> dict | None:
     """Insere exercício (sem GIF) com fallback caso colunas novas ainda não existam."""
@@ -4884,7 +4945,10 @@ def ia_treinos_salvar():
         if nn:
             norm_to_id[nn] = e.get("id")
 
-    # 1) Cria exercícios novos sugeridos pela IA (sem GIF), com dedupe profissional
+    
+    # Aliases (sinônimos) para evitar duplicatas por nomes diferentes
+    alias_norm_to_id = _fetch_alias_norm_map()
+# 1) Cria exercícios novos sugeridos pela IA (sem GIF), com dedupe profissional
     #    - tenta match exato por nome_normalizado
     #    - tenta similaridade via pg_trgm (RPC)
     #    - se não achar, cria como pending
@@ -4905,9 +4969,16 @@ def ia_treinos_salvar():
                 continue
 
             # match exato
-            existing_id = norm_to_id.get(nn) or name_to_id.get(ex_nome.lower())
+            existing_id = norm_to_id.get(nn) or alias_norm_to_id.get(nn) or name_to_id.get(ex_nome.lower())
             if existing_id:
                 norm_to_id[nn] = existing_id
+                alias_norm_to_id[nn] = existing_id
+                # Se chegou aqui via nome diferente e já existir alias map, garante alias também
+                _ensure_alias(existing_id, ex_nome, created_by="ai")
+                aliases = ex.get("aliases") or []
+                if isinstance(aliases, list):
+                    for al in aliases:
+                        _ensure_alias(existing_id, str(al), created_by="ai")
                 continue
 
             # match por similaridade (pg_trgm)
@@ -4923,13 +4994,29 @@ def ia_treinos_salvar():
 
             # threshold: 0.72 funciona bem pra nomes curtos em PT-BR; ajuste se quiser mais agressivo.
             if best and best.get("id") and best.get("score", 0.0) >= 0.72:
-                norm_to_id[nn] = best["id"]
+                exid = best["id"]
+                norm_to_id[nn] = exid
+                alias_norm_to_id[nn] = exid
+                # Se a IA usou um nome diferente do "oficial", salva como alias para evitar futuras duplicatas.
+                _ensure_alias(exid, ex_nome, created_by="ai")
+                # Se vierem aliases sugeridos, salva também
+                aliases = ex.get("aliases") or []
+                if isinstance(aliases, list):
+                    for al in aliases:
+                        _ensure_alias(exid, str(al), created_by="ai")
                 continue
 
             created = _insert_exercicio_ai(ex_nome, ex_grupo, ex_instr, owner_id=user_id)
             if created and created.get("id"):
-                norm_to_id[nn] = created["id"]
-                name_to_id[ex_nome.lower()] = created["id"]
+                exid = created["id"]
+                norm_to_id[nn] = exid
+                alias_norm_to_id[nn] = exid
+                name_to_id[ex_nome.lower()] = exid
+                # Salva aliases sugeridos pela IA para esse novo exercício
+                aliases = ex.get("aliases") or []
+                if isinstance(aliases, list):
+                    for al in aliases:
+                        _ensure_alias(exid, str(al), created_by="ai")
     # próxima ordem
     last = (
         supabase.table("treinos")
@@ -4959,10 +5046,10 @@ def ia_treinos_salvar():
         ordem = 1
         for item in itens:
             ex_nome = (item.get("nome") or item.get("exercicio_nome") or "").strip()
-                        nn = _normalize_exercise_name(ex_nome)
+            nn = _normalize_exercise_name(ex_nome)
             ex_id = None
             if nn:
-                ex_id = norm_to_id.get(nn)
+                ex_id = norm_to_id.get(nn) or alias_norm_to_id.get(nn)
             if not ex_id:
                 ex_id = name_to_id.get(ex_nome.lower())
 
@@ -4980,6 +5067,9 @@ def ia_treinos_salvar():
 
                 if best and best.get("id") and best.get("score", 0.0) >= 0.72:
                     ex_id = best["id"]
+                    if nn:
+                        alias_norm_to_id[nn] = ex_id
+                        _ensure_alias(ex_id, ex_nome, created_by="ai")
                 else:
                     created = _insert_exercicio_ai(ex_nome, grupo=None, instrucoes=None, owner_id=session.get("usuario_id"))
                     if created and created.get("id"):
