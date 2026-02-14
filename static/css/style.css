@@ -2868,3 +2868,20 @@ html, body{
     transform: translateY(-1px);
   }
 }
+
+/* =====================================================
+   FIX: MENU (⋮) "Ver detalhes / Mais opções" NÃO SER CORTADO
+   - O card usa overflow:hidden para manter bordas perfeitas.
+   - Quando o menu estiver aberto, liberamos overflow apenas nesse estado.
+   ===================================================== */
+.tt-card.tt-menu-open{
+  overflow: visible !important;
+  position: relative;
+  z-index: 10000;
+}
+
+/* O popover do menu precisa ficar acima dos cards e da bottom bar */
+.tt-menu-pop{
+  z-index: 10001;
+}
+
