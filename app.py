@@ -4659,13 +4659,89 @@ def criar_treino_manual():
 
 
 
+
+
+# =========================
+# IA - Exercícios novos (dedupe profissional)
+# =========================
+
+def _normalize_exercise_name(nome: str) -> str:
+    """Normaliza nome para comparação/anti-duplicação.
+    Mantém apenas letras/números, remove acentos e colapsa espaços.
+    """
+    nome = (nome or "").strip().lower()
+    if not nome:
+        return ""
+    nome2 = unicodedata.normalize("NFKD", nome)
+    nome2 = "".join(ch for ch in nome2 if not unicodedata.combining(ch))
+    nome2 = re.sub(r"[^a-z0-9]+", " ", nome2)
+    nome2 = re.sub(r"\s+", " ", nome2).strip()
+    return nome2
+
+
+def _rpc_find_similar_exercises(q_normalizado: str, grupo: str | None = None, limit_n: int = 5) -> list[dict]:
+    """Usa RPC (pg_trgm) para buscar exercícios parecidos por nome_normalizado.
+    Requer a função SQL `find_similar_exercises` (arquivo SQL no zip).
+    Se RPC não existir, retorna [].
+    """
+    q_normalizado = (q_normalizado or "").strip()
+    if not q_normalizado:
+        return []
+    try:
+        payload = {"q": q_normalizado, "limit_n": int(limit_n or 5)}
+        if grupo:
+            payload["grupo"] = str(grupo)
+        r = supabase.rpc("find_similar_exercises", payload).execute()
+        return r.data or []
+    except Exception:
+        return []
+
+
+def _insert_exercicio_ai(nome: str, grupo: str | None, instrucoes: str | None, owner_id: str | None) -> dict | None:
+    """Insere exercício (sem GIF) com fallback caso colunas novas ainda não existam."""
+    nome = (nome or "").strip()
+    if not nome:
+        return None
+    grupo = (grupo or "").strip() or None
+    instrucoes = (instrucoes or "").strip() or None
+
+    base_payload = {
+        "nome": nome,
+        "grupo": grupo,
+        "instrucoes": instrucoes,
+        "gif": None,
+        # Para não vazar para todos antes de você adicionar GIF / aprovar:
+        "is_global": False,
+        # Mantém compatível com a política atual (usuário criador):
+        "owner_id": owner_id,
+    }
+
+    # Payload "profissional" (se as colunas existirem no banco)
+    rich_payload = dict(base_payload)
+    rich_payload.update({
+        "status": "pending",
+        "created_by": "ai",
+        "nome_normalizado": _normalize_exercise_name(nome),
+    })
+
+    try:
+        res = supabase.table("exercicios").insert(rich_payload).execute()
+        return (res.data or [None])[0]
+    except Exception:
+        # fallback para bancos que ainda não rodaram a migration
+        try:
+            res = supabase.table("exercicios").insert(base_payload).execute()
+            return (res.data or [None])[0]
+        except Exception:
+            return None
+
 @app.route("/ia_treinos", methods=["GET", "POST"])
 @login_required
 def ia_treinos():
     """
     Personal IA: coleta preferências do usuário e gera 1..N treinos.
     - Se o texto do usuário não for sobre treino, não quebra: mostra mensagem amigável.
-    - Treinos gerados usam apenas exercícios existentes na tabela 'exercicios' (match por nome).
+    - Treinos gerados preferem exercícios existentes, mas podem sugerir NOVOS exercícios (sem GIF) para criação.
     """
     if request.method == "POST":
         # Texto livre (pode estar vazio)
@@ -4700,16 +4776,36 @@ def ia_treinos():
             "foco": (request.form.get("foco") or "").strip() or None,
         }
 
-        # Exercícios permitidos (somente nomes) — pode filtrar depois
-        exercicios = (
-            supabase.table("exercicios")
-            .select("id,nome,grupo")
-            .order("nome")
-            .execute()
-            .data
-            or []
-        )
-        allowed = [{"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")} for e in exercicios if e.get("nome")]
+                # Exercícios existentes (para a IA preferir). Em bancos com coluna `status`,
+        # filtramos para não incluir pendentes/rejeitados.
+        try:
+            exercicios = (
+                supabase.table("exercicios")
+                .select("id,nome,grupo,status")
+                .order("nome")
+                .execute()
+                .data
+                or []
+            )
+        except Exception:
+            exercicios = (
+                supabase.table("exercicios")
+                .select("id,nome,grupo")
+                .order("nome")
+                .execute()
+                .data
+                or []
+            )
+
+        allowed = []
+        for e in exercicios:
+            if not e or not e.get("nome"):
+                continue
+            st = str(e.get("status") or "").strip().lower()
+            # Se não existir coluna status, st == "" e deixamos passar
+            if st and st not in ("approved", "aprovado"):
+                continue
+            allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
         result = ai_generate_workouts(
             pedido=pedido,
@@ -4749,17 +4845,91 @@ def ia_treinos_salvar():
             return jsonify({"ok": False, "error": "empty_workouts"}), 400
         return redirect(url_for("ia_treinos"))
 
-    # Mapa nome->id (case-insensitive)
-    exercicios = (
-        supabase.table("exercicios")
-        .select("id,nome")
-        .order("nome")
-        .execute()
-        .data
-        or []
-    )
-    name_to_id = {str(e["nome"]).strip().lower(): e["id"] for e in exercicios if e.get("nome")}
+    # Exercícios existentes acessíveis ao usuário (globais + próprios, conforme RLS)
+    # Mapeamos por nome normalizado para dedupe.
+    try:
+        exercicios = (
+            supabase.table("exercicios")
+            .select("id,nome,grupo,nome_normalizado,status")
+            .order("nome")
+            .execute()
+            .data
+            or []
+        )
+    except Exception:
+        exercicios = (
+            supabase.table("exercicios")
+            .select("id,nome,grupo")
+            .order("nome")
+            .execute()
+            .data
+            or []
+        )
 
+    # name_to_id: nome lower -> id (compat)
+    name_to_id = {str(e.get("nome") or "").strip().lower(): e.get("id") for e in exercicios if e and e.get("id") and e.get("nome")}
+
+    # norm_to_id: nome_normalizado -> id (preferencial)
+    norm_to_id = {}
+    for e in exercicios:
+        if not e or not e.get("id") or not e.get("nome"):
+            continue
+        st = str(e.get("status") or "").strip().lower()
+        # Se existir status e não for aprovado, não usamos como "catálogo"
+        if st and st not in ("approved", "aprovado"):
+            continue
+        nn = (e.get("nome_normalizado") or "").strip()
+        if not nn:
+            nn = _normalize_exercise_name(e.get("nome"))
+        if nn:
+            norm_to_id[nn] = e.get("id")
+
+    # 1) Cria exercícios novos sugeridos pela IA (sem GIF), com dedupe profissional
+    #    - tenta match exato por nome_normalizado
+    #    - tenta similaridade via pg_trgm (RPC)
+    #    - se não achar, cria como pending
+    user_id = session.get("usuario_id")
+    new_exercises = preview.get("new_exercises") or []
+    if isinstance(new_exercises, list) and new_exercises:
+        for ex in new_exercises:
+            if not isinstance(ex, dict):
+                continue
+            ex_nome = (ex.get("nome") or ex.get("name") or "").strip()
+            if not ex_nome:
+                continue
+            ex_grupo = (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None
+            ex_instr = (ex.get("instrucoes") or ex.get("instructions") or "").strip() or None
+
+            nn = _normalize_exercise_name(ex_nome)
+            if not nn:
+                continue
+
+            # match exato
+            existing_id = norm_to_id.get(nn) or name_to_id.get(ex_nome.lower())
+            if existing_id:
+                norm_to_id[nn] = existing_id
+                continue
+
+            # match por similaridade (pg_trgm)
+            best = None
+            candidates = _rpc_find_similar_exercises(nn, grupo=ex_grupo, limit_n=5)
+            for c in (candidates or []):
+                try:
+                    score = float(c.get("score") or 0.0)
+                except Exception:
+                    score = 0.0
+                if best is None or score > best.get("score", 0.0):
+                    best = {"id": c.get("id"), "score": score}
+
+            # threshold: 0.72 funciona bem pra nomes curtos em PT-BR; ajuste se quiser mais agressivo.
+            if best and best.get("id") and best.get("score", 0.0) >= 0.72:
+                norm_to_id[nn] = best["id"]
+                continue
+
+            created = _insert_exercicio_ai(ex_nome, ex_grupo, ex_instr, owner_id=user_id)
+            if created and created.get("id"):
+                norm_to_id[nn] = created["id"]
+                name_to_id[ex_nome.lower()] = created["id"]
     # próxima ordem
     last = (
         supabase.table("treinos")
@@ -4789,9 +4959,37 @@ def ia_treinos_salvar():
         ordem = 1
         for item in itens:
             ex_nome = (item.get("nome") or item.get("exercicio_nome") or "").strip()
-            ex_id = name_to_id.get(ex_nome.lower())
+                        nn = _normalize_exercise_name(ex_nome)
+            ex_id = None
+            if nn:
+                ex_id = norm_to_id.get(nn)
             if not ex_id:
-                # pula se não existir no catálogo (evita erro)
+                ex_id = name_to_id.get(ex_nome.lower())
+
+            if not ex_id and ex_nome:
+                # Último recurso: tentar similaridade (RPC) e, se não houver match, criar como pending.
+                best = None
+                candidates = _rpc_find_similar_exercises(nn or ex_nome.lower(), limit_n=5)
+                for c in (candidates or []):
+                    try:
+                        score = float(c.get("score") or 0.0)
+                    except Exception:
+                        score = 0.0
+                    if best is None or score > best.get("score", 0.0):
+                        best = {"id": c.get("id"), "score": score}
+
+                if best and best.get("id") and best.get("score", 0.0) >= 0.72:
+                    ex_id = best["id"]
+                else:
+                    created = _insert_exercicio_ai(ex_nome, grupo=None, instrucoes=None, owner_id=session.get("usuario_id"))
+                    if created and created.get("id"):
+                        ex_id = created["id"]
+                        if nn:
+                            norm_to_id[nn] = ex_id
+                        name_to_id[ex_nome.lower()] = ex_id
+
+            if not ex_id:
+                # Se ainda não conseguimos resolver, pula para evitar quebrar o salvamento
                 continue
 
             # séries/reps (opcionais)

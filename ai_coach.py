@@ -4,6 +4,7 @@ import re
 import requests
 import time
 import logging
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 
@@ -108,7 +109,7 @@ def ai_generate_workouts(
     """
     Gera 1..N treinos usando OpenAI (gpt-4o-mini por padrão).
     - Se o usuário não estiver pedindo treino, retorna type=non_workout.
-    - Só pode usar exercícios presentes em allowed_exercises (por nome).
+    - Pode usar exercícios existentes (allowed_exercises) OU propor novos em new_exercises (sem GIF).
     """
     model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
     quantidade = max(1, min(int(quantidade or 1), 10))
@@ -131,22 +132,28 @@ def ai_generate_workouts(
     system = (
         "Você é um personal trainer especialista. Sua tarefa é gerar treinos com segurança e foco em resultados.\n"
         "REGRAS IMPORTANTES:\n"
-        "1) Você SÓ pode usar exercícios que estejam na lista 'EXERCÍCIOS PERMITIDOS'. Não invente nomes.\n"
-        "2) Você deve responder SOMENTE com JSON válido (sem texto fora do JSON).\n"
-        "3) Se a mensagem do usuário NÃO for sobre pedir/gerar treinos, responda:\n"
+        "1) Você deve PRIORITARIAMENTE usar exercícios da lista 'EXERCÍCIOS EXISTENTES'.\n"
+        "2) Se precisar de um exercício que NÃO esteja na lista, você PODE criar um NOVO exercício (sem GIF), mas:\n"
+        "   - Só crie se for realmente necessário para o objetivo/limitação/equipamento.\n"
+        "   - Não crie variações cosméticas com nomes diferentes para o mesmo movimento.\n"
+        "   - Evite sinônimos/nomes duplicados: preferir nomes comuns no Brasil.\n"
+        "3) Você deve responder SOMENTE com JSON válido (sem texto fora do JSON).\n"
+        "4) Se a mensagem do usuário NÃO for sobre pedir/gerar treinos, responda:\n"
         '   {"type":"non_workout","message":"..."}\n'
-        "4) Se for sobre treinos, responda:\n"
-        '   {"type":"workouts","workouts":[...]}.\n'
-        "5) Cada treino deve ter 6 a 10 exercícios (ajuste pelo tempo/dias/equipamentos).\n"
-        "6) Campos por exercício: nome, series (2-5), reps (pode ser faixa tipo \"8-12\"), observacao.\n"
-        "7) Não faça recomendações médicas. Se houver lesões/restrições, adapte exercícios e inclua observação.\n"
+        "5) Se for sobre treinos, responda no formato:\n"
+        '   {"type":"workouts","workouts":[...],"new_exercises":[...]}\n'
+        "6) Cada treino deve ter 6 a 10 exercícios (ajuste pelo tempo/dias/equipamentos).\n"
+        "7) Campos por exercício no treino: nome, series (2-5), reps (pode ser faixa tipo \"8-12\"), observacao.\n"
+        "8) new_exercises deve conter APENAS exercícios que NÃO existam na lista.\n"
+        "   Campos por item em new_exercises: nome, grupo (ex: Peito/Costas/Pernas/Ombros/Bíceps/Tríceps/Core), instrucoes (curtas), aliases (lista opcional).\n"
+        "9) Não faça recomendações médicas. Se houver lesões/restrições, adapte exercícios e inclua observação.\n"
     )
 
     user = (
         f"MENSAGEM DO USUÁRIO:\n{pedido}\n\n"
         f"QUANTIDADE DE TREINOS A GERAR: {quantidade}\n\n"
         f"PERFIL (pode estar incompleto):\n{json.dumps(perfil_clean, ensure_ascii=False)}\n\n"
-        f"EXERCÍCIOS PERMITIDOS (use exatamente os nomes):\n{allowed_text}\n\n"
+        f"EXERCÍCIOS EXISTENTES (use exatamente os nomes quando escolher um existente):\n{allowed_text}\n\n"
         "Gere treinos coerentes (divisão A/B/C... se quantidade > 1), equilibrados e progressivos.\n"
         "Use português do Brasil.\n"
     )
@@ -189,10 +196,8 @@ def ai_generate_workouts(
                     continue
                 ex_nome = (ex.get("nome") or ex.get("exercicio_nome") or "").strip()
                 if not ex_nome:
-                    continue
-                # só aceita se estiver na lista permitida
-                if ex_nome.lower() not in allowed_names:
-                    continue
+                    continue                # Se não estiver na lista existente, ainda podemos manter no treino,
+                # mas ele deve aparecer também em new_exercises (para ser criado sem GIF).
                 ex_clean.append({
                     "nome": ex_nome,
                     "series": ex.get("series"),
@@ -202,6 +207,55 @@ def ai_generate_workouts(
         cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
 
     if not cleaned:
-        return {"type": "non_workout", "message": "Não consegui montar um treino válido com seus exercícios disponíveis."}
+        return {"type": "non_workout", "message": "Não consegui montar um treino válido. Tente novamente com mais detalhes."}
 
-    return {"type": "workouts", "workouts": cleaned}
+    # new_exercises: valida/normaliza lista vinda do modelo (se existir) e completa com exercícios
+    # que apareceram nos treinos mas não existem em allowed_exercises.
+    new_exs_in = data.get("new_exercises") or data.get("novos_exercicios") or []
+    new_map: Dict[str, Dict[str, Any]] = {}
+
+    def _norm(n: str) -> str:
+        n = (n or "").strip().lower()
+        if not n:
+            return ""
+        n2 = unicodedata.normalize("NFKD", n)
+        n2 = "".join(ch for ch in n2 if not unicodedata.combining(ch))
+        n2 = re.sub(r"[^a-z0-9]+", " ", n2)
+        n2 = re.sub(r"\s+", " ", n2).strip()
+        return n2
+
+    # 1) itens declarados em new_exercises (preferência)
+    if isinstance(new_exs_in, list):
+        for ex in new_exs_in:
+            if not isinstance(ex, dict):
+                continue
+            n = (ex.get("nome") or ex.get("name") or "").strip()
+            if not n:
+                continue
+            key = _norm(n)
+            if not key or key in allowed_names:
+                continue
+            grupo = (ex.get("grupo") or ex.get("muscle_group") or ex.get("grupo_muscular") or "").strip() or None
+            instrucoes = (ex.get("instrucoes") or ex.get("instructions") or "").strip() or None
+            aliases = ex.get("aliases") if isinstance(ex.get("aliases"), list) else []
+            aliases = [str(a).strip() for a in aliases if str(a).strip()][:8]
+            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": instrucoes, "aliases": aliases}
+
+    # 2) completa com exercícios presentes nos treinos mas fora da lista existente
+    for w in cleaned:
+        for ex in (w.get("exercicios") or []):
+            n = (ex.get("nome") or "").strip()
+            if not n:
+                continue
+            if n.lower() in allowed_names:
+                continue
+            key = _norm(n)
+            if not key or key in allowed_names or key in new_map:
+                continue
+            # tenta inferir grupo se o modelo tiver passado no item do treino
+            grupo = (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None
+            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": None, "aliases": []}
+
+    new_exercises = list(new_map.values())
+
+    return {"type": "workouts", "workouts": cleaned, "new_exercises": new_exercises}
