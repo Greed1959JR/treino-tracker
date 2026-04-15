@@ -5692,25 +5692,35 @@ def admin_exercicios():
             pass
 
         try:
-            # supabase-py antigo pode não ter .or_(); calculamos pendentes no Python
-            pending_res = (admin_sb.table("exercicios")
-                           .select("id,gif")
-                           .neq("is_global", True)  # pega FALSE e NULL
-                           .limit(5000)
-                           .execute())
-            _rows = pending_res.data or []
-            debug["pending_count"] = len(_rows)
+            # Carrega uma janela maior e filtra em Python para suportar:
+            # - pendentes (is_global != True)
+            # - aprovados sem GIF (para o admin completar a mídia depois)
+            all_res = (admin_sb.table("exercicios")
+                       .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
+                       .order("criado_em", desc=True)
+                       .limit(5000)
+                       .execute())
+            all_rows = all_res.data or []
+
+            pending_rows = [r for r in all_rows if r.get("is_global") is not True]
+            missing_gif_rows = [r for r in all_rows if r.get("is_global") is True and not (r.get("gif") or "").strip()]
+
+            debug["pending_count"] = len(pending_rows)
+            debug["missing_gif_count"] = len(missing_gif_rows)
+
+            # Mantém pendentes + aprovados sem GIF na tela do admin.
+            seen_ids = set()
+            exercicios = []
+            for row in pending_rows + missing_gif_rows:
+                row_id = row.get("id")
+                if not row_id or row_id in seen_ids:
+                    continue
+                seen_ids.add(row_id)
+                exercicios.append(row)
+
+            exercicios = exercicios[:500]
         except Exception:
             pass
-
-        # Lista pendentes (não aprovados)
-        res = (admin_sb.table("exercicios")
-               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
-               .neq("is_global", True)
-               .order("criado_em", desc=True)
-               .limit(2000)
-               .execute())
-        exercicios = (res.data or [])[:500]
 
     except Exception as e:
         debug["error"] = str(e)
