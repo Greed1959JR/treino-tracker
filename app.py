@@ -640,6 +640,7 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
+        "is_admin_user": _is_admin(),
     }
 
 # =========================
@@ -713,7 +714,21 @@ def _get_grupos_cached():
     if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
         return _GRUPOS_CACHE["data"]
 
-    rows = supabase.table("exercicios").select("grupo").execute().data or []
+    rows = []
+    try:
+        rows = supabase.table("grupos_musculares").select("nome").order("nome").execute().data or []
+        grupos_unicos = [((r.get("nome") or "").strip()) for r in rows if (r.get("nome") or "").strip()]
+        if grupos_unicos:
+            _GRUPOS_CACHE["data"] = grupos_unicos
+            _GRUPOS_CACHE["ts"] = now
+            return grupos_unicos
+    except Exception:
+        rows = []
+
+    try:
+        rows = supabase.table("exercicios").select("grupo").eq("is_global", True).execute().data or []
+    except Exception:
+        rows = supabase.table("exercicios").select("grupo").execute().data or []
 
     mapa = {}  # key: casefold -> valor bonito
     for r in rows:
@@ -1144,50 +1159,55 @@ def service_worker_root():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        allowed, retry = _rate_limit(f"login:{_client_ip()}", limit=12, window_seconds=300)
-        if not allowed:
-            flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
-            return render_template("login.html"), 429
-        nome = (request.form.get("nome") or "").strip()
-        senha = (request.form.get("senha") or "").strip()
+    if request.method == "GET":
+        if session.get("usuario_id"):
+            return redirect(url_for("menu"))
+        return render_template("login.html")
 
-        # Login via Supabase Auth (email interno)
-        internal_email = _username_to_internal_email(nome)
-        r = _auth_signin(internal_email, senha)
+    allowed, retry = _rate_limit(f"login:{_client_ip()}", limit=12, window_seconds=300)
+    if not allowed:
+        flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
+        return render_template("login.html"), 429
 
-        if r.status_code >= 400:
-            # evita vazar detalhes
-            flash("Nome ou senha inválidos.", "danger")
-            return render_template("login.html"), 401
+    nome = (request.form.get("nome") or "").strip()
+    senha = (request.form.get("senha") or "").strip()
 
-        payload = r.json() or {}
-        access_token = payload.get("access_token")
-        refresh_token = payload.get("refresh_token")
-        user = payload.get("user") or {}
-        user_id = user.get("id")
+    internal_email = _username_to_internal_email(nome)
+    r = _auth_signin(internal_email, senha)
 
-        if not access_token or not user_id:
-            flash("Não foi possível autenticar. Verifique a configuração do Supabase Auth.", "danger")
-            return render_template("login.html"), 401
-
+    if r.status_code >= 400:
         session.clear()
-        session["access_token"] = access_token
-        session["refresh_token"] = refresh_token
-        session["usuario_id"] = user_id
-        session.permanent = True
+        _get_csrf_token()
+        flash("Nome ou senha inválidos.", "danger")
+        return render_template("login.html"), 401
 
-        # busca o nome no perfil (RLS permite apenas o próprio)
-        try:
-            sb = get_supabase_client(access_token)
-            p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
-            session["nome"] = (p.data or {}).get("nome") or nome
-        except Exception:
-            session["nome"] = nome
+    payload = r.json() or {}
+    access_token = payload.get("access_token")
+    refresh_token = payload.get("refresh_token")
+    user = payload.get("user") or {}
+    user_id = user.get("id")
 
-        return redirect("/menu")
+    if not access_token or not user_id:
+        session.clear()
+        _get_csrf_token()
+        flash("Não foi possível autenticar. Verifique a configuração do Supabase Auth.", "danger")
+        return render_template("login.html"), 401
 
-    return render_template("login.html")
+    session.clear()
+    session["access_token"] = access_token
+    session["refresh_token"] = refresh_token
+    session["usuario_id"] = user_id
+    session.permanent = True
+    _get_csrf_token()
+
+    try:
+        sb = get_supabase_client(access_token)
+        p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
+        session["nome"] = (p.data or {}).get("nome") or nome
+    except Exception:
+        session["nome"] = nome
+
+    return redirect("/menu")
 
 
 
@@ -3935,46 +3955,21 @@ def vincular_exercicio():
 @app.route('/exercicios/<grupo>')
 @login_required
 def exercicios_por_grupo(grupo):
-    usuario_id = session.get("usuario_id")
-    # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
     try:
-        # supabase-py antigo pode não ter .or_(); fazemos duas consultas e unimos
-        exs = []
-        seen = set()
-
-        # Globais
-        r1 = (supabase.table("exercicios")
-              .select("*")
-              .eq("grupo", grupo)
-              .eq("is_global", True)
-              .execute())
-        for e in (r1.data or []):
-            eid = e.get("id")
-            if eid is None or eid not in seen:
-                exs.append(e)
-                if eid is not None:
-                    seen.add(eid)
-
-        # Do usuário
-        if usuario_id:
-            r2 = (supabase.table("exercicios")
-                  .select("*")
-                  .eq("grupo", grupo)
-                  .eq("owner_id", usuario_id)
-                  .execute())
-            for e in (r2.data or []):
-                eid = e.get("id")
-                if eid is None or eid not in seen:
-                    exs.append(e)
-                    if eid is not None:
-                        seen.add(eid)
+        exs = (supabase.table("exercicios")
+               .select("*")
+               .eq("grupo", grupo)
+               .eq("is_global", True)
+               .order("nome")
+               .execute()
+               .data) or []
     except Exception:
-        # Caso o banco ainda não tenha as colunas is_global/owner_id
         exs = (supabase.table("exercicios")
             .select("*")
             .eq("grupo", grupo)
+            .order("nome")
             .execute()
-            .data)
+            .data) or []
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
@@ -5675,7 +5670,7 @@ def notificacoes_aplicar_progressao():
 @app.route("/admin/exercicios", methods=["GET"])
 @admin_required
 def admin_exercicios():
-    """Lista exercícios sem GIF (criadas por usuários) para o admin completar."""
+    """Lista exercícios pendentes criados por usuários para o admin aprovar, editar ou remover."""
     debug = {
         "service_role_ok": False,
         "pending_count": None,
@@ -5704,21 +5699,18 @@ def admin_exercicios():
                            .limit(5000)
                            .execute())
             _rows = pending_res.data or []
-            debug["pending_count"] = sum(1 for r in _rows if not (r.get("gif") or "").strip())
+            debug["pending_count"] = len(_rows)
         except Exception:
             pass
 
-        # Lista pendentes
+        # Lista pendentes (não aprovados)
         res = (admin_sb.table("exercicios")
                .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
                .neq("is_global", True)
                .order("criado_em", desc=True)
                .limit(2000)
                .execute())
-        # supabase-py antigo não tem .or_(); filtramos pendentes no Python
-        _all_rows = res.data or []
-        exercicios = [e for e in _all_rows if not (e.get("gif") or "").strip()]
-        exercicios = exercicios[:500]
+        exercicios = (res.data or [])[:500]
 
     except Exception as e:
         debug["error"] = str(e)
@@ -5766,7 +5758,8 @@ def admin_exercicios():
 @app.route("/admin/exercicio/<exercicio_id>/gif", methods=["POST"])
 @admin_required
 def admin_set_exercicio_gif(exercicio_id):
-    """Define/atualiza o GIF (URL ou nome do arquivo) de um exercício."""
+    """Define/atualiza os dados do exercício pendente sem liberá-lo ainda."""
+    nome_value = (request.form.get("nome") or "").strip()
     gif_value = (request.form.get("gif") or "").strip()
     grupo_value = (request.form.get("grupo") or "").strip()
     instrucoes_value = (request.form.get("instrucoes") or "").strip()
@@ -5778,6 +5771,9 @@ def admin_set_exercicio_gif(exercicio_id):
         # Permite limpar (ficar sem mídia)
         payload["gif"] = None
 
+    if nome_value:
+        payload["nome"] = nome_value
+
     if grupo_value:
         payload["grupo"] = grupo_value
 
@@ -5788,9 +5784,80 @@ def admin_set_exercicio_gif(exercicio_id):
     try:
         admin_sb = get_supabase_client(use_service_role=True)
         admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        _EX_CACHE["by_id"].pop(exercicio_id, None)
+        _GRUPOS_CACHE["data"] = None
         flash("Exercício atualizado!", "success")
     except Exception as e:
         flash(f"Erro ao atualizar exercício: {e}", "danger")
+
+    return redirect(url_for("admin_exercicios"))
+
+
+
+@app.route("/admin/exercicio/<exercicio_id>/aprovar", methods=["POST"])
+@admin_required
+def admin_aprovar_exercicio(exercicio_id):
+    """Aprova exercício pendente para aparecer no catálogo oficial."""
+    payload = {"is_global": True}
+    nome_value = (request.form.get("nome") or "").strip()
+    gif_value = (request.form.get("gif") or "").strip()
+    grupo_value = (request.form.get("grupo") or "").strip()
+    instrucoes_value = (request.form.get("instrucoes") or "").strip()
+
+    if nome_value:
+        payload["nome"] = nome_value
+    if gif_value:
+        payload["gif"] = gif_value
+    if grupo_value:
+        payload["grupo"] = grupo_value
+    if "instrucoes" in request.form:
+        payload["instrucoes"] = instrucoes_value or None
+
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        _EX_CACHE["by_id"].pop(exercicio_id, None)
+        _GRUPOS_CACHE["data"] = None
+        flash("Exercício aprovado e liberado nas listas!", "success")
+    except Exception as e:
+        flash(f"Erro ao aprovar exercício: {e}", "danger")
+
+    return redirect(url_for("admin_exercicios"))
+
+
+@app.route("/admin/exercicio/<exercicio_id>/excluir", methods=["POST"])
+@admin_required
+def admin_delete_exercicio(exercicio_id):
+    """Exclui exercício pendente criado por usuário."""
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        row = (admin_sb.table("exercicios")
+               .select("id,is_global")
+               .eq("id", exercicio_id)
+               .limit(1)
+               .execute().data) or []
+        if not row:
+            flash("Exercício não encontrado.", "warning")
+            return redirect(url_for("admin_exercicios"))
+        if row[0].get("is_global") is True:
+            flash("Por segurança, essa tela exclui apenas exercícios pendentes.", "warning")
+            return redirect(url_for("admin_exercicios"))
+
+        try:
+            admin_sb.table("treinos_exercicios").delete().eq("exercicio_id", exercicio_id).execute()
+        except Exception:
+            pass
+        try:
+            admin_sb.table("treino_sessao_exercicios").delete().eq("exercicio_id", exercicio_id).execute()
+        except Exception:
+            pass
+
+        admin_sb.table("exercicios").delete().eq("id", exercicio_id).execute()
+        _EX_CACHE["by_id"].pop(exercicio_id, None)
+        _GRUPOS_CACHE["data"] = None
+        flash("Exercício pendente removido.", "success")
+    except Exception as e:
+        flash(f"Erro ao excluir exercício: {e}", "danger")
 
     return redirect(url_for("admin_exercicios"))
 
