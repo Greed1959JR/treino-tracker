@@ -1,373 +1,348 @@
 {% extends "base.html" %}
 {% block title %}Início · Treino Tracker{% endblock %}
+{% block body_class %} tt-home-clean{% endblock %}
 
 {% block content %}
 <style>
-  .tt-home-premium {
-    padding: 14px 14px 28px;
+  .tt-bottomnav { display: none !important; }
+  body.tt-home-clean .tt-content.container {
+    max-width: 100%;
+    padding-inline: 0;
+    margin-top: 0 !important;
+  }
+
+  .home-wrap {
+    padding: 92px 16px 28px;
     display: grid;
     gap: 16px;
   }
 
-  .tt-premium-card {
-    border-radius: 26px;
-    border: 1px solid rgba(255,255,255,.08);
+  .glass-card {
+    border-radius: 28px;
+    border: 1px solid rgba(255,255,255,.06);
+    background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
+    box-shadow: 0 14px 32px rgba(0,0,0,.24);
+  }
+
+  .hero {
+    padding: 20px;
     background:
-      linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012)),
-      rgba(14, 8, 30, .96);
-    box-shadow: 0 18px 40px rgba(0,0,0,.24);
+      radial-gradient(90% 80% at 100% 0%, rgba(147, 79, 255, .28), transparent 55%),
+      linear-gradient(180deg, rgba(73, 28, 145, .52), rgba(12, 7, 26, .98));
   }
 
-  .tt-hero-card {
-    position: relative;
-    overflow: hidden;
-    padding: 18px;
-    background:
-      radial-gradient(85% 80% at 100% 0%, rgba(182, 113, 255, .26), transparent 52%),
-      radial-gradient(70% 60% at 0% 100%, rgba(120, 54, 236, .16), transparent 60%),
-      linear-gradient(180deg, rgba(104, 46, 214, .22), rgba(14, 8, 30, .96));
-  }
-
-  .tt-hero-card::after {
-    content: "";
-    position: absolute;
-    inset: auto -10% -35% auto;
-    width: 180px;
-    height: 180px;
-    border-radius: 999px;
-    background: radial-gradient(circle, rgba(207,115,255,.18), rgba(207,115,255,0));
-    pointer-events: none;
-  }
-
-  .tt-topline {
+  .eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     min-height: 34px;
     padding: 0 12px;
     border-radius: 999px;
-    background: rgba(255,255,255,.055);
+    background: rgba(255,255,255,.06);
     border: 1px solid rgba(255,255,255,.08);
     color: rgba(255,255,255,.86);
     font-size: .82rem;
+    font-weight: 800;
+  }
+
+  .hero h1 {
+    margin: 16px 0 8px;
+    color: #fff;
+    font-size: clamp(2rem, 7vw, 2.7rem);
+    line-height: .95;
+    letter-spacing: -.045em;
     font-weight: 900;
   }
 
-  .tt-hero-kicker {
-    margin: 14px 0 2px;
-    color: rgba(255,255,255,.68);
-    font-size: .82rem;
-    font-weight: 800;
-    letter-spacing: .01em;
-  }
+  .hero h1 span { color: #c58aff; }
 
-  .tt-hero-title {
+  .hero p {
     margin: 0;
-    color: #fff;
-    font-size: clamp(1.9rem, 6vw, 2.5rem);
-    line-height: .94;
-    letter-spacing: -.045em;
-    font-weight: 950;
+    max-width: 26ch;
+    color: rgba(255,255,255,.72);
+    font-size: 1rem;
+    line-height: 1.28;
   }
 
-  .tt-hero-title span { color: #cf96ff; }
-
-  .tt-hero-copy {
-    margin: 12px 0 0;
-    color: rgba(255,255,255,.74);
-    font-size: .97rem;
-    line-height: 1.3;
-    max-width: 28ch;
+  .main-card {
+    margin-top: 18px;
+    padding: 18px;
+    border-radius: 24px;
+    background: rgba(8, 4, 20, .88);
+    border: 1px solid rgba(255,255,255,.05);
   }
 
-  .tt-primary-card {
-    margin-top: 16px;
-    padding: 16px;
-    border-radius: 22px;
-    border: 1px solid rgba(255,255,255,.06);
-    background: rgba(10, 5, 24, .82);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
-  }
-
-  .tt-primary-label {
-    color: rgba(255,255,255,.64);
+  .main-label {
+    color: rgba(255,255,255,.58);
     font-size: .72rem;
     text-transform: uppercase;
-    letter-spacing: .16em;
-    font-weight: 900;
+    letter-spacing: .14em;
+    font-weight: 800;
   }
 
-  .tt-primary-title {
-    margin: 8px 0 0;
+  .main-title {
+    margin: 8px 0 4px;
     color: #fff;
-    font-size: 1.55rem;
+    font-size: 1.7rem;
     line-height: 1;
+    font-weight: 900;
     letter-spacing: -.04em;
-    font-weight: 950;
   }
 
-  .tt-primary-sub {
-    margin-top: 8px;
-    color: rgba(255,255,255,.62);
-    font-size: .92rem;
-    line-height: 1.18;
+  .main-copy {
+    color: rgba(255,255,255,.64);
+    font-size: .95rem;
+    line-height: 1.22;
   }
 
-  .tt-stat-row {
-    margin-top: 14px;
+  .meta-row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-top: 14px;
   }
 
-  .tt-stat-pill {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 999px;
+  .meta-pill {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(255,255,255,.06);
     color: #fff;
-    font-size: .88rem;
-    font-weight: 850;
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.08);
+    font-size: .9rem;
+    font-weight: 700;
   }
 
-  .tt-stat-pill span { color: rgba(255,255,255,.56); font-weight: 800; }
-
-  .tt-hero-actions {
-    margin-top: 14px;
+  .action-row {
     display: grid;
-    grid-template-columns: 1fr 52px;
+    grid-template-columns: 1fr auto;
     gap: 10px;
+    margin-top: 16px;
   }
 
-  .tt-home-btn,
-  .tt-home-btn-secondary,
-  .tt-square-link,
-  .tt-shortcut-link {
+  .btn-primary-home,
+  .btn-secondary-home,
+  .square-link,
+  .shortcut-link {
     text-decoration: none;
   }
 
-  .tt-home-btn {
-    min-height: 52px;
-    border-radius: 18px;
+  .btn-primary-home {
+    min-height: 54px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #9651ff, #cf73ff);
+    border-radius: 18px;
+    background: linear-gradient(135deg, #8f4eff, #cf73ff);
     color: #fff;
+    font-weight: 900;
     font-size: 1rem;
-    font-weight: 950;
     letter-spacing: -.02em;
-    box-shadow: 0 14px 28px rgba(150, 81, 255, .28);
+    box-shadow: 0 12px 24px rgba(155, 79, 255, .24);
   }
 
-  .tt-home-btn-secondary {
-    min-height: 52px;
-    border-radius: 18px;
+  .btn-secondary-home {
+    min-width: 56px;
+    min-height: 54px;
+    padding: 0 16px;
     display: grid;
     place-items: center;
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.08);
-    color: #fff;
-    font-size: 1.4rem;
-    font-weight: 900;
+    border-radius: 18px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.07);
+    color: rgba(255,255,255,.92);
+    font-size: 1.55rem;
+    font-weight: 700;
   }
 
-  .tt-square-grid {
+  .square-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 10px;
   }
 
-  .tt-square {
-    min-height: 156px;
+  .square-card {
+    min-height: 170px;
     padding: 14px 12px;
-    border-radius: 22px;
-    position: relative;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-radius: 24px;
+    background:
+      radial-gradient(80% 80% at 100% 0%, rgba(143, 78, 255, .12), transparent 58%),
+      linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,.015));
   }
 
-  .tt-square::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(70% 70% at 100% 0%, rgba(173, 96, 255, .12), transparent 55%);
-    pointer-events: none;
+  .square-top {
+    display: grid;
+    gap: 10px;
   }
 
-  .tt-square > * { position: relative; z-index: 1; }
-
-  .tt-square-title {
-    color: rgba(255,255,255,.64);
-    font-size: .72rem;
+  .square-label {
+    color: rgba(255,255,255,.56);
+    font-size: .7rem;
     text-transform: uppercase;
-    letter-spacing: .12em;
+    letter-spacing: .14em;
     font-weight: 900;
-    margin-bottom: 10px;
   }
 
-  .tt-square-main {
-    color: #fff;
-    font-size: 1.02rem;
-    line-height: 1.05;
-    font-weight: 900;
-    letter-spacing: -.03em;
-    margin: 0;
-  }
-
-  .tt-square-sub {
-    margin-top: 7px;
-    color: rgba(255,255,255,.68);
-    font-size: .8rem;
-    line-height: 1.15;
-  }
-
-  .tt-square-link { display: block; color: inherit; }
-
-  .tt-arrow {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    width: 30px;
-    height: 30px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.07);
-    color: rgba(255,255,255,.82);
-    font-size: 1rem;
-  }
-
-  .tt-days-row,
-  .tt-dots-row {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-  }
-
-  .tt-days-row {
-    margin-top: 4px;
-    color: rgba(255,255,255,.38);
-    font-size: .54rem;
-    font-weight: 900;
-    text-align: center;
-  }
-
-  .tt-dots-row {
-    margin-top: 10px;
-    align-items: center;
-  }
-
-  .tt-dot {
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 999px;
-    background: rgba(255,255,255,.09);
-    border: 1px solid rgba(255,255,255,.05);
-    justify-self: center;
-    max-width: 15px;
-  }
-
-  .tt-dot.is-on {
-    background: linear-gradient(135deg, #9f63ff, #d46dff);
-    box-shadow: 0 0 0 3px rgba(155, 79, 255, .12);
-    border-color: transparent;
-  }
-
-  .tt-dot.is-today {
-    background: rgba(255,255,255,.12);
-    border: 1px solid rgba(214,173,255,.7);
-    box-shadow: 0 0 0 3px rgba(180, 120, 255, .09);
-  }
-
-  .tt-dot.is-on.is-today {
-    background: linear-gradient(135deg, #9f63ff, #d46dff);
-    border-color: rgba(255,255,255,.3);
-  }
-
-  .tt-calendar-summary {
-    margin-top: 12px;
-    color: #fff;
-    font-size: .9rem;
-    font-weight: 850;
-    letter-spacing: -.02em;
-  }
-
-  .tt-calendar-note {
-    margin-top: 4px;
-    color: rgba(255,255,255,.58);
-    font-size: .74rem;
-    line-height: 1.12;
-  }
-
-  .tt-check-badge,
-  .tt-history-badge {
+  .square-icon {
     width: 42px;
     height: 42px;
     border-radius: 14px;
     display: grid;
     place-items: center;
-    background: rgba(255,255,255,.06);
-    border: 1px solid rgba(255,255,255,.08);
-    font-size: 1.05rem;
-    margin-bottom: 12px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(255,255,255,.06);
+    color: #fff;
+    font-size: 1.08rem;
   }
 
-  .tt-section-label {
+  .square-main {
+    margin: 0;
+    color: #fff;
+    font-size: 1.15rem;
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -.03em;
+  }
+
+  .square-sub {
+    margin-top: 6px;
+    color: rgba(255,255,255,.62);
+    font-size: .8rem;
+    line-height: 1.14;
+  }
+
+  .square-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mini-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.06);
+    color: rgba(255,255,255,.88);
+    font-size: 1rem;
+    flex: 0 0 auto;
+  }
+
+  .days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    color: rgba(255,255,255,.36);
+    font-size: .54rem;
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .dots {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .dot {
+    width: 100%;
+    max-width: 14px;
+    aspect-ratio: 1/1;
+    border-radius: 999px;
+    justify-self: center;
+    background: rgba(255,255,255,.09);
+    border: 1px solid rgba(255,255,255,.05);
+  }
+
+  .dot.on {
+    background: linear-gradient(135deg, #9558ff, #cf73ff);
+    border-color: transparent;
+    box-shadow: 0 0 0 3px rgba(155, 79, 255, .11);
+  }
+
+  .dot.today {
+    border-color: rgba(222, 185, 255, .78);
+    background: rgba(255,255,255,.1);
+  }
+
+  .calendar-count {
+    margin-top: 10px;
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 900;
+    letter-spacing: -.03em;
+  }
+
+  .calendar-count span {
+    display: block;
+    color: rgba(255,255,255,.62);
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    margin-top: 4px;
+  }
+
+  .section-title {
     margin: 2px 2px 0;
     color: rgba(255,255,255,.42);
-    font-size: .72rem;
+    font-size: .74rem;
     text-transform: uppercase;
-    letter-spacing: .13em;
+    letter-spacing: .15em;
     font-weight: 900;
   }
 
-  .tt-shortcuts-grid {
+  .shortcut-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0,1fr));
     gap: 10px;
   }
 
-  .tt-shortcut-link {
+  .shortcut-link {
     padding: 14px;
-    min-height: 98px;
+    min-height: 102px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     color: inherit;
   }
 
-  .tt-shortcut-icon {
+  .shortcut-icon {
     width: 40px;
     height: 40px;
     border-radius: 14px;
     display: grid;
     place-items: center;
-    background: rgba(143, 78, 255, .12);
-    border: 1px solid rgba(255,255,255,.07);
-    font-size: 1.02rem;
+    background: rgba(143,78,255,.11);
+    border: 1px solid rgba(255,255,255,.06);
+    font-size: 1rem;
   }
 
-  .tt-shortcut-title {
+  .shortcut-title {
     margin: 0;
     color: #fff;
     font-size: .98rem;
-    font-weight: 850;
+    font-weight: 800;
     line-height: 1.06;
   }
 
-  .tt-shortcut-sub {
+  .shortcut-sub {
     margin: 0;
-    color: rgba(255,255,255,.62);
+    color: rgba(255,255,255,.6);
     font-size: .82rem;
-    line-height: 1.14;
+    line-height: 1.12;
   }
 
-  .tt-logout-link {
+  .logout-link {
     padding: 14px 16px;
     display: flex;
     align-items: center;
@@ -376,105 +351,98 @@
     text-decoration: none;
   }
 
-  .tt-logout-link strong {
-    color: #fff;
-    font-size: .94rem;
-    font-weight: 850;
-  }
+  .logout-link strong { color: #fff; font-size: .95rem; }
+  .logout-link span { color: rgba(255,255,255,.56); font-size: .83rem; }
 
-  .tt-logout-link span {
-    color: rgba(255,255,255,.56);
-    font-size: .84rem;
-  }
-
-  @media (max-width: 380px) {
-    .tt-home-premium { padding-inline: 12px; }
-    .tt-hero-card { padding: 16px; }
-    .tt-primary-title { font-size: 1.38rem; }
-    .tt-square-grid { gap: 8px; }
-    .tt-square { min-height: 146px; padding: 12px 10px; }
-    .tt-square-main { font-size: .94rem; }
-    .tt-square-sub, .tt-calendar-note { font-size: .73rem; }
+  @media (max-width: 390px) {
+    .home-wrap { padding-inline: 14px; }
+    .hero { padding: 18px; }
+    .main-title { font-size: 1.5rem; }
+    .square-card { min-height: 162px; padding: 13px 11px; }
+    .square-main { font-size: 1rem; }
+    .square-sub { font-size: .76rem; }
   }
 </style>
 
-<div class="tt-home-premium">
-  <section class="tt-premium-card tt-hero-card">
-    <div class="tt-topline">✨ Painel do dia</div>
-    <div class="tt-hero-kicker">Hoje é dia de treinar</div>
-    <h1 class="tt-hero-title">Bora, <span>{{ session['nome'] }}</span></h1>
-    <div class="tt-hero-copy">Abra seu treino principal e acompanhe tudo com poucos toques.</div>
+<div class="home-wrap">
+  <section class="glass-card hero">
+    <div class="eyebrow">✨ Hoje no app</div>
+    <h1>Bora, <span>{{ session['nome'] }}</span></h1>
+    <p>Abra seu treino principal, registre seu progresso e siga no ritmo.</p>
 
-    <div class="tt-primary-card">
-      <div class="tt-primary-label">Área principal</div>
-      <div class="tt-primary-title">Meus treinos</div>
-      <div class="tt-primary-sub">Entrar, iniciar e continuar seu plano.</div>
+    <div class="main-card">
+      <div class="main-label">Treino de hoje</div>
+      <div class="main-title">Meus treinos</div>
+      <div class="main-copy">Entre, inicie sua sessão e continue seu plano sem complicação.</div>
 
-      <div class="tt-stat-row">
-        <div class="tt-stat-pill">🏋️ <strong>Treinos</strong></div>
-        <div class="tt-stat-pill">⚡ <span>rápido</span> iniciar</div>
+      <div class="meta-row">
+        <div class="meta-pill">🏋️ Ver treinos</div>
+        <div class="meta-pill">⚡ Começar rápido</div>
       </div>
 
-      <div class="tt-hero-actions">
-        <a class="tt-home-btn" href="{{ url_for('ver_treinos') }}" data-vibrate="18">Começar agora</a>
-        <a class="tt-home-btn-secondary" href="{{ url_for('criar_treino') }}" aria-label="Criar treino" data-vibrate="12">+</a>
+      <div class="action-row">
+        <a class="btn-primary-home" href="{{ url_for('ver_treinos') }}" data-vibrate="18">Abrir treinos</a>
+        <a class="btn-secondary-home" href="{{ url_for('criar_treino') }}" aria-label="Criar treino" data-vibrate="12">+</a>
       </div>
     </div>
   </section>
 
-  <div class="tt-square-grid">
-    <div class="tt-premium-card tt-square">
-      <div class="tt-square-title">Últimos 7 dias</div>
-      <div class="tt-days-row">
-        <span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span>
+  <div class="square-grid">
+    <div class="glass-card square-card">
+      <div class="square-top">
+        <div class="square-label">Últimos 7 dias</div>
+        <div class="days"><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span></div>
+        <div class="dots">
+          <span class="dot on"></span>
+          <span class="dot"></span>
+          <span class="dot on"></span>
+          <span class="dot on"></span>
+          <span class="dot"></span>
+          <span class="dot today"></span>
+          <span class="dot"></span>
+        </div>
+        <div class="calendar-count">3 ativos<span>seu ritmo da semana</span></div>
       </div>
-      <div class="tt-dots-row">
-        <span class="tt-dot is-on"></span>
-        <span class="tt-dot"></span>
-        <span class="tt-dot is-on"></span>
-        <span class="tt-dot is-on"></span>
-        <span class="tt-dot"></span>
-        <span class="tt-dot is-today"></span>
-        <span class="tt-dot"></span>
-      </div>
-      <div class="tt-calendar-summary">3 dias ativos</div>
-      <div class="tt-calendar-note">Seu ritmo da semana em um olhar.</div>
     </div>
 
-    <a class="tt-premium-card tt-square tt-square-link" href="{{ url_for('checkins') }}">
-      <div class="tt-square-title">Check-in</div>
-      <div class="tt-check-badge">📏</div>
-      <p class="tt-square-main">Peso e medidas</p>
-      <div class="tt-square-sub">Atualize seus registros.</div>
-      <span class="tt-arrow">›</span>
+    <a class="glass-card square-card square-link" href="{{ url_for('checkins') }}">
+      <div class="square-top">
+        <div class="square-label">Check-in</div>
+        <div class="square-icon">📏</div>
+        <p class="square-main">Peso e medidas</p>
+        <div class="square-sub">Atualize seus registros.</div>
+      </div>
+      <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
 
-    <a class="tt-premium-card tt-square tt-square-link" href="{{ url_for('historico') }}">
-      <div class="tt-square-title">Último treino</div>
-      <div class="tt-history-badge">🗓️</div>
-      <p class="tt-square-main">Ver histórico</p>
-      <div class="tt-square-sub">Sessões, cargas e evolução.</div>
-      <span class="tt-arrow">›</span>
-    </a>
-  </div>
-
-  <div class="tt-section-label">Acessos rápidos</div>
-
-  <div class="tt-shortcuts-grid">
-    <a class="tt-premium-card tt-shortcut-link" href="{{ url_for('analytics') }}">
-      <div class="tt-shortcut-icon">📈</div>
-      <p class="tt-shortcut-title">Progresso</p>
-      <p class="tt-shortcut-sub">Veja sua evolução.</p>
-    </a>
-
-    <a class="tt-premium-card tt-shortcut-link" href="{{ url_for('ver_treinos') }}">
-      <div class="tt-shortcut-icon">🏋️</div>
-      <p class="tt-shortcut-title">Meus treinos</p>
-      <p class="tt-shortcut-sub">Abrir e organizar.</p>
+    <a class="glass-card square-card square-link" href="{{ url_for('historico') }}">
+      <div class="square-top">
+        <div class="square-label">Histórico</div>
+        <div class="square-icon">🗓️</div>
+        <p class="square-main">Últimos treinos</p>
+        <div class="square-sub">Sessões, cargas e evolução.</div>
+      </div>
+      <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
   </div>
 
-  <a class="tt-premium-card tt-logout-link" href="{{ url_for('logout') }}">
+  <div class="section-title">Acessos rápidos</div>
+
+  <div class="shortcut-grid">
+    <a class="glass-card shortcut-link" href="{{ url_for('analytics') }}">
+      <div class="shortcut-icon">📈</div>
+      <p class="shortcut-title">Progresso</p>
+      <p class="shortcut-sub">Veja sua evolução.</p>
+    </a>
+
+    <a class="glass-card shortcut-link" href="{{ url_for('ver_treinos') }}">
+      <div class="shortcut-icon">🏋️</div>
+      <p class="shortcut-title">Meus treinos</p>
+      <p class="shortcut-sub">Abrir e organizar.</p>
+    </a>
+  </div>
+
+  <a class="glass-card logout-link" href="{{ url_for('logout') }}">
     <div>
       <strong>Sair</strong>
       <span>Encerrar sessão</span>
