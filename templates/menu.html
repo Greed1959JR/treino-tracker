@@ -1,36 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Início · Treino Tracker{% endblock %}
-{% block body_class %} tt-home-no-bottomnav{% endblock %}
 
 {% block content %}
 <style>
-  .tt-home-no-bottomnav .tt-bottomnav { display: none !important; }
-  .tt-home-no-bottomnav.tt-has-bottom-nav { padding-bottom: 0 !important; }
-
-  .tn-home {
-    padding: 8px 12px 22px;
+  .tt-home-premium {
+    padding: 12px 12px 26px;
     display: grid;
-    gap: 12px;
+    gap: 14px;
   }
 
-  .tn-panel {
+  .tt-premium-card {
     border-radius: 24px;
     border: 1px solid rgba(255,255,255,.08);
     background:
       linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015)),
-      rgba(15, 8, 31, .94);
-    box-shadow: 0 14px 30px rgba(0,0,0,.22);
+      rgba(15, 8, 31, .96);
+    box-shadow: 0 16px 36px rgba(0,0,0,.22);
   }
 
-  .tn-hero {
-    padding: 16px;
+  .tt-hero-card {
+    padding: 18px;
     background:
-      radial-gradient(85% 72% at 100% 0%, rgba(154, 84, 255, .18), transparent 54%),
-      radial-gradient(65% 60% at 0% 100%, rgba(117, 35, 255, .08), transparent 55%),
-      linear-gradient(180deg, rgba(91, 37, 198, .16), rgba(15, 8, 31, .94));
+      radial-gradient(85% 75% at 100% 0%, rgba(164, 91, 255, .20), transparent 56%),
+      radial-gradient(72% 65% at 0% 100%, rgba(110, 51, 226, .12), transparent 58%),
+      linear-gradient(180deg, rgba(87, 35, 191, .16), rgba(15, 8, 31, .96));
   }
 
-  .tn-eyebrow {
+  .tt-topline {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -39,391 +35,409 @@
     border-radius: 999px;
     background: rgba(255,255,255,.05);
     border: 1px solid rgba(255,255,255,.08);
-    color: rgba(255,255,255,.84);
-    font-size: .83rem;
+    color: rgba(255,255,255,.82);
+    font-size: .82rem;
     font-weight: 800;
   }
 
-  .tn-head {
+  .tt-hero-head {
     margin-top: 12px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
   }
 
-  .tn-title {
+  .tt-hero-title {
     margin: 0;
     color: #fff;
-    font-size: clamp(1.55rem, 5.8vw, 2.05rem);
-    line-height: .96;
-    font-weight: 900;
+    font-size: clamp(1.55rem, 5.7vw, 2.15rem);
+    line-height: .98;
     letter-spacing: -.04em;
+    font-weight: 900;
   }
 
-  .tn-title span { color: #b97aff; }
+  .tt-hero-title span { color: #c994ff; }
 
-  .tn-copy {
+  .tt-hero-copy {
     margin: 8px 0 0;
-    color: rgba(255,255,255,.72);
+    color: rgba(255,255,255,.68);
     font-size: .92rem;
     line-height: 1.28;
-    max-width: 23ch;
+    max-width: 26ch;
   }
 
-  .tn-ring {
-    min-width: 50px;
-    height: 50px;
-    padding: 0 10px;
-    flex: 0 0 auto;
-    border-radius: 16px;
-    display: grid;
-    place-items: center;
-    background: rgba(255,255,255,.05);
-    border: 1px solid rgba(255,255,255,.08);
-    color: #d8b6ff;
-    font-size: .9rem;
-    font-weight: 900;
-    text-align: center;
-    line-height: 1;
-  }
-
-  .tn-primary {
-    margin-top: 14px;
-    padding: 14px;
-    border-radius: 20px;
-    background: rgba(7, 3, 18, .62);
-    border: 1px solid rgba(255,255,255,.07);
-  }
-
-  .tn-label {
-    color: rgba(255,255,255,.50);
-    font-size: .72rem;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: .12em;
-    margin-bottom: 6px;
-  }
-
-  .tn-workout {
-    margin: 0;
-    color: #fff;
-    font-size: 1.28rem;
-    line-height: 1.06;
-    font-weight: 900;
-    letter-spacing: -.03em;
-  }
-
-  .tn-groups {
-    margin: 5px 0 0;
-    color: rgba(255,255,255,.68);
-    font-size: .91rem;
-    line-height: 1.2;
-  }
-
-  .tn-pills {
-    margin-top: 12px;
+  .tt-pill-stack {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-top: 12px;
   }
 
-  .tn-pill {
+  .tt-pill {
     min-height: 34px;
-    padding: 0 11px;
+    padding: 0 12px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    background: rgba(255,255,255,.05);
-    border: 1px solid rgba(255,255,255,.07);
-    color: rgba(255,255,255,.92);
+    gap: 8px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    color: #fff;
     font-size: .86rem;
     font-weight: 800;
   }
 
-  .tn-pill span {
-    color: rgba(255,255,255,.58);
+  .tt-pill small {
+    color: rgba(255,255,255,.56);
+    font-size: .78rem;
     font-weight: 700;
   }
 
-  .tn-actions {
-    margin-top: 12px;
+  .tt-hero-actions {
+    margin-top: 14px;
     display: grid;
-    grid-template-columns: 1fr 48px;
+    grid-template-columns: 1fr 46px;
     gap: 8px;
-    align-items: stretch;
   }
 
-  .tn-btn, .tn-mini-action, .tn-quick, .tn-shortcut { text-decoration: none; }
+  .tt-home-btn,
+  .tt-home-btn-secondary,
+  .tt-square-link,
+  .tt-shortcut-link {
+    text-decoration: none;
+  }
 
-  .tn-btn {
+  .tt-home-btn {
     min-height: 48px;
     border-radius: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #8d47ff, #c467ff);
+    background: linear-gradient(135deg, #8c49ff, #c768ff);
     color: #fff;
     font-size: .98rem;
     font-weight: 900;
     letter-spacing: -.01em;
-    box-shadow: 0 12px 22px rgba(142, 73, 255, .22);
+    box-shadow: 0 12px 26px rgba(141, 72, 255, .24);
   }
 
-  .tn-mini-action {
-    min-width: 48px;
+  .tt-home-btn-secondary {
+    min-width: 46px;
     min-height: 48px;
     border-radius: 16px;
     display: grid;
     place-items: center;
-    background: rgba(255,255,255,.05);
+    background: rgba(255,255,255,.06);
     border: 1px solid rgba(255,255,255,.08);
     color: #fff;
-    font-size: 1.3rem;
+    font-size: 1.2rem;
     font-weight: 800;
   }
 
-  .tn-grid {
+  .tt-square-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 10px;
   }
 
-  .tn-stat {
-    padding: 13px;
-    min-height: 104px;
-  }
-
-  .tn-stat--wide { grid-column: 1 / -1; min-height: 88px; }
-
-  .tn-stat-label {
-    color: rgba(255,255,255,.58);
-    font-size: .79rem;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
-
-  .tn-stat-value {
-    margin: 0;
-    color: #fff;
-    font-size: 1.7rem;
-    line-height: .94;
-    font-weight: 900;
-    letter-spacing: -.04em;
-  }
-
-  .tn-stat-value--sm {
-    font-size: 1.12rem;
-    line-height: 1.14;
-    letter-spacing: -.02em;
-  }
-
-  .tn-stat-sub {
-    margin-top: 7px;
-    color: rgba(255,255,255,.68);
-    font-size: .88rem;
-    line-height: 1.2;
-  }
-
-  .tn-progress {
-    margin-top: 9px;
-    width: 100%;
-    height: 7px;
-    border-radius: 999px;
-    background: rgba(255,255,255,.08);
+  .tt-square {
+    min-height: 132px;
+    padding: 14px 12px;
+    border-radius: 22px;
+    position: relative;
     overflow: hidden;
   }
 
-  .tn-progress > span {
-    display: block;
-    height: 100%;
-    width: {{ weekly_progress_pct|default(0) }}%;
-    max-width: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #8d47ff, #d56eff);
-  }
-
-  .tn-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 2px 4px 0;
-  }
-
-  .tn-section-title {
-    color: rgba(255,255,255,.46);
+  .tt-square-title {
+    color: rgba(255,255,255,.62);
+    font-size: .74rem;
     text-transform: uppercase;
-    letter-spacing: .12em;
-    font-size: .72rem;
+    letter-spacing: .11em;
     font-weight: 900;
+    margin-bottom: 10px;
+  }
+
+  .tt-square-main {
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1.05;
+    font-weight: 900;
+    letter-spacing: -.02em;
     margin: 0;
   }
 
-  .tn-quick-grid {
+  .tt-square-sub {
+    margin-top: 7px;
+    color: rgba(255,255,255,.68);
+    font-size: .82rem;
+    line-height: 1.18;
+  }
+
+  .tt-square-link { display: block; color: inherit; }
+  .tt-square-link .tt-arrow {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.07);
+    color: rgba(255,255,255,.82);
+    font-size: 1rem;
+  }
+
+  .tt-square-calendar {
+    background:
+      radial-gradient(80% 80% at 100% 0%, rgba(169, 97, 255, .14), transparent 56%),
+      linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)),
+      rgba(15, 8, 31, .96);
+  }
+
+  .tt-days-row,
+  .tt-dots-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+  }
+
+  .tt-days-row {
+    margin-top: 4px;
+    color: rgba(255,255,255,.36);
+    font-size: .55rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+
+  .tt-dots-row {
+    margin-top: 10px;
+    align-items: center;
+  }
+
+  .tt-dot {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.05);
+    justify-self: center;
+    max-width: 16px;
+  }
+
+  .tt-dot.is-on {
+    background: linear-gradient(135deg, #9f63ff, #d46dff);
+    box-shadow: 0 0 0 3px rgba(155, 79, 255, .14);
+    border-color: transparent;
+  }
+
+  .tt-dot.is-today {
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(214,173,255,.68);
+    box-shadow: 0 0 0 3px rgba(180, 120, 255, .10);
+  }
+
+  .tt-dot.is-on.is-today {
+    background: linear-gradient(135deg, #9f63ff, #d46dff);
+    border-color: rgba(255,255,255,.35);
+    box-shadow: 0 0 0 3px rgba(180, 120, 255, .18);
+  }
+
+  .tt-calendar-note {
+    margin-top: 12px;
+    color: rgba(255,255,255,.78);
+    font-size: .76rem;
+    line-height: 1.18;
+  }
+
+  .tt-square-checkin {
+    background:
+      radial-gradient(80% 80% at 100% 0%, rgba(141, 72, 255, .14), transparent 56%),
+      linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)),
+      rgba(15, 8, 31, .96);
+  }
+
+  .tt-check-badge,
+  .tt-history-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    font-size: 1.02rem;
+    margin-bottom: 12px;
+  }
+
+  .tt-square-history {
+    background:
+      radial-gradient(80% 80% at 100% 0%, rgba(141, 72, 255, .14), transparent 56%),
+      linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)),
+      rgba(15, 8, 31, .96);
+  }
+
+  .tt-section-label {
+    margin: 2px 2px 0;
+    color: rgba(255,255,255,.42);
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    font-weight: 900;
+  }
+
+  .tt-shortcuts-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0,1fr));
     gap: 10px;
   }
 
-  .tn-quick {
-    padding: 13px;
-    color: inherit;
-    min-height: 96px;
+  .tt-shortcut-link {
+    padding: 14px;
+    min-height: 92px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    color: inherit;
   }
 
-  .tn-quick-top {
+  .tt-shortcut-icon {
     width: 38px;
     height: 38px;
     border-radius: 13px;
     display: grid;
     place-items: center;
-    font-size: 1.06rem;
     background: rgba(140, 73, 255, .12);
     border: 1px solid rgba(255,255,255,.07);
+    font-size: 1.02rem;
   }
 
-  .tn-quick-title {
+  .tt-shortcut-title {
+    margin: 0;
     color: #fff;
     font-size: .94rem;
     font-weight: 800;
     line-height: 1.08;
-    margin: 0;
   }
 
-  .tn-quick-sub {
+  .tt-shortcut-sub {
+    margin: 0;
     color: rgba(255,255,255,.62);
-    font-size: .84rem;
-    line-height: 1.18;
-    margin: 0;
+    font-size: .83rem;
+    line-height: 1.16;
   }
 
-  .tn-footer-link {
-    padding: 13px 15px;
+  .tt-logout-link {
+    padding: 14px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     color: inherit;
+    text-decoration: none;
   }
 
-  .tn-footer-link strong {
+  .tt-logout-link strong {
     color: #fff;
-    font-size: .96rem;
+    font-size: .94rem;
     font-weight: 800;
   }
 
-  .tn-footer-link span {
+  .tt-logout-link span {
     color: rgba(255,255,255,.56);
-    font-size: .87rem;
+    font-size: .84rem;
   }
 
-  @media (max-width: 390px) {
-    .tn-home { padding-inline: 10px; }
-    .tn-grid, .tn-quick-grid { grid-template-columns: 1fr; }
-    .tn-stat--wide { grid-column: auto; }
-    .tn-title { font-size: 1.48rem; }
-    .tn-copy { max-width: none; }
+  @media (max-width: 380px) {
+    .tt-square-grid { gap: 8px; }
+    .tt-square { min-height: 124px; padding: 12px 10px; border-radius: 20px; }
+    .tt-square-main { font-size: .92rem; }
+    .tt-calendar-note, .tt-square-sub { font-size: .74rem; }
+    .tt-days-row { font-size: .5rem; }
   }
 </style>
 
-<div class="tn-home">
-  <section class="tn-panel tn-hero">
-    <div class="tn-eyebrow">✨ Seu treino, sem enrolação</div>
+<div class="tt-home-premium">
+  <section class="tt-premium-card tt-hero-card">
+    <div class="tt-topline">✨ Seu painel de treino</div>
 
-    <div class="tn-head">
+    <div class="tt-hero-head">
       <div>
-        <h1 class="tn-title">Boa sessão,<br><span>{{ session['nome'] }}</span></h1>
-        <p class="tn-copy">Veja seu treino do dia, bata sua meta e siga sua sequência.</p>
+        <h1 class="tt-hero-title">Bora, <span>{{ session['nome'] }}</span></h1>
+        <div class="tt-hero-copy">Tudo pronto para você abrir seu treino e seguir no ritmo.</div>
       </div>
-      <div class="tn-ring">{{ weekly_progress }}/{{ weekly_goal }}</div>
     </div>
 
-    <div class="tn-primary">
-      <div class="tn-label">Treino do dia</div>
-      <h2 class="tn-workout">{{ today_workout_name or 'Monte seu primeiro treino' }}</h2>
-      <p class="tn-groups">{{ today_groups or 'Escolha um treino para começar.' }}</p>
+    <div class="tt-pill-stack">
+      <div class="tt-pill">🏋️ <small>área principal</small> Meus treinos</div>
+      <div class="tt-pill">⚡ <small>rápido</small> abrir e iniciar</div>
+    </div>
 
-      <div class="tn-pills">
-        <div class="tn-pill">🏋️ {{ today_exercises if today_exercises else '—' }} <span>exercícios</span></div>
-        <div class="tn-pill">⏱️ {{ today_estimated_minutes if today_estimated_minutes else '—' }} min <span>estimado</span></div>
-        <div class="tn-pill">🔥 {{ streak_days if streak_days is not none else '—' }} <span>dias</span></div>
-      </div>
-
-      <div class="tn-actions">
-        <a class="tn-btn" href="{{ url_for('ver_treinos') }}">{% if today_workout_ready %}Começar treino{% else %}Ver meus treinos{% endif %}</a>
-        <a class="tn-mini-action" href="{{ url_for('criar_treino') }}" aria-label="Criar treino">＋</a>
-      </div>
+    <div class="tt-hero-actions">
+      <a class="tt-home-btn" href="{{ url_for('ver_treinos') }}" data-vibrate="18">Começar agora</a>
+      <a class="tt-home-btn-secondary" href="{{ url_for('criar_treino') }}" aria-label="Criar treino" data-vibrate="12">+</a>
     </div>
   </section>
 
-  <section class="tn-grid">
-    <div class="tn-panel tn-stat">
-      <div class="tn-stat-label">Meta semanal</div>
-      <p class="tn-stat-value">{{ weekly_progress }}/{{ weekly_goal }}</p>
-      <div class="tn-progress"><span></span></div>
-      <div class="tn-stat-sub">{{ weekly_progress_pct }}% concluído</div>
+  <div class="tt-square-grid">
+    <div class="tt-premium-card tt-square tt-square-calendar">
+      <div class="tt-square-title">Últimos 7 dias</div>
+      <div class="tt-days-row">
+        <span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span>
+      </div>
+      <div class="tt-dots-row">
+        <span class="tt-dot is-on"></span>
+        <span class="tt-dot"></span>
+        <span class="tt-dot is-on"></span>
+        <span class="tt-dot is-on"></span>
+        <span class="tt-dot"></span>
+        <span class="tt-dot is-today"></span>
+        <span class="tt-dot"></span>
+      </div>
+      <div class="tt-calendar-note">Seu ritmo da semana, em um toque de vista.</div>
     </div>
 
-    <div class="tn-panel tn-stat">
-      <div class="tn-stat-label">Sequência</div>
-      <p class="tn-stat-value">{{ streak_days if streak_days is not none else '—' }}</p>
-      <div class="tn-stat-sub">dias seguidos</div>
-    </div>
+    <a class="tt-premium-card tt-square tt-square-link tt-square-checkin" href="{{ url_for('checkins') }}">
+      <div class="tt-square-title">Check-in</div>
+      <div class="tt-check-badge">📏</div>
+      <p class="tt-square-main">Peso e medidas</p>
+      <div class="tt-square-sub">Atualize seus registros de forma rápida.</div>
+      <span class="tt-arrow">›</span>
+    </a>
 
-    <div class="tn-panel tn-stat tn-stat--wide">
-      <div class="tn-stat-label">Próximo treino</div>
-      <p class="tn-stat-value tn-stat-value--sm">{{ next_workout_name or 'Escolha um treino' }}</p>
-      <div class="tn-stat-sub">próxima sessão sugerida</div>
-    </div>
-  </section>
-
-  <div class="tn-section-head">
-    <p class="tn-section-title">Acesso rápido</p>
+    <a class="tt-premium-card tt-square tt-square-link tt-square-history" href="{{ url_for('historico') }}">
+      <div class="tt-square-title">Último treino</div>
+      <div class="tt-history-badge">🗓️</div>
+      <p class="tt-square-main">Ver histórico</p>
+      <div class="tt-square-sub">Reveja treinos, cargas e sessões passadas.</div>
+      <span class="tt-arrow">›</span>
+    </a>
   </div>
 
-  <section class="tn-quick-grid">
-    <a class="tn-panel tn-quick" href="{{ url_for('ver_treinos') }}">
-      <div class="tn-quick-top">🏋️</div>
-      <div>
-        <p class="tn-quick-title">Meus treinos</p>
-        <p class="tn-quick-sub">Abrir e organizar</p>
-      </div>
+  <div class="tt-section-label">Acessos rápidos</div>
+
+  <div class="tt-shortcuts-grid">
+    <a class="tt-premium-card tt-shortcut-link" href="{{ url_for('analytics') }}">
+      <div class="tt-shortcut-icon">📈</div>
+      <p class="tt-shortcut-title">Progresso</p>
+      <p class="tt-shortcut-sub">Veja sua evolução no app.</p>
     </a>
 
-    <a class="tn-panel tn-quick" href="{{ url_for('checkins') }}">
-      <div class="tn-quick-top">📏</div>
-      <div>
-        <p class="tn-quick-title">Check-in</p>
-        <p class="tn-quick-sub">Peso e medidas</p>
-      </div>
+    <a class="tt-premium-card tt-shortcut-link" href="{{ url_for('ver_treinos') }}">
+      <div class="tt-shortcut-icon">🏋️</div>
+      <p class="tt-shortcut-title">Meus treinos</p>
+      <p class="tt-shortcut-sub">Abrir, iniciar e organizar.</p>
     </a>
+  </div>
 
-    <a class="tn-panel tn-quick" href="{{ url_for('historico') }}">
-      <div class="tn-quick-top">🗓️</div>
-      <div>
-        <p class="tn-quick-title">Histórico</p>
-        <p class="tn-quick-sub">Treinos e cargas</p>
-      </div>
-    </a>
-
-    <a class="tn-panel tn-quick" href="{{ url_for('analytics') }}">
-      <div class="tn-quick-top">📈</div>
-      <div>
-        <p class="tn-quick-title">Progresso</p>
-        <p class="tn-quick-sub">Sua evolução</p>
-      </div>
-    </a>
-  </section>
-
-  <a class="tn-panel tn-footer-link" href="{{ url_for('logout') }}">
+  <a class="tt-premium-card tt-logout-link" href="{{ url_for('logout') }}">
     <div>
       <strong>Sair</strong>
-      <div><span>Encerrar sessão</span></div>
+      <span>Encerrar sessão</span>
     </div>
-    <div style="color: rgba(255,255,255,.42); font-size:1.2rem;">›</div>
+    <div>›</div>
   </a>
 </div>
 {% endblock %}
