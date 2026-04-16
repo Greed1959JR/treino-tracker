@@ -3,26 +3,16 @@
 
 {% block content %}
 <div class="tt-home">
-  <div class="tt-hero tt-hero--today tt-hero--compact">
-    <div class="tt-hero-copy">
-      <div class="tt-hello">Bora treinar, <span class="tt-name">{{ session['nome'] }}</span> 💪</div>
-      <div class="tt-sub tt-sub--compact">Seu treino de hoje, sua meta da semana e o próximo foco.</div>
-    </div>
-
-    <div class="tt-today-card tt-today-card--compact">
-      <div class="tt-today-badge">Treino de hoje</div>
-      <div class="tt-today-title">{{ today_workout_name }}</div>
-      <div class="tt-today-sub">{{ today_groups }}</div>
-
-      <div class="tt-today-meta">
-        <span>{{ today_exercises if today_exercises else '—' }} exercícios</span>
-        <span>•</span>
-        <span>{{ today_estimated_minutes if today_estimated_minutes else '—' }} min</span>
+  <div class="tt-hero">
+    <div class="tt-hero-top">
+      <div class="tt-hero-hello">
+        <div class="tt-hello">Bora treinar, <span class="tt-name">{{ session['nome'] }}</span> 💪</div>
+        <div class="tt-sub">Tudo o que você precisa, em poucos toques.</div>
       </div>
 
-      <div class="tt-hero-actions tt-hero-actions--compact">
+      <div class="tt-hero-actions">
         <a class="btn btn-purple btn-lg tt-cta" href="{{ url_for('ver_treinos') }}" id="ttStartWorkout" data-vibrate="18">
-          ▶ {% if today_workout_ready %}Começar agora{% else %}Ver meus treinos{% endif %}
+          ▶ Iniciar treino
         </a>
         <a class="btn btn-outline-purple btn-lg tt-cta-ghost" href="{{ url_for('criar_treino') }}" id="ttCreateWorkout" data-vibrate="12">
           + Criar treino
@@ -30,27 +20,18 @@
       </div>
     </div>
 
-    <div class="tt-home-highlights tt-home-highlights--compact">
-      <div class="tt-kpi tt-kpi--wide">
-        <div class="tt-kpi-label">Meta semanal</div>
-        <div class="tt-kpi-value">{{ weekly_progress }}/{{ weekly_goal }} <span class="tt-kpi-unit">treinos</span></div>
-        <div class="tt-progress">
-          <div class="tt-progress-bar" style="width: {{ weekly_progress_pct }}%;"></div>
-        </div>
-        <div class="tt-kpi-foot">{{ weekly_progress_pct }}% concluído nos últimos 7 dias</div>
+    <div class="tt-kpis">
+      <div class="tt-kpi">
+        <div class="tt-kpi-label">Sequência</div>
+        <div class="tt-kpi-value">{{ streak_days|default('—') }} <span class="tt-kpi-unit">dias</span></div>
       </div>
-
-      <div class="tt-kpi-row tt-kpi-row--compact">
-        <div class="tt-kpi">
-          <div class="tt-kpi-label">Sequência</div>
-          <div class="tt-kpi-value">{{ streak_days if streak_days is not none else '—' }} <span class="tt-kpi-unit">dias</span></div>
-          <div class="tt-kpi-foot">Consistência em alta</div>
-        </div>
-        <div class="tt-kpi">
-          <div class="tt-kpi-label">Próximo treino</div>
-          <div class="tt-kpi-value tt-kpi-value--compact">{{ next_workout_name or 'Escolha um treino' }}</div>
-          <div class="tt-kpi-foot">Seu próximo foco</div>
-        </div>
+      <div class="tt-kpi">
+        <div class="tt-kpi-label">Últimos 7 dias</div>
+        <div class="tt-kpi-value">{{ last7_sessions|default('—') }} <span class="tt-kpi-unit">treinos</span></div>
+      </div>
+      <div class="tt-kpi">
+        <div class="tt-kpi-label">Próximo</div>
+        <div class="tt-kpi-value"><span class="tt-kpi-unit">Escolha um treino</span></div>
       </div>
     </div>
   </div>
