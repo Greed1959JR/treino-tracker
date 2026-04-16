@@ -4,7 +4,7 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v4';
+const CACHE_NAME = 'tt-static-v5';
 const ASSETS = [
   '/static/css/style.css',
   '/static/css/password_toggle.css',
@@ -14,7 +14,8 @@ const ASSETS = [
   '/static/js/prefetch.js',
   '/static/js/notifications.js',
   '/static/img/logo_tt_nav.png',
-  '/static/img/logo_tt_transparent.png',
+  '/static/img/apple-touch-icon.png',
+  '/static/img/logo_tt_maskable.png',
   '/static/manifest.webmanifest'
 ];
 

@@ -3,31 +3,24 @@
 
 {% block content %}
 <div class="tt-home">
-  <div class="tt-hero tt-hero--today">
-    <div class="tt-hero-top">
-      <div class="tt-hero-hello">
-        <div class="tt-hello">Bora treinar, <span class="tt-name">{{ session['nome'] }}</span> 💪</div>
-        <div class="tt-sub">Seu app agora mostra o que fazer hoje e seu progresso da semana.</div>
-      </div>
+  <div class="tt-hero tt-hero--today tt-hero--compact">
+    <div class="tt-hero-copy">
+      <div class="tt-hello">Bora treinar, <span class="tt-name">{{ session['nome'] }}</span> 💪</div>
+      <div class="tt-sub tt-sub--compact">Seu treino de hoje, sua meta da semana e o próximo foco.</div>
     </div>
 
-    <div class="tt-today-card">
+    <div class="tt-today-card tt-today-card--compact">
       <div class="tt-today-badge">Treino de hoje</div>
       <div class="tt-today-title">{{ today_workout_name }}</div>
       <div class="tt-today-sub">{{ today_groups }}</div>
 
-      <div class="tt-today-stats">
-        <div class="tt-today-pill">
-          <strong>{{ today_exercises if today_exercises else '—' }}</strong>
-          <span>exercícios</span>
-        </div>
-        <div class="tt-today-pill">
-          <strong>{{ today_estimated_minutes if today_estimated_minutes else '—' }}</strong>
-          <span>min estimados</span>
-        </div>
+      <div class="tt-today-meta">
+        <span>{{ today_exercises if today_exercises else '—' }} exercícios</span>
+        <span>•</span>
+        <span>{{ today_estimated_minutes if today_estimated_minutes else '—' }} min</span>
       </div>
 
-      <div class="tt-hero-actions">
+      <div class="tt-hero-actions tt-hero-actions--compact">
         <a class="btn btn-purple btn-lg tt-cta" href="{{ url_for('ver_treinos') }}" id="ttStartWorkout" data-vibrate="18">
           ▶ {% if today_workout_ready %}Começar agora{% else %}Ver meus treinos{% endif %}
         </a>
@@ -37,7 +30,7 @@
       </div>
     </div>
 
-    <div class="tt-home-highlights">
+    <div class="tt-home-highlights tt-home-highlights--compact">
       <div class="tt-kpi tt-kpi--wide">
         <div class="tt-kpi-label">Meta semanal</div>
         <div class="tt-kpi-value">{{ weekly_progress }}/{{ weekly_goal }} <span class="tt-kpi-unit">treinos</span></div>
@@ -47,7 +40,7 @@
         <div class="tt-kpi-foot">{{ weekly_progress_pct }}% concluído nos últimos 7 dias</div>
       </div>
 
-      <div class="tt-kpi-row">
+      <div class="tt-kpi-row tt-kpi-row--compact">
         <div class="tt-kpi">
           <div class="tt-kpi-label">Sequência</div>
           <div class="tt-kpi-value">{{ streak_days if streak_days is not none else '—' }} <span class="tt-kpi-unit">dias</span></div>
