@@ -2091,13 +2091,153 @@ def cadastro():
     return render_template("cadastro.html")
 
 
+def _parse_supabase_dt(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        raw = str(value).strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _build_home_stats(usuario_id):
+    """Resumo da home com foco em ação e progresso."""
+    stats = {
+        "streak_days": 0,
+        "last7_sessions": 0,
+        "weekly_goal": 3,
+        "weekly_progress": 0,
+        "weekly_progress_pct": 0,
+        "next_workout_name": "Escolha um treino",
+        "today_workout_name": "Nenhum treino criado",
+        "today_groups": "Crie um treino para começar",
+        "today_exercises": 0,
+        "today_estimated_minutes": 0,
+        "today_workout_ready": False,
+    }
+
+    try:
+        treinos = (
+            supabase.table("treinos")
+            .select("id,nome,ordem")
+            .eq("usuario_id", usuario_id)
+            .order("ordem")
+            .execute().data
+        ) or []
+    except Exception:
+        treinos = []
+
+    if treinos:
+        stats["weekly_goal"] = max(3, min(len(treinos), 5))
+        stats["next_workout_name"] = (treinos[0].get("nome") or "Treino").strip() or "Treino"
+        stats["today_workout_name"] = stats["next_workout_name"]
+
+    try:
+        sessoes = (
+            supabase.table("treino_sessoes")
+            .select("treino_id,finalizado_em")
+            .eq("usuario_id", usuario_id)
+            .not_.is_("finalizado_em", "null")
+            .order("finalizado_em", desc=True)
+            .limit(365)
+            .execute().data
+        ) or []
+    except Exception:
+        sessoes = []
+
+    done_dates = []
+    for row in sessoes:
+        dt = _parse_supabase_dt(row.get("finalizado_em"))
+        if dt is None:
+            continue
+        done_dates.append(dt.astimezone(_SP_TZ).date())
+
+    today_sp = datetime.now(_SP_TZ).date()
+    unique_dates = sorted(set(done_dates), reverse=True)
+    cutoff = today_sp - timedelta(days=6)
+    stats["last7_sessions"] = sum(1 for d in done_dates if d >= cutoff)
+    stats["weekly_progress"] = min(stats["last7_sessions"], stats["weekly_goal"])
+    if stats["weekly_goal"] > 0:
+        stats["weekly_progress_pct"] = int(min(100, round((stats["weekly_progress"] / stats["weekly_goal"]) * 100)))
+
+    streak = 0
+    expected = today_sp if today_sp in unique_dates else today_sp - timedelta(days=1)
+    for d in unique_dates:
+        if d == expected:
+            streak += 1
+            expected -= timedelta(days=1)
+        elif d > expected:
+            continue
+        else:
+            break
+    stats["streak_days"] = streak
+
+    if treinos:
+        ordered_ids = [t.get("id") for t in treinos if t.get("id")]
+        ordered_names = {t.get("id"): (t.get("nome") or "Treino").strip() or "Treino" for t in treinos if t.get("id")}
+        last_treino_id = next((s.get("treino_id") for s in sessoes if s.get("treino_id") in ordered_names), None)
+        next_treino_id = ordered_ids[0] if ordered_ids else None
+        if last_treino_id in ordered_ids:
+            idx = ordered_ids.index(last_treino_id)
+            next_treino_id = ordered_ids[(idx + 1) % len(ordered_ids)]
+        if next_treino_id:
+            stats["next_workout_name"] = ordered_names.get(next_treino_id, stats["next_workout_name"])
+            stats["today_workout_name"] = stats["next_workout_name"]
+            try:
+                itens = (
+                    supabase.table("treinos_exercicios")
+                    .select("id,exercicios!fk_exercicio(nome,grupo)")
+                    .eq("treino_id", next_treino_id)
+                    .order("ordem")
+                    .execute().data
+                ) or []
+            except Exception:
+                itens = []
+
+            grupos = []
+            for item in itens:
+                ex = item.get("exercicios") or {}
+                if isinstance(ex, list):
+                    ex = ex[0] if ex else {}
+                grupo = (ex.get("grupo") or "").strip()
+                if grupo and grupo not in grupos:
+                    grupos.append(grupo)
+
+            total_exercicios = len(itens)
+            stats["today_exercises"] = total_exercicios
+            if total_exercicios:
+                stats["today_workout_ready"] = True
+                stats["today_estimated_minutes"] = max(20, total_exercicios * 6)
+                if grupos:
+                    stats["today_groups"] = " • ".join(grupos[:3])
+                    if len(grupos) > 3:
+                        stats["today_groups"] += " • +"
+                else:
+                    stats["today_groups"] = "Seu próximo treino está pronto"
+            else:
+                stats["today_groups"] = "Adicione exercícios para começar"
+
+    return stats
+
+
 @app.route('/menu')
 @login_required
 def menu():
     # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
-    return render_template("menu.html")
+    usuario_id = session.get("usuario_id")
+    stats = _build_home_stats(usuario_id)
+    return render_template("menu.html", **stats)
 
 
 @app.get('/exercicios')
@@ -5692,35 +5832,25 @@ def admin_exercicios():
             pass
 
         try:
-            # Carrega uma janela maior e filtra em Python para suportar:
-            # - pendentes (is_global != True)
-            # - aprovados sem GIF (para o admin completar a mídia depois)
-            all_res = (admin_sb.table("exercicios")
-                       .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
-                       .order("criado_em", desc=True)
-                       .limit(5000)
-                       .execute())
-            all_rows = all_res.data or []
-
-            pending_rows = [r for r in all_rows if r.get("is_global") is not True]
-            missing_gif_rows = [r for r in all_rows if r.get("is_global") is True and not (r.get("gif") or "").strip()]
-
-            debug["pending_count"] = len(pending_rows)
-            debug["missing_gif_count"] = len(missing_gif_rows)
-
-            # Mantém pendentes + aprovados sem GIF na tela do admin.
-            seen_ids = set()
-            exercicios = []
-            for row in pending_rows + missing_gif_rows:
-                row_id = row.get("id")
-                if not row_id or row_id in seen_ids:
-                    continue
-                seen_ids.add(row_id)
-                exercicios.append(row)
-
-            exercicios = exercicios[:500]
+            # supabase-py antigo pode não ter .or_(); calculamos pendentes no Python
+            pending_res = (admin_sb.table("exercicios")
+                           .select("id,gif")
+                           .neq("is_global", True)  # pega FALSE e NULL
+                           .limit(5000)
+                           .execute())
+            _rows = pending_res.data or []
+            debug["pending_count"] = len(_rows)
         except Exception:
             pass
+
+        # Lista pendentes (não aprovados)
+        res = (admin_sb.table("exercicios")
+               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
+               .neq("is_global", True)
+               .order("criado_em", desc=True)
+               .limit(2000)
+               .execute())
+        exercicios = (res.data or [])[:500]
 
     except Exception as e:
         debug["error"] = str(e)
