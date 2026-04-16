@@ -1,195 +1,368 @@
 {% extends "base.html" %}
 {% block title %}Início · Treino Tracker{% endblock %}
 
-{% block head_extra %}
+{% block content %}
 <style>
-  .homex{padding-bottom:1rem}
-  .homex *{box-sizing:border-box}
-  .homex .hx-hero{
-    position:relative;
-    overflow:hidden;
-    border:1px solid rgba(255,255,255,.10);
-    border-radius:28px;
-    padding:22px 18px 18px;
+  .home-v2 {
+    padding: 18px 14px 26px;
+    display: grid;
+    gap: 14px;
+  }
+
+  .home-v2-card {
+    border-radius: 26px;
+    border: 1px solid rgba(255,255,255,.10);
     background:
-      radial-gradient(circle at top right, rgba(139,92,246,.30), transparent 34%),
-      linear-gradient(180deg, rgba(109,40,217,.22), rgba(18,12,31,.86));
-    box-shadow:0 18px 40px rgba(0,0,0,.28);
+      linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)),
+      rgba(17, 10, 36, .92);
+    box-shadow: 0 14px 32px rgba(0,0,0,.22);
   }
-  .homex .hx-hero:before{
-    content:"";
-    position:absolute;
-    inset:auto -40px -56px auto;
-    width:150px;height:150px;border-radius:50%;
-    background:radial-gradient(circle, rgba(168,85,247,.26), transparent 68%);
-    pointer-events:none;
-  }
-  .homex .hx-kicker{
-    display:inline-flex;align-items:center;gap:8px;
-    padding:7px 11px;border-radius:999px;
-    font-size:.78rem;font-weight:700;letter-spacing:.02em;
-    color:#efe7ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);
-    margin-bottom:10px;
-  }
-  .homex .hx-title{font-size:2rem;line-height:1.02;font-weight:800;color:#fff;margin:0}
-  .homex .hx-title .name{color:#9f67ff}
-  .homex .hx-sub{margin-top:8px;color:rgba(255,255,255,.82);font-size:1rem;max-width:28ch}
-  .homex .hx-today{
-    margin-top:16px;padding:14px;border-radius:22px;
-    background:rgba(8,6,20,.28);border:1px solid rgba(255,255,255,.08);
-    backdrop-filter: blur(10px);
-  }
-  .homex .hx-label{font-size:.78rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#cdb9ff;margin-bottom:6px}
-  .homex .hx-workout{font-size:1.22rem;font-weight:800;color:#fff;line-height:1.2;margin-bottom:8px}
-  .homex .hx-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-  .homex .hx-pill{
-    display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:999px;
-    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);
-    color:#f4ecff;font-size:.88rem;font-weight:600;
-  }
-  .homex .hx-actions{display:grid;grid-template-columns:1fr;gap:10px}
-  .homex .hx-btn{
-    display:flex;align-items:center;justify-content:center;gap:8px;
-    text-decoration:none;border-radius:18px;padding:15px 16px;font-weight:800;
-    transition:.18s transform ease,.18s opacity ease;
-  }
-  .homex .hx-btn:active{transform:scale(.985)}
-  .homex .hx-btn-primary{background:linear-gradient(135deg,#7c3aed,#9333ea);color:#fff;box-shadow:0 10px 20px rgba(124,58,237,.28)}
-  .homex .hx-btn-secondary{background:rgba(255,255,255,.03);color:#efe7ff;border:1px solid rgba(168,85,247,.55)}
 
-  .homex .hx-stats{
-    margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+  .home-v2-hero {
+    padding: 18px;
+    background:
+      radial-gradient(circle at top right, rgba(151, 71, 255, .28), transparent 34%),
+      linear-gradient(180deg, rgba(108, 43, 217, .24), rgba(20, 11, 43, .96));
   }
-  .homex .hx-stat{
-    padding:13px 12px;border-radius:20px;background:rgba(255,255,255,.045);
-    border:1px solid rgba(255,255,255,.08);min-height:112px;
-  }
-  .homex .hx-stat-label{font-size:.8rem;font-weight:800;color:#d8c8ff;margin-bottom:10px}
-  .homex .hx-stat-value{font-size:1.35rem;font-weight:800;color:#fff;line-height:1.1}
-  .homex .hx-stat-sub{margin-top:8px;color:rgba(255,255,255,.72);font-size:.88rem;line-height:1.25}
-  .homex .hx-progress{margin-top:10px;height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
-  .homex .hx-progress > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#c084fc)}
 
-  .homex .hx-section{margin:18px 4px 10px;font-size:.86rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8d7bb8}
-  .homex .hx-grid{display:grid;gap:12px}
-  .homex .hx-card{
-    display:flex;align-items:center;gap:14px;padding:16px 14px;border-radius:22px;
-    text-decoration:none;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);
-    color:inherit;box-shadow:0 10px 24px rgba(0,0,0,.12);
+  .home-v2-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    color: rgba(255,255,255,.86);
+    font-size: .92rem;
+    font-weight: 700;
+    letter-spacing: .01em;
+    margin-bottom: 14px;
   }
-  .homex .hx-ic{
-    width:52px;height:52px;border-radius:18px;display:grid;place-items:center;flex:0 0 52px;
-    background:linear-gradient(180deg, rgba(124,58,237,.28), rgba(124,58,237,.10));
-    border:1px solid rgba(168,85,247,.24);font-size:1.35rem;
-  }
-  .homex .hx-copy{min-width:0;flex:1}
-  .homex .hx-card-title{font-size:1.08rem;font-weight:800;color:#fff}
-  .homex .hx-card-sub{margin-top:2px;font-size:.92rem;color:rgba(255,255,255,.72)}
-  .homex .hx-go{font-size:1.4rem;color:#b99cff;font-weight:700}
-  .homex .hx-danger .hx-ic{background:linear-gradient(180deg, rgba(239,68,68,.22), rgba(239,68,68,.08));border-color:rgba(239,68,68,.24)}
 
-  @media (max-width: 420px){
-    .homex .hx-title{font-size:1.8rem}
-    .homex .hx-stats{grid-template-columns:1fr}
-    .homex .hx-stat{min-height:auto}
+  .home-v2-title {
+    margin: 0;
+    font-size: clamp(2.1rem, 6vw, 2.85rem);
+    line-height: .98;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  .home-v2-title span {
+    color: #a970ff;
+  }
+
+  .home-v2-sub {
+    margin: 10px 0 0;
+    color: rgba(255,255,255,.84);
+    font-size: 1.02rem;
+    line-height: 1.45;
+    max-width: 28ch;
+  }
+
+  .home-v2-today {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 22px;
+    background: rgba(10, 6, 26, .62);
+    border: 1px solid rgba(255,255,255,.08);
+  }
+
+  .home-v2-label {
+    color: rgba(255,255,255,.64);
+    font-size: .82rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 8px;
+  }
+
+  .home-v2-workout {
+    color: #fff;
+    font-weight: 900;
+    font-size: 1.5rem;
+    line-height: 1.14;
+    margin: 0;
+  }
+
+  .home-v2-groups {
+    margin: 6px 0 0;
+    color: rgba(255,255,255,.72);
+    font-size: .98rem;
+  }
+
+  .home-v2-pills {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .home-v2-pill {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    color: #fff;
+    font-weight: 800;
+    font-size: .98rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .home-v2-actions {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+
+  .home-v2-primary,
+  .home-v2-secondary,
+  .home-v2-shortcut {
+    text-decoration: none;
+  }
+
+  .home-v2-primary {
+    min-height: 56px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    background: linear-gradient(135deg, #8e47ff, #b13dff);
+    color: #fff;
+    font-weight: 900;
+    font-size: 1.08rem;
+    box-shadow: 0 14px 28px rgba(141, 71, 255, .26);
+  }
+
+  .home-v2-secondary {
+    min-width: 56px;
+    min-height: 56px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.08);
+    color: rgba(255,255,255,.92);
+    font-size: 1.3rem;
+    font-weight: 900;
+  }
+
+  .home-v2-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .home-v2-stat {
+    padding: 14px;
+    min-height: 118px;
+  }
+
+  .home-v2-stat-label {
+    color: rgba(255,255,255,.62);
+    font-size: .84rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .home-v2-stat-value {
+    color: #fff;
+    font-size: 1.7rem;
+    font-weight: 900;
+    line-height: 1;
+    margin: 0;
+  }
+
+  .home-v2-stat-value--small {
+    font-size: 1.15rem;
+    line-height: 1.18;
+  }
+
+  .home-v2-stat-sub {
+    margin-top: 8px;
+    color: rgba(255,255,255,.74);
+    font-size: .93rem;
+    line-height: 1.3;
+  }
+
+  .home-v2-progress {
+    margin-top: 10px;
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    overflow: hidden;
+  }
+
+  .home-v2-progress > span {
+    display: block;
+    height: 100%;
+    width: {{ weekly_progress_pct|default(0) }}%;
+    max-width: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8e47ff, #c76dff);
+  }
+
+  .home-v2-section {
+    padding: 0 4px;
+    color: rgba(255,255,255,.56);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: .8rem;
+    font-weight: 800;
+  }
+
+  .home-v2-shortcuts {
+    display: grid;
+    gap: 10px;
+  }
+
+  .home-v2-shortcut {
+    padding: 15px 16px;
+    display: grid;
+    grid-template-columns: 48px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    color: inherit;
+  }
+
+  .home-v2-ico {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: rgba(142, 71, 255, .13);
+    border: 1px solid rgba(255,255,255,.07);
+    font-size: 1.25rem;
+  }
+
+  .home-v2-shortcut-title {
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.02rem;
+    margin: 0;
+  }
+
+  .home-v2-shortcut-sub {
+    color: rgba(255,255,255,.66);
+    font-size: .92rem;
+    margin-top: 3px;
+  }
+
+  .home-v2-arrow {
+    color: rgba(255,255,255,.55);
+    font-size: 1.3rem;
+    font-weight: 900;
+  }
+
+  @media (max-width: 640px) {
+    .home-v2 {
+      gap: 12px;
+    }
+
+    .home-v2-hero {
+      padding: 16px;
+    }
+
+    .home-v2-stats {
+      grid-template-columns: 1fr;
+    }
+
+    .home-v2-stat {
+      min-height: unset;
+    }
   }
 </style>
-{% endblock %}
 
-{% block content %}
-{% set meta_goal = weekly_goal|default(5) %}
-{% set meta_done = last7_sessions|default(0) %}
-{% set pct = ((meta_done / meta_goal) * 100) if meta_goal else 0 %}
-{% set next_name = next_workout_name|default(None) %}
-<div class="homex">
-  <section class="hx-hero">
-    <div class="hx-kicker">✨ Seu treino em poucos toques</div>
-    <h1 class="hx-title">Bora treinar, <span class="name">{{ session['nome'] }}</span> 💪</h1>
-    <div class="hx-sub">Seu painel do dia: o que fazer agora, como está sua semana e para onde seguir.</div>
+<div class="home-v2">
+  <section class="home-v2-card home-v2-hero">
+    <div class="home-v2-eyebrow">✨ Seu plano do dia</div>
+    <h1 class="home-v2-title">Bora treinar,<br><span>{{ session['nome'] }}</span> 💪</h1>
+    <p class="home-v2-sub">Veja o treino de hoje, acompanhe sua meta da semana e siga para o próximo foco.</p>
 
-    <div class="hx-today">
-      <div class="hx-label">Treino de hoje</div>
-      <div class="hx-workout">{{ today_workout_name|default(next_name or 'Escolha um treino para começar') }}</div>
-      <div class="hx-meta">
-        <div class="hx-pill">🏋️ {{ today_exercise_count|default(exercise_count|default('—')) }} exercícios</div>
-        <div class="hx-pill">⏱️ {{ today_estimated_minutes|default(estimated_minutes|default('—')) }} min</div>
-        <div class="hx-pill">🔥 {{ streak_days|default(0) }} dias seguidos</div>
-      </div>
-      <div class="hx-actions">
-        <a class="hx-btn hx-btn-primary" href="{{ url_for('ver_treinos') }}">▶ Começar agora</a>
-        <a class="hx-btn hx-btn-secondary" href="{{ url_for('criar_treino') }}">＋ Criar treino</a>
-      </div>
-    </div>
+    <div class="home-v2-today">
+      <div class="home-v2-label">Treino de hoje</div>
+      <h2 class="home-v2-workout">{{ today_workout_name or 'Monte seu primeiro treino' }}</h2>
+      <p class="home-v2-groups">{{ today_groups or 'Escolha um treino para começar.' }}</p>
 
-    <div class="hx-stats">
-      <div class="hx-stat">
-        <div class="hx-stat-label">Meta semanal</div>
-        <div class="hx-stat-value">{{ meta_done }}/{{ meta_goal }}</div>
-        <div class="hx-stat-sub">{{ pct|round(0)|int }}% concluído nos últimos 7 dias</div>
-        <div class="hx-progress"><span style="width: {{ [pct, 100]|min }}%"></span></div>
+      <div class="home-v2-pills">
+        <div class="home-v2-pill">🏋️ {{ today_exercises if today_exercises else '—' }} exercícios</div>
+        <div class="home-v2-pill">⏱️ {{ today_estimated_minutes if today_estimated_minutes else '—' }} min</div>
+        <div class="home-v2-pill">🔥 {{ streak_days if streak_days is not none else '—' }} dias</div>
       </div>
 
-      <div class="hx-stat">
-        <div class="hx-stat-label">Sequência</div>
-        <div class="hx-stat-value">{{ streak_days|default(0) }} dias</div>
-        <div class="hx-stat-sub">{{ 'Constância em alta' if (streak_days|default(0)) >= 2 else 'Comece hoje e ganhe ritmo' }}</div>
-      </div>
-
-      <div class="hx-stat">
-        <div class="hx-stat-label">Próximo treino</div>
-        <div class="hx-stat-value">{{ next_name or 'Defina sua rotina' }}</div>
-        <div class="hx-stat-sub">Seu próximo foco</div>
+      <div class="home-v2-actions">
+        <a class="home-v2-primary" href="{{ url_for('ver_treinos') }}">{% if today_workout_ready %}Começar agora{% else %}Ver meus treinos{% endif %}</a>
+        <a class="home-v2-secondary" href="{{ url_for('criar_treino') }}" aria-label="Criar treino">＋</a>
       </div>
     </div>
   </section>
 
-  <div class="hx-section">Acessos rápidos</div>
-  <div class="hx-grid">
-    <a class="hx-card" href="{{ url_for('ver_treinos') }}">
-      <div class="hx-ic">🏋️</div>
-      <div class="hx-copy">
-        <div class="hx-card-title">Meus treinos</div>
-        <div class="hx-card-sub">Abrir, iniciar e organizar</div>
-      </div>
-      <div class="hx-go">›</div>
-    </a>
-
-    <a class="hx-card" href="{{ url_for('checkins') }}">
-      <div class="hx-ic">📏</div>
-      <div class="hx-copy">
-        <div class="hx-card-title">Check-in</div>
-        <div class="hx-card-sub">Peso, medidas e evolução</div>
-      </div>
-      <div class="hx-go">›</div>
-    </a>
-
-    <a class="hx-card" href="{{ url_for('historico') }}">
-      <div class="hx-ic">🗓️</div>
-      <div class="hx-copy">
-        <div class="hx-card-title">Histórico</div>
-        <div class="hx-card-sub">Treinos feitos e cargas usadas</div>
-      </div>
-      <div class="hx-go">›</div>
-    </a>
-
-    <a class="hx-card" href="{{ url_for('analytics') }}">
-      <div class="hx-ic">📈</div>
-      <div class="hx-copy">
-        <div class="hx-card-title">Progresso</div>
-        <div class="hx-card-sub">Consistência, volume e evolução</div>
-      </div>
-      <div class="hx-go">›</div>
-    </a>
-  </div>
-
-  <div class="hx-section">Conta</div>
-  <a class="hx-card hx-danger" href="{{ url_for('logout') }}">
-    <div class="hx-ic">🚪</div>
-    <div class="hx-copy">
-      <div class="hx-card-title">Sair</div>
-      <div class="hx-card-sub">Encerrar sessão</div>
+  <section class="home-v2-stats">
+    <div class="home-v2-card home-v2-stat">
+      <div class="home-v2-stat-label">Meta semanal</div>
+      <p class="home-v2-stat-value">{{ weekly_progress }}/{{ weekly_goal }}</p>
+      <div class="home-v2-progress"><span></span></div>
+      <div class="home-v2-stat-sub">{{ weekly_progress_pct }}% da meta concluída</div>
     </div>
-    <div class="hx-go">›</div>
-  </a>
+
+    <div class="home-v2-card home-v2-stat">
+      <div class="home-v2-stat-label">Sequência</div>
+      <p class="home-v2-stat-value">{{ streak_days if streak_days is not none else '—' }}</p>
+      <div class="home-v2-stat-sub">dias seguidos com consistência</div>
+    </div>
+
+    <div class="home-v2-card home-v2-stat">
+      <div class="home-v2-stat-label">Próximo treino</div>
+      <p class="home-v2-stat-value home-v2-stat-value--small">{{ next_workout_name or 'Escolha um treino' }}</p>
+      <div class="home-v2-stat-sub">sua próxima sessão sugerida</div>
+    </div>
+  </section>
+
+  <div class="home-v2-section">Atalhos</div>
+
+  <section class="home-v2-shortcuts">
+    <a class="home-v2-card home-v2-shortcut" href="{{ url_for('ver_treinos') }}">
+      <div class="home-v2-ico">🏋️</div>
+      <div>
+        <div class="home-v2-shortcut-title">Meus treinos</div>
+        <div class="home-v2-shortcut-sub">Abrir, iniciar e organizar</div>
+      </div>
+      <div class="home-v2-arrow">›</div>
+    </a>
+
+    <a class="home-v2-card home-v2-shortcut" href="{{ url_for('checkins') }}">
+      <div class="home-v2-ico">📏</div>
+      <div>
+        <div class="home-v2-shortcut-title">Check-in</div>
+        <div class="home-v2-shortcut-sub">Peso e medidas</div>
+      </div>
+      <div class="home-v2-arrow">›</div>
+    </a>
+
+    <a class="home-v2-card home-v2-shortcut" href="{{ url_for('historico') }}">
+      <div class="home-v2-ico">🗓️</div>
+      <div>
+        <div class="home-v2-shortcut-title">Histórico</div>
+        <div class="home-v2-shortcut-sub">Treinos, cargas e evolução</div>
+      </div>
+      <div class="home-v2-arrow">›</div>
+    </a>
+
+    <a class="home-v2-card home-v2-shortcut" href="{{ url_for('analytics') }}">
+      <div class="home-v2-ico">📈</div>
+      <div>
+        <div class="home-v2-shortcut-title">Progresso</div>
+        <div class="home-v2-shortcut-sub">Consistência e resultados</div>
+      </div>
+      <div class="home-v2-arrow">›</div>
+    </a>
+  </section>
 </div>
 {% endblock %}
