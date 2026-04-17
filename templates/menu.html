@@ -17,7 +17,7 @@
   body.tt-home-fixed .tt-topbar { box-shadow: none; }
 
   .home-wrap {
-    padding: 8px 16px 24px;
+    padding: 0 16px 24px;
     display: grid;
     gap: 12px;
   }
@@ -30,7 +30,8 @@
   }
 
   .hero {
-    padding: 18px;
+    margin-top: 0;
+    padding: 10px 18px 18px;
     background:
       radial-gradient(56% 48% at 90% 0%, rgba(136, 78, 255, .14), transparent 60%),
       linear-gradient(180deg, rgba(83, 39, 155, .42), rgba(25, 12, 48, .94));
@@ -335,14 +336,13 @@
 
 <div class="home-wrap">
   <section class="glass-card hero">
-    <div class="eyebrow">✨ Hoje no app</div>
     <h1>Bora, <span>{{ session['nome'] }}</span></h1>
     <p>Abra seu treino principal, registre seu progresso e siga no ritmo.</p>
 
     <div class="main-card">
       <div class="main-label">Treino de hoje</div>
       <div class="main-title">{{ workout_name }}</div>
-      <div class="main-copy">Entre, inicie sua sessão e continue seu plano sem complicação.</div>
+      <div class="main-copy">Abra seu plano principal e continue sua rotina sem complicação.</div>
 
       <div class="meta-row">
         <div class="meta-pill">🏋️ {{ total_treinos|default(0) }} treino{{ '' if total_treinos|default(0) == 1 else 's' }}</div>
@@ -366,7 +366,7 @@
             <span class="dot{% if flag %} on{% endif %}{% if loop.last %} today{% endif %}"></span>
           {% endfor %}
         </div>
-        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>{{ week_count }}/7 na última semana</span></div>
+        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>Toque para abrir seu histórico</span></div>
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
@@ -375,8 +375,8 @@
       <div class="square-top">
         <div class="square-label">Check-in</div>
         <div class="square-icon">📏</div>
-        <p class="square-main">{{ checkin_weight_text }}</p>
-        <div class="square-sub">{{ checkin_sub }}</div>
+        <p class="square-main">{{ checkin_weight_text or "Check-in" }}</p>
+        <div class="square-sub">{{ checkin_sub or "Toque para atualizar" }}</div>
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>

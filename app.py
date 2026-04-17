@@ -2072,10 +2072,10 @@ def cadastro():
 
 
 
+
 @app.route('/menu')
 @login_required
 def menu():
-    # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
 
@@ -2107,71 +2107,72 @@ def menu():
         except Exception:
             return ""
 
+    treinos = []
     try:
         treinos = (
             supabase.table("treinos")
-            .select("id,nome,created_at")
+            .select("id,nome")
             .eq("usuario_id", usuario_id)
             .order("created_at")
             .execute()
-            .data
-            or []
-        )
-        total_treinos = len(treinos)
-        if treinos:
-            featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
+        ).data or []
+    except Exception:
+        treinos = []
 
+    total_treinos = len(treinos)
+    if treinos:
+        featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
+
+    sessoes = []
+    try:
         sessoes = (
             supabase.table("treino_sessoes")
             .select("id,treino_id,iniciado_em,finalizado_em")
             .eq("usuario_id", usuario_id)
             .order("iniciado_em", desc=True)
-            .limit(120)
             .execute()
-            .data
-            or []
-        )
+        ).data or []
+    except Exception:
+        sessoes = []
 
-        treino_ids = list({s.get("treino_id") for s in sessoes if s.get("treino_id")})
-        treinos_map = {}
-        if treino_ids:
-            treinos_rows = (
-                supabase.table("treinos")
-                .select("id,nome")
-                .in_("id", treino_ids)
-                .execute()
-                .data
-                or []
-            )
-            treinos_map = {t["id"]: t.get("nome") or "Treino" for t in treinos_rows if t.get("id")}
+    treinos_map = {t.get("id"): (t.get("nome") or "Treino") for t in treinos if t.get("id")}
+    treino_ids = [s.get("treino_id") for s in sessoes if s.get("treino_id") and s.get("treino_id") not in treinos_map]
+    if treino_ids:
+        try:
+            extra_treinos = supabase.table("treinos").select("id,nome").in_("id", treino_ids).execute().data or []
+            for t in extra_treinos:
+                if t.get("id"):
+                    treinos_map[t["id"]] = t.get("nome") or "Treino"
+        except Exception:
+            pass
 
-        today = date.today()
-        recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
-        active_days = set()
-        for s in sessoes:
-            raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
-            dt = _parse_iso_dt(raw_dt)
-            if not dt:
-                continue
+    today = date.today()
+    recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+    active_days = set()
+    for s in sessoes:
+        raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
+        dt = _parse_iso_dt(raw_dt)
+        if dt:
             active_days.add(dt.date())
 
-        last7_flags = [d in active_days for d in recent_days]
-        last7_sessions = sum(1 for flag in last7_flags if flag)
+    last7_flags = [d in active_days for d in recent_days]
+    last7_sessions = sum(last7_flags)
 
-        if sessoes:
-            last_session = sessoes[0]
-            last_workout_name = treinos_map.get(last_session.get("treino_id"), "Treino")
-            raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
-            dt_last = _parse_iso_dt(raw_last)
-            if dt_last:
-                diff = (today - dt_last.date()).days
-                if diff <= 0:
-                    last_workout_sub = "Treinado hoje"
-                elif diff == 1:
-                    last_workout_sub = "Treinado ontem"
-                else:
-                    last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
+    if sessoes:
+        last_session = sessoes[0]
+        last_workout_name = treinos_map.get(last_session.get("treino_id"), "Ver histórico")
+        raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
+        dt_last = _parse_iso_dt(raw_last)
+        if dt_last:
+            diff = (today - dt_last.date()).days
+            if diff <= 0:
+                last_workout_sub = "Treinado hoje"
+            elif diff == 1:
+                last_workout_sub = "Treinado ontem"
+            else:
+                last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
 
+    try:
         latest_checkin = (
             supabase.table("checkins")
             .select("data,peso")
@@ -2179,23 +2180,22 @@ def menu():
             .order("data", desc=True)
             .limit(1)
             .execute()
-            .data
-            or []
-        )
-        if latest_checkin:
-            ck = latest_checkin[0]
-            peso = ck.get("peso")
-            if peso is not None and str(peso).strip() != "":
-                try:
-                    checkin_weight_text = f"{float(peso):.1f} kg".replace('.', ',')
-                except Exception:
-                    checkin_weight_text = f"{peso} kg"
-                checkin_sub = f"Último em { _fmt_br_date(ck.get('data')) or 'data recente' }"
-            else:
-                checkin_weight_text = "Sem peso"
-                checkin_sub = f"Último em { _fmt_br_date(ck.get('data')) or 'data recente' }"
+        ).data or []
     except Exception:
-        pass
+        latest_checkin = []
+
+    if latest_checkin:
+        ck = latest_checkin[0]
+        peso = ck.get("peso")
+        if peso is not None and str(peso).strip() != "":
+            try:
+                checkin_weight_text = f"{float(peso):.1f} kg".replace('.', ',')
+            except Exception:
+                checkin_weight_text = f"{peso} kg"
+            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
+        else:
+            checkin_weight_text = "Sem peso"
+            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
 
     return render_template(
         "menu.html",
