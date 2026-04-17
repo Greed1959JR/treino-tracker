@@ -2155,7 +2155,17 @@ def menu():
         if dt:
             active_days.add(dt.date())
 
-    last7_flags = [d in active_days for d in recent_days]
+    weekday_labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+    last7_days = []
+    for d in recent_days:
+        last7_days.append({
+            "label": weekday_labels[d.weekday()],
+            "day": d.strftime("%d"),
+            "active": d in active_days,
+            "today": d == today,
+        })
+
+    last7_flags = [item["active"] for item in last7_days]
     last7_sessions = sum(last7_flags)
 
     if sessoes:
@@ -2203,6 +2213,7 @@ def menu():
         total_treinos=total_treinos,
         last7_sessions=last7_sessions,
         last7_flags=last7_flags,
+        last7_days=last7_days,
         last_workout_name=last_workout_name,
         last_workout_sub=last_workout_sub,
         checkin_weight_text=checkin_weight_text,

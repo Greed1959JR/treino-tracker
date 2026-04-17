@@ -5,6 +5,7 @@
 {% block content %}
 {% set workout_name = featured_treino_name|default('Meus treinos', true) %}
 {% set week_count = last7_sessions|default(0)|int %}
+{% set last_days = last7_days|default([], true) %}
 {% set last_flags = last7_flags|default([false,false,false,false,false,false,false], true) %}
 <style>
   .tt-bottomnav { display: none !important; }
@@ -223,9 +224,10 @@
     grid-template-columns: repeat(7, 1fr);
     gap: 4px;
     color: rgba(255,255,255,.34);
-    font-size: .54rem;
-    font-weight: 800;
+    font-size: .49rem;
+    font-weight: 900;
     text-align: center;
+    letter-spacing: .03em;
   }
   .dots {
     display: grid;
@@ -233,26 +235,35 @@
     gap: 5px;
     margin-top: 6px;
   }
+  .day-col {
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+  }
   .dot {
     width: 100%;
-    max-width: 11px;
+    max-width: 12px;
     aspect-ratio: 1/1;
     border-radius: 999px;
     justify-self: center;
-    background: rgba(255,255,255,.09);
-    border: 1px solid rgba(255,255,255,.04);
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.05);
+    box-shadow: none;
   }
   .dot.on {
-    background: linear-gradient(135deg, #9558ff, #cf73ff);
-    border-color: transparent;
+    background: linear-gradient(180deg, #b566ff, #8c4dff);
+    border-color: rgba(255,255,255,.12);
+    box-shadow: 0 0 0 2px rgba(181, 102, 255, .10);
   }
   .dot.today {
-    border-color: rgba(222, 185, 255, .76);
-    background: rgba(255,255,255,.08);
+    outline: 2px solid rgba(230, 197, 255, .9);
+    outline-offset: 2px;
   }
-  .dot.on.today {
-    border-color: transparent;
-    background: linear-gradient(135deg, #9558ff, #cf73ff);
+  .day-num {
+    color: rgba(255,255,255,.48);
+    font-size: .56rem;
+    font-weight: 800;
+    line-height: 1;
   }
   .calendar-count {
     margin-top: 8px;
@@ -360,13 +371,20 @@
     <a class="glass-card square-card square-link" href="{{ url_for('historico') }}">
       <div class="square-top">
         <div class="square-label">Últimos 7 dias</div>
-        <div class="days"><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span></div>
-        <div class="dots">
-          {% for flag in last_flags %}
-            <span class="dot{% if flag %} on{% endif %}{% if loop.last %} today{% endif %}"></span>
+        <div class="days">
+          {% for item in last_days %}
+            <span>{{ item.label }}</span>
           {% endfor %}
         </div>
-        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>Toque para abrir seu histórico</span></div>
+        <div class="dots">
+          {% for item in last_days %}
+            <div class="day-col">
+              <span class="dot{% if item.active %} on{% endif %}{% if item.today %} today{% endif %}"></span>
+              <span class="day-num">{{ item.day }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>Últimos 7 dias reais</span></div>
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
