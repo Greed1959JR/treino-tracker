@@ -1,37 +1,39 @@
 {% extends "base.html" %}
 {% block title %}Início · Treino Tracker{% endblock %}
-{% block body_class %} tt-home-clean{% endblock %}
+{% block body_class %} tt-home-fixed{% endblock %}
 
 {% block content %}
-{% set week_count = (last7_sessions|default(weekly_progress|default(0), true))|int %}
-{% set dots_on = 7 if week_count > 7 else week_count %}
-{% set display_last_workout = last_workout_name|default(last_session_name|default(ultimo_treino_nome|default('', true), true), true) %}
+{% set workout_name = featured_treino_name|default('Meus treinos', true) %}
+{% set week_count = last7_sessions|default(0)|int %}
+{% set last_flags = last7_flags|default([false,false,false,false,false,false,false], true) %}
 <style>
   .tt-bottomnav { display: none !important; }
-  body.tt-home-clean .tt-content.container {
+  body.tt-home-fixed .tt-content.container {
     max-width: 100%;
     padding-inline: 0;
     margin-top: 0 !important;
+    padding-top: 0 !important;
   }
+  body.tt-home-fixed .tt-topbar { box-shadow: none; }
 
   .home-wrap {
-    padding: 56px 16px 28px;
+    padding: 8px 16px 24px;
     display: grid;
-    gap: 14px;
+    gap: 12px;
   }
 
   .glass-card {
-    border-radius: 26px;
+    border-radius: 24px;
     border: 1px solid rgba(255,255,255,.05);
-    background: linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,.012));
-    box-shadow: 0 10px 24px rgba(0,0,0,.20);
+    background: linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,.012));
+    box-shadow: 0 8px 22px rgba(0,0,0,.18);
   }
 
   .hero {
     padding: 18px;
     background:
-      radial-gradient(70% 65% at 100% 0%, rgba(141, 78, 255, .18), transparent 58%),
-      linear-gradient(180deg, rgba(74, 32, 147, .42), rgba(19, 10, 38, .96));
+      radial-gradient(56% 48% at 90% 0%, rgba(136, 78, 255, .14), transparent 60%),
+      linear-gradient(180deg, rgba(83, 39, 155, .42), rgba(25, 12, 48, .94));
   }
 
   .eyebrow {
@@ -56,24 +58,22 @@
     letter-spacing: -.045em;
     font-weight: 900;
   }
-  .hero h1 span { color: #c58aff; }
-
+  .hero h1 span { color: #cf9dff; }
   .hero p {
     margin: 0;
-    max-width: 25ch;
-    color: rgba(255,255,255,.74);
+    max-width: 24ch;
+    color: rgba(255,255,255,.72);
     font-size: 1rem;
-    line-height: 1.25;
+    line-height: 1.22;
   }
 
   .main-card {
     margin-top: 16px;
     padding: 18px;
     border-radius: 22px;
-    background: rgba(8, 4, 20, .88);
+    background: rgba(7, 4, 19, .88);
     border: 1px solid rgba(255,255,255,.045);
   }
-
   .main-label {
     color: rgba(255,255,255,.56);
     font-size: .72rem;
@@ -81,29 +81,25 @@
     letter-spacing: .16em;
     font-weight: 800;
   }
-
   .main-title {
     margin: 8px 0 4px;
     color: #fff;
-    font-size: 1.85rem;
+    font-size: 1.88rem;
     line-height: .98;
     font-weight: 900;
     letter-spacing: -.04em;
   }
-
   .main-copy {
     color: rgba(255,255,255,.64);
-    font-size: .96rem;
-    line-height: 1.2;
+    font-size: .95rem;
+    line-height: 1.18;
   }
-
   .meta-row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 14px;
   }
-
   .meta-pill {
     display: inline-flex;
     align-items: center;
@@ -117,33 +113,28 @@
     font-size: .9rem;
     font-weight: 700;
   }
-
   .action-row {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 10px;
     margin-top: 16px;
   }
-
   .btn-primary-home,
   .btn-secondary-home,
   .square-link,
   .shortcut-link { text-decoration: none; }
-
   .btn-primary-home {
     min-height: 54px;
     display: flex;
     align-items: center;
     justify-content: center;
     border-radius: 18px;
-    background: linear-gradient(135deg, #9355ff, #cb73ff);
+    background: linear-gradient(135deg, #945cff, #cb79ff);
     color: #fff;
     font-weight: 900;
     font-size: 1rem;
     letter-spacing: -.02em;
-    box-shadow: 0 8px 18px rgba(155, 79, 255, .18);
   }
-
   .btn-secondary-home {
     min-width: 56px;
     min-height: 54px;
@@ -163,19 +154,18 @@
     grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 10px;
   }
-
   .square-card {
-    min-height: 164px;
+    min-height: 176px;
     padding: 14px 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     border-radius: 22px;
     background:
-      radial-gradient(70% 70% at 100% 0%, rgba(143, 78, 255, .08), transparent 60%),
+      radial-gradient(75% 70% at 100% 0%, rgba(143, 78, 255, .06), transparent 62%),
       linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,.012));
+    color: inherit;
   }
-
   .square-top { display: grid; gap: 8px; }
   .square-label {
     color: rgba(255,255,255,.54);
@@ -184,7 +174,6 @@
     letter-spacing: .14em;
     font-weight: 900;
   }
-
   .square-icon {
     width: 40px;
     height: 40px;
@@ -196,7 +185,6 @@
     color: #fff;
     font-size: 1.04rem;
   }
-
   .square-main {
     margin: 0;
     color: #fff;
@@ -205,21 +193,18 @@
     font-weight: 850;
     letter-spacing: -.03em;
   }
-
   .square-sub {
     margin-top: 4px;
     color: rgba(255,255,255,.60);
     font-size: .82rem;
     line-height: 1.14;
   }
-
   .square-foot {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 8px;
   }
-
   .mini-arrow {
     width: 30px;
     height: 30px;
@@ -232,7 +217,6 @@
     font-size: 1rem;
     flex: 0 0 auto;
   }
-
   .days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -242,40 +226,33 @@
     font-weight: 800;
     text-align: center;
   }
-
   .dots {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 5px;
     margin-top: 6px;
   }
-
   .dot {
     width: 100%;
-    max-width: 12px;
+    max-width: 11px;
     aspect-ratio: 1/1;
     border-radius: 999px;
     justify-self: center;
     background: rgba(255,255,255,.09);
     border: 1px solid rgba(255,255,255,.04);
   }
-
   .dot.on {
     background: linear-gradient(135deg, #9558ff, #cf73ff);
     border-color: transparent;
-    box-shadow: none;
   }
-
   .dot.today {
     border-color: rgba(222, 185, 255, .76);
     background: rgba(255,255,255,.08);
   }
-
   .dot.on.today {
     border-color: transparent;
     background: linear-gradient(135deg, #9558ff, #cf73ff);
   }
-
   .calendar-count {
     margin-top: 8px;
     color: #fff;
@@ -283,7 +260,6 @@
     font-weight: 900;
     letter-spacing: -.03em;
   }
-
   .calendar-count span {
     display: block;
     color: rgba(255,255,255,.58);
@@ -292,7 +268,6 @@
     letter-spacing: 0;
     margin-top: 4px;
   }
-
   .section-title {
     margin: 2px 2px 0;
     color: rgba(255,255,255,.40);
@@ -301,13 +276,11 @@
     letter-spacing: .15em;
     font-weight: 900;
   }
-
   .shortcut-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0,1fr));
     gap: 10px;
   }
-
   .shortcut-link {
     padding: 14px;
     min-height: 102px;
@@ -316,7 +289,6 @@
     gap: 8px;
     color: inherit;
   }
-
   .shortcut-icon {
     width: 40px;
     height: 40px;
@@ -327,7 +299,6 @@
     border: 1px solid rgba(255,255,255,.06);
     font-size: 1rem;
   }
-
   .shortcut-title {
     margin: 0;
     color: #fff;
@@ -335,14 +306,12 @@
     font-weight: 800;
     line-height: 1.06;
   }
-
   .shortcut-sub {
     margin: 0;
     color: rgba(255,255,255,.6);
     font-size: .82rem;
     line-height: 1.12;
   }
-
   .logout-link {
     padding: 14px 16px;
     display: flex;
@@ -351,15 +320,14 @@
     color: inherit;
     text-decoration: none;
   }
-
   .logout-link strong { color: #fff; font-size: .95rem; }
   .logout-link span { color: rgba(255,255,255,.56); font-size: .83rem; }
 
   @media (max-width: 390px) {
-    .home-wrap { padding: 50px 14px 28px; }
+    .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
-    .main-title { font-size: 1.65rem; }
-    .square-card { min-height: 156px; padding: 13px 11px; }
+    .main-title { font-size: 1.7rem; }
+    .square-card { min-height: 164px; padding: 13px 11px; }
     .square-main { font-size: 1rem; }
     .square-sub { font-size: .75rem; }
   }
@@ -373,12 +341,12 @@
 
     <div class="main-card">
       <div class="main-label">Treino de hoje</div>
-      <div class="main-title">Meus treinos</div>
+      <div class="main-title">{{ workout_name }}</div>
       <div class="main-copy">Entre, inicie sua sessão e continue seu plano sem complicação.</div>
 
       <div class="meta-row">
-        <div class="meta-pill">🏋️ Ver treinos</div>
-        <div class="meta-pill">⚡ Começar rápido</div>
+        <div class="meta-pill">🏋️ {{ total_treinos|default(0) }} treino{{ '' if total_treinos|default(0) == 1 else 's' }}</div>
+        <div class="meta-pill">📅 {{ week_count }}/7 dias ativos</div>
       </div>
 
       <div class="action-row">
@@ -389,25 +357,26 @@
   </section>
 
   <div class="square-grid">
-    <div class="glass-card square-card">
+    <a class="glass-card square-card square-link" href="{{ url_for('historico') }}">
       <div class="square-top">
         <div class="square-label">Últimos 7 dias</div>
         <div class="days"><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span></div>
         <div class="dots">
-          {% for i in range(7) %}
-            <span class="dot{% if i < dots_on %} on{% endif %}{% if i == 6 %} today{% endif %}"></span>
+          {% for flag in last_flags %}
+            <span class="dot{% if flag %} on{% endif %}{% if loop.last %} today{% endif %}"></span>
           {% endfor %}
         </div>
-        <div class="calendar-count">{{ dots_on }} ativos<span>{{ dots_on }}/7 na última semana</span></div>
+        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>{{ week_count }}/7 na última semana</span></div>
       </div>
-    </div>
+      <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
+    </a>
 
     <a class="glass-card square-card square-link" href="{{ url_for('checkins') }}">
       <div class="square-top">
         <div class="square-label">Check-in</div>
         <div class="square-icon">📏</div>
-        <p class="square-main">Peso e medidas</p>
-        <div class="square-sub">Atualize seus registros.</div>
+        <p class="square-main">{{ checkin_weight_text }}</p>
+        <div class="square-sub">{{ checkin_sub }}</div>
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
@@ -416,8 +385,8 @@
       <div class="square-top">
         <div class="square-label">Histórico</div>
         <div class="square-icon">🗓️</div>
-        <p class="square-main">{{ display_last_workout or 'Ver histórico' }}</p>
-        <div class="square-sub">{% if display_last_workout %}Seu último treino.{% else %}Sessões, cargas e evolução.{% endif %}</div>
+        <p class="square-main">{{ last_workout_name or 'Ver histórico' }}</p>
+        <div class="square-sub">{{ last_workout_sub }}</div>
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>

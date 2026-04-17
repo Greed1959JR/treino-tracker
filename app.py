@@ -640,7 +640,6 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
-        "is_admin_user": _is_admin(),
     }
 
 # =========================
@@ -714,21 +713,7 @@ def _get_grupos_cached():
     if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
         return _GRUPOS_CACHE["data"]
 
-    rows = []
-    try:
-        rows = supabase.table("grupos_musculares").select("nome").order("nome").execute().data or []
-        grupos_unicos = [((r.get("nome") or "").strip()) for r in rows if (r.get("nome") or "").strip()]
-        if grupos_unicos:
-            _GRUPOS_CACHE["data"] = grupos_unicos
-            _GRUPOS_CACHE["ts"] = now
-            return grupos_unicos
-    except Exception:
-        rows = []
-
-    try:
-        rows = supabase.table("exercicios").select("grupo").eq("is_global", True).execute().data or []
-    except Exception:
-        rows = supabase.table("exercicios").select("grupo").execute().data or []
+    rows = supabase.table("exercicios").select("grupo").execute().data or []
 
     mapa = {}  # key: casefold -> valor bonito
     for r in rows:
@@ -1159,55 +1144,50 @@ def service_worker_root():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "GET":
-        if session.get("usuario_id"):
-            return redirect(url_for("menu"))
-        return render_template("login.html")
+    if request.method == "POST":
+        allowed, retry = _rate_limit(f"login:{_client_ip()}", limit=12, window_seconds=300)
+        if not allowed:
+            flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
+            return render_template("login.html"), 429
+        nome = (request.form.get("nome") or "").strip()
+        senha = (request.form.get("senha") or "").strip()
 
-    allowed, retry = _rate_limit(f"login:{_client_ip()}", limit=12, window_seconds=300)
-    if not allowed:
-        flash(f"Muitas tentativas. Tente novamente em {retry}s.", "warning")
-        return render_template("login.html"), 429
+        # Login via Supabase Auth (email interno)
+        internal_email = _username_to_internal_email(nome)
+        r = _auth_signin(internal_email, senha)
 
-    nome = (request.form.get("nome") or "").strip()
-    senha = (request.form.get("senha") or "").strip()
+        if r.status_code >= 400:
+            # evita vazar detalhes
+            flash("Nome ou senha inválidos.", "danger")
+            return render_template("login.html"), 401
 
-    internal_email = _username_to_internal_email(nome)
-    r = _auth_signin(internal_email, senha)
+        payload = r.json() or {}
+        access_token = payload.get("access_token")
+        refresh_token = payload.get("refresh_token")
+        user = payload.get("user") or {}
+        user_id = user.get("id")
 
-    if r.status_code >= 400:
+        if not access_token or not user_id:
+            flash("Não foi possível autenticar. Verifique a configuração do Supabase Auth.", "danger")
+            return render_template("login.html"), 401
+
         session.clear()
-        _get_csrf_token()
-        flash("Nome ou senha inválidos.", "danger")
-        return render_template("login.html"), 401
+        session["access_token"] = access_token
+        session["refresh_token"] = refresh_token
+        session["usuario_id"] = user_id
+        session.permanent = True
 
-    payload = r.json() or {}
-    access_token = payload.get("access_token")
-    refresh_token = payload.get("refresh_token")
-    user = payload.get("user") or {}
-    user_id = user.get("id")
+        # busca o nome no perfil (RLS permite apenas o próprio)
+        try:
+            sb = get_supabase_client(access_token)
+            p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
+            session["nome"] = (p.data or {}).get("nome") or nome
+        except Exception:
+            session["nome"] = nome
 
-    if not access_token or not user_id:
-        session.clear()
-        _get_csrf_token()
-        flash("Não foi possível autenticar. Verifique a configuração do Supabase Auth.", "danger")
-        return render_template("login.html"), 401
+        return redirect("/menu")
 
-    session.clear()
-    session["access_token"] = access_token
-    session["refresh_token"] = refresh_token
-    session["usuario_id"] = user_id
-    session.permanent = True
-    _get_csrf_token()
-
-    try:
-        sb = get_supabase_client(access_token)
-        p = sb.table("perfis").select("nome").eq("id", user_id).single().execute()
-        session["nome"] = (p.data or {}).get("nome") or nome
-    except Exception:
-        session["nome"] = nome
-
-    return redirect("/menu")
+    return render_template("login.html")
 
 
 
@@ -2091,143 +2071,6 @@ def cadastro():
     return render_template("cadastro.html")
 
 
-def _parse_supabase_dt(value):
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        dt = value
-    else:
-        raw = str(value).strip()
-        if raw.endswith("Z"):
-            raw = raw[:-1] + "+00:00"
-        try:
-            dt = datetime.fromisoformat(raw)
-        except ValueError:
-            return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt
-
-
-def _build_home_stats(usuario_id):
-    """Resumo da home com foco em ação e progresso."""
-    stats = {
-        "streak_days": 0,
-        "last7_sessions": 0,
-        "weekly_goal": 3,
-        "weekly_progress": 0,
-        "weekly_progress_pct": 0,
-        "next_workout_name": "Escolha um treino",
-        "today_workout_name": "Nenhum treino criado",
-        "today_groups": "Crie um treino para começar",
-        "today_exercises": 0,
-        "today_estimated_minutes": 0,
-        "today_workout_ready": False,
-    }
-
-    try:
-        treinos = (
-            supabase.table("treinos")
-            .select("id,nome,ordem")
-            .eq("usuario_id", usuario_id)
-            .order("ordem")
-            .execute().data
-        ) or []
-    except Exception:
-        treinos = []
-
-    if treinos:
-        stats["weekly_goal"] = max(3, min(len(treinos), 5))
-        stats["next_workout_name"] = (treinos[0].get("nome") or "Treino").strip() or "Treino"
-        stats["today_workout_name"] = stats["next_workout_name"]
-
-    try:
-        sessoes = (
-            supabase.table("treino_sessoes")
-            .select("treino_id,finalizado_em")
-            .eq("usuario_id", usuario_id)
-            .not_.is_("finalizado_em", "null")
-            .order("finalizado_em", desc=True)
-            .limit(365)
-            .execute().data
-        ) or []
-    except Exception:
-        sessoes = []
-
-    done_dates = []
-    for row in sessoes:
-        dt = _parse_supabase_dt(row.get("finalizado_em"))
-        if dt is None:
-            continue
-        done_dates.append(dt.astimezone(_SP_TZ).date())
-
-    today_sp = datetime.now(_SP_TZ).date()
-    unique_dates = sorted(set(done_dates), reverse=True)
-    cutoff = today_sp - timedelta(days=6)
-    stats["last7_sessions"] = sum(1 for d in done_dates if d >= cutoff)
-    stats["weekly_progress"] = min(stats["last7_sessions"], stats["weekly_goal"])
-    if stats["weekly_goal"] > 0:
-        stats["weekly_progress_pct"] = int(min(100, round((stats["weekly_progress"] / stats["weekly_goal"]) * 100)))
-
-    streak = 0
-    expected = today_sp if today_sp in unique_dates else today_sp - timedelta(days=1)
-    for d in unique_dates:
-        if d == expected:
-            streak += 1
-            expected -= timedelta(days=1)
-        elif d > expected:
-            continue
-        else:
-            break
-    stats["streak_days"] = streak
-
-    if treinos:
-        ordered_ids = [t.get("id") for t in treinos if t.get("id")]
-        ordered_names = {t.get("id"): (t.get("nome") or "Treino").strip() or "Treino" for t in treinos if t.get("id")}
-        last_treino_id = next((s.get("treino_id") for s in sessoes if s.get("treino_id") in ordered_names), None)
-        next_treino_id = ordered_ids[0] if ordered_ids else None
-        if last_treino_id in ordered_ids:
-            idx = ordered_ids.index(last_treino_id)
-            next_treino_id = ordered_ids[(idx + 1) % len(ordered_ids)]
-        if next_treino_id:
-            stats["next_workout_name"] = ordered_names.get(next_treino_id, stats["next_workout_name"])
-            stats["today_workout_name"] = stats["next_workout_name"]
-            try:
-                itens = (
-                    supabase.table("treinos_exercicios")
-                    .select("id,exercicios!fk_exercicio(nome,grupo)")
-                    .eq("treino_id", next_treino_id)
-                    .order("ordem")
-                    .execute().data
-                ) or []
-            except Exception:
-                itens = []
-
-            grupos = []
-            for item in itens:
-                ex = item.get("exercicios") or {}
-                if isinstance(ex, list):
-                    ex = ex[0] if ex else {}
-                grupo = (ex.get("grupo") or "").strip()
-                if grupo and grupo not in grupos:
-                    grupos.append(grupo)
-
-            total_exercicios = len(itens)
-            stats["today_exercises"] = total_exercicios
-            if total_exercicios:
-                stats["today_workout_ready"] = True
-                stats["today_estimated_minutes"] = max(20, total_exercicios * 6)
-                if grupos:
-                    stats["today_groups"] = " • ".join(grupos[:3])
-                    if len(grupos) > 3:
-                        stats["today_groups"] += " • +"
-                else:
-                    stats["today_groups"] = "Seu próximo treino está pronto"
-            else:
-                stats["today_groups"] = "Adicione exercícios para começar"
-
-    return stats
-
 
 @app.route('/menu')
 @login_required
@@ -2235,9 +2078,136 @@ def menu():
     # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
+
     usuario_id = session.get("usuario_id")
-    stats = _build_home_stats(usuario_id)
-    return render_template("menu.html", **stats)
+
+    featured_treino_name = "Meus treinos"
+    total_treinos = 0
+    last7_sessions = 0
+    last7_flags = [False] * 7
+    last_workout_name = ""
+    last_workout_sub = "Abra seu histórico"
+    checkin_weight_text = "Sem registro"
+    checkin_sub = "Faça seu 1º check-in"
+
+    def _parse_iso_dt(value):
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except Exception:
+            return None
+
+    def _fmt_br_date(value):
+        dt = _parse_iso_dt(value)
+        if dt:
+            return dt.strftime("%d/%m")
+        try:
+            return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d/%m")
+        except Exception:
+            return ""
+
+    try:
+        treinos = (
+            supabase.table("treinos")
+            .select("id,nome,created_at")
+            .eq("usuario_id", usuario_id)
+            .order("created_at")
+            .execute()
+            .data
+            or []
+        )
+        total_treinos = len(treinos)
+        if treinos:
+            featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
+
+        sessoes = (
+            supabase.table("treino_sessoes")
+            .select("id,treino_id,iniciado_em,finalizado_em")
+            .eq("usuario_id", usuario_id)
+            .order("iniciado_em", desc=True)
+            .limit(120)
+            .execute()
+            .data
+            or []
+        )
+
+        treino_ids = list({s.get("treino_id") for s in sessoes if s.get("treino_id")})
+        treinos_map = {}
+        if treino_ids:
+            treinos_rows = (
+                supabase.table("treinos")
+                .select("id,nome")
+                .in_("id", treino_ids)
+                .execute()
+                .data
+                or []
+            )
+            treinos_map = {t["id"]: t.get("nome") or "Treino" for t in treinos_rows if t.get("id")}
+
+        today = date.today()
+        recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+        active_days = set()
+        for s in sessoes:
+            raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
+            dt = _parse_iso_dt(raw_dt)
+            if not dt:
+                continue
+            active_days.add(dt.date())
+
+        last7_flags = [d in active_days for d in recent_days]
+        last7_sessions = sum(1 for flag in last7_flags if flag)
+
+        if sessoes:
+            last_session = sessoes[0]
+            last_workout_name = treinos_map.get(last_session.get("treino_id"), "Treino")
+            raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
+            dt_last = _parse_iso_dt(raw_last)
+            if dt_last:
+                diff = (today - dt_last.date()).days
+                if diff <= 0:
+                    last_workout_sub = "Treinado hoje"
+                elif diff == 1:
+                    last_workout_sub = "Treinado ontem"
+                else:
+                    last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
+
+        latest_checkin = (
+            supabase.table("checkins")
+            .select("data,peso")
+            .eq("usuario_id", usuario_id)
+            .order("data", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if latest_checkin:
+            ck = latest_checkin[0]
+            peso = ck.get("peso")
+            if peso is not None and str(peso).strip() != "":
+                try:
+                    checkin_weight_text = f"{float(peso):.1f} kg".replace('.', ',')
+                except Exception:
+                    checkin_weight_text = f"{peso} kg"
+                checkin_sub = f"Último em { _fmt_br_date(ck.get('data')) or 'data recente' }"
+            else:
+                checkin_weight_text = "Sem peso"
+                checkin_sub = f"Último em { _fmt_br_date(ck.get('data')) or 'data recente' }"
+    except Exception:
+        pass
+
+    return render_template(
+        "menu.html",
+        featured_treino_name=featured_treino_name,
+        total_treinos=total_treinos,
+        last7_sessions=last7_sessions,
+        last7_flags=last7_flags,
+        last_workout_name=last_workout_name,
+        last_workout_sub=last_workout_sub,
+        checkin_weight_text=checkin_weight_text,
+        checkin_sub=checkin_sub,
+    )
 
 
 @app.get('/exercicios')
@@ -4095,21 +4065,46 @@ def vincular_exercicio():
 @app.route('/exercicios/<grupo>')
 @login_required
 def exercicios_por_grupo(grupo):
+    usuario_id = session.get("usuario_id")
+    # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
     try:
-        exs = (supabase.table("exercicios")
-               .select("*")
-               .eq("grupo", grupo)
-               .eq("is_global", True)
-               .order("nome")
-               .execute()
-               .data) or []
+        # supabase-py antigo pode não ter .or_(); fazemos duas consultas e unimos
+        exs = []
+        seen = set()
+
+        # Globais
+        r1 = (supabase.table("exercicios")
+              .select("*")
+              .eq("grupo", grupo)
+              .eq("is_global", True)
+              .execute())
+        for e in (r1.data or []):
+            eid = e.get("id")
+            if eid is None or eid not in seen:
+                exs.append(e)
+                if eid is not None:
+                    seen.add(eid)
+
+        # Do usuário
+        if usuario_id:
+            r2 = (supabase.table("exercicios")
+                  .select("*")
+                  .eq("grupo", grupo)
+                  .eq("owner_id", usuario_id)
+                  .execute())
+            for e in (r2.data or []):
+                eid = e.get("id")
+                if eid is None or eid not in seen:
+                    exs.append(e)
+                    if eid is not None:
+                        seen.add(eid)
     except Exception:
+        # Caso o banco ainda não tenha as colunas is_global/owner_id
         exs = (supabase.table("exercicios")
             .select("*")
             .eq("grupo", grupo)
-            .order("nome")
             .execute()
-            .data) or []
+            .data)
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
@@ -5810,7 +5805,7 @@ def notificacoes_aplicar_progressao():
 @app.route("/admin/exercicios", methods=["GET"])
 @admin_required
 def admin_exercicios():
-    """Lista exercícios pendentes criados por usuários para o admin aprovar, editar ou remover."""
+    """Lista exercícios sem GIF (criadas por usuários) para o admin completar."""
     debug = {
         "service_role_ok": False,
         "pending_count": None,
@@ -5839,18 +5834,21 @@ def admin_exercicios():
                            .limit(5000)
                            .execute())
             _rows = pending_res.data or []
-            debug["pending_count"] = len(_rows)
+            debug["pending_count"] = sum(1 for r in _rows if not (r.get("gif") or "").strip())
         except Exception:
             pass
 
-        # Lista pendentes (não aprovados)
+        # Lista pendentes
         res = (admin_sb.table("exercicios")
                .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
                .neq("is_global", True)
                .order("criado_em", desc=True)
                .limit(2000)
                .execute())
-        exercicios = (res.data or [])[:500]
+        # supabase-py antigo não tem .or_(); filtramos pendentes no Python
+        _all_rows = res.data or []
+        exercicios = [e for e in _all_rows if not (e.get("gif") or "").strip()]
+        exercicios = exercicios[:500]
 
     except Exception as e:
         debug["error"] = str(e)
@@ -5898,8 +5896,7 @@ def admin_exercicios():
 @app.route("/admin/exercicio/<exercicio_id>/gif", methods=["POST"])
 @admin_required
 def admin_set_exercicio_gif(exercicio_id):
-    """Define/atualiza os dados do exercício pendente sem liberá-lo ainda."""
-    nome_value = (request.form.get("nome") or "").strip()
+    """Define/atualiza o GIF (URL ou nome do arquivo) de um exercício."""
     gif_value = (request.form.get("gif") or "").strip()
     grupo_value = (request.form.get("grupo") or "").strip()
     instrucoes_value = (request.form.get("instrucoes") or "").strip()
@@ -5911,9 +5908,6 @@ def admin_set_exercicio_gif(exercicio_id):
         # Permite limpar (ficar sem mídia)
         payload["gif"] = None
 
-    if nome_value:
-        payload["nome"] = nome_value
-
     if grupo_value:
         payload["grupo"] = grupo_value
 
@@ -5924,80 +5918,9 @@ def admin_set_exercicio_gif(exercicio_id):
     try:
         admin_sb = get_supabase_client(use_service_role=True)
         admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
-        _EX_CACHE["by_id"].pop(exercicio_id, None)
-        _GRUPOS_CACHE["data"] = None
         flash("Exercício atualizado!", "success")
     except Exception as e:
         flash(f"Erro ao atualizar exercício: {e}", "danger")
-
-    return redirect(url_for("admin_exercicios"))
-
-
-
-@app.route("/admin/exercicio/<exercicio_id>/aprovar", methods=["POST"])
-@admin_required
-def admin_aprovar_exercicio(exercicio_id):
-    """Aprova exercício pendente para aparecer no catálogo oficial."""
-    payload = {"is_global": True}
-    nome_value = (request.form.get("nome") or "").strip()
-    gif_value = (request.form.get("gif") or "").strip()
-    grupo_value = (request.form.get("grupo") or "").strip()
-    instrucoes_value = (request.form.get("instrucoes") or "").strip()
-
-    if nome_value:
-        payload["nome"] = nome_value
-    if gif_value:
-        payload["gif"] = gif_value
-    if grupo_value:
-        payload["grupo"] = grupo_value
-    if "instrucoes" in request.form:
-        payload["instrucoes"] = instrucoes_value or None
-
-    try:
-        admin_sb = get_supabase_client(use_service_role=True)
-        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
-        _EX_CACHE["by_id"].pop(exercicio_id, None)
-        _GRUPOS_CACHE["data"] = None
-        flash("Exercício aprovado e liberado nas listas!", "success")
-    except Exception as e:
-        flash(f"Erro ao aprovar exercício: {e}", "danger")
-
-    return redirect(url_for("admin_exercicios"))
-
-
-@app.route("/admin/exercicio/<exercicio_id>/excluir", methods=["POST"])
-@admin_required
-def admin_delete_exercicio(exercicio_id):
-    """Exclui exercício pendente criado por usuário."""
-    try:
-        admin_sb = get_supabase_client(use_service_role=True)
-        row = (admin_sb.table("exercicios")
-               .select("id,is_global")
-               .eq("id", exercicio_id)
-               .limit(1)
-               .execute().data) or []
-        if not row:
-            flash("Exercício não encontrado.", "warning")
-            return redirect(url_for("admin_exercicios"))
-        if row[0].get("is_global") is True:
-            flash("Por segurança, essa tela exclui apenas exercícios pendentes.", "warning")
-            return redirect(url_for("admin_exercicios"))
-
-        try:
-            admin_sb.table("treinos_exercicios").delete().eq("exercicio_id", exercicio_id).execute()
-        except Exception:
-            pass
-        try:
-            admin_sb.table("treino_sessao_exercicios").delete().eq("exercicio_id", exercicio_id).execute()
-        except Exception:
-            pass
-
-        admin_sb.table("exercicios").delete().eq("id", exercicio_id).execute()
-        _EX_CACHE["by_id"].pop(exercicio_id, None)
-        _GRUPOS_CACHE["data"] = None
-        flash("Exercício pendente removido.", "success")
-    except Exception as e:
-        flash(f"Erro ao excluir exercício: {e}", "danger")
 
     return redirect(url_for("admin_exercicios"))
 
