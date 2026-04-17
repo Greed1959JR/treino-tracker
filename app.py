@@ -4937,6 +4937,132 @@ def _insert_exercicio_ai(nome: str, grupo: str | None, instrucoes: str | None, o
         except Exception:
             return None
 
+
+
+def _ai_parse_int(value):
+    if value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    s = str(value).strip()
+    if not s:
+        return None
+    m = re.search(r"\d+", s)
+    if not m:
+        return None
+    try:
+        return int(m.group(0))
+    except Exception:
+        return None
+
+
+def _ai_normalize_reps(value, *, warmup=False):
+    if value in (None, '', 'nao_sei', 'não sei'):
+        return '12-20' if warmup else '8-12'
+    s = str(value).strip()
+    m = re.search(r'(\d{1,2})\s*[-a–]\s*(\d{1,2})', s)
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        lo, hi = sorted((a, b))
+        lo = max(1, min(lo, 25))
+        hi = max(lo, min(hi, 30))
+        return f'{lo}-{hi}'
+    n = _ai_parse_int(s)
+    if n is None:
+        return '12-20' if warmup else '8-12'
+    n = max(1, min(n, 25))
+    return str(n)
+
+
+def _ai_likely_warmup(nome: str, observacao: str = '') -> bool:
+    t = _normalize_exercise_name(f'{nome or ""} {observacao or ""}')
+    return any(k in t for k in ('aquec', 'ativac', 'mobilidade', 'warm up', 'warmup', 'pre ativ'))
+
+
+def _ai_validate_workout_preview(preview: dict, perfil: dict | None = None) -> dict:
+    if not isinstance(preview, dict) or preview.get('type') != 'workouts':
+        return preview
+
+    perfil = perfil or {}
+    nivel = _normalize_exercise_name(str(perfil.get('nivel') or ''))
+    beginner = 'iniciante' in nivel or 'beginner' in nivel
+    tempo = _ai_parse_int(perfil.get('tempo_min')) or 60
+
+    max_ex = 7 if tempo <= 45 else 8
+    if not beginner and tempo >= 60:
+        max_ex = 9
+
+    cleaned_workouts = []
+    discovered_new = []
+    seen_new = set()
+
+    for wi, workout in enumerate(preview.get('workouts') or [], start=1):
+        if not isinstance(workout, dict):
+            continue
+        nome = (workout.get('nome') or workout.get('nome_treino') or f'Treino {wi}').strip()
+        descricao = (workout.get('descricao') or '').strip() or None
+        cleaned_items = []
+        seen_items = set()
+        warmups = 0
+
+        for item in (workout.get('exercicios') or []):
+            if not isinstance(item, dict):
+                continue
+            ex_nome = (item.get('nome') or item.get('exercicio_nome') or '').strip()
+            if not ex_nome:
+                continue
+            nn = _normalize_exercise_name(ex_nome)
+            if not nn or nn in seen_items:
+                continue
+            seen_items.add(nn)
+
+            obs = str(item.get('observacao') or item.get('comentario') or '').strip()
+            warmup = _ai_likely_warmup(ex_nome, obs)
+            series = _ai_parse_int(item.get('series'))
+            if warmup:
+                warmups += 1
+                if warmups > 2:
+                    continue
+                if series is None:
+                    series = 2
+                series = max(1, min(series, 4))
+            else:
+                if series is None:
+                    series = 3 if beginner else 4
+                series = max(2, min(series, 5))
+
+            reps = _ai_normalize_reps(item.get('reps') or item.get('repeticoes'), warmup=warmup)
+            if warmup and series >= 4 and 'ajustado' not in obs.lower():
+                obs = (obs + ' | Aquecimento enxuto para não exagerar o volume').strip(' |')
+
+            cleaned_items.append({
+                'nome': ex_nome,
+                'series': series,
+                'reps': reps,
+                'observacao': obs,
+            })
+
+        cleaned_items = cleaned_items[:max_ex]
+        if cleaned_items:
+            cleaned_workouts.append({'nome': nome, 'descricao': descricao, 'exercicios': cleaned_items})
+
+    existing_new = preview.get('new_exercises') or []
+    if isinstance(existing_new, list):
+        for ex in existing_new:
+            if not isinstance(ex, dict):
+                continue
+            nome = (ex.get('nome') or '').strip()
+            if not nome:
+                continue
+            nn = _normalize_exercise_name(nome)
+            if nn and nn not in seen_new:
+                seen_new.add(nn)
+                discovered_new.append(ex)
+
+    preview['workouts'] = cleaned_workouts
+    preview['new_exercises'] = discovered_new
+    return preview
+
 @app.route("/ia_treinos", methods=["GET", "POST"])
 @login_required
 def ia_treinos():
@@ -5015,9 +5141,11 @@ def ia_treinos():
             allowed_exercises=allowed,
             quantidade=qtd,
         )
+        result = _ai_validate_workout_preview(result, perfil=perfil)
 
         # Guarda preview na sessão para salvar depois
         session["ia_workouts_preview"] = result
+        session["ia_perfil_preview"] = perfil
 
         # Se for chamada AJAX (fetch), devolve JSON para evitar reload.
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
@@ -5027,13 +5155,14 @@ def ia_treinos():
 
     # GET
     session.pop("ia_workouts_preview", None)
+    session.pop("ia_perfil_preview", None)
     return render_template("ia_treinos.html", preview=None)
 
 
 @app.route("/ia_treinos/salvar", methods=["POST"])
 @login_required
 def ia_treinos_salvar():
-    preview = session.get("ia_workouts_preview") or {}
+    preview = _ai_validate_workout_preview(session.get("ia_workouts_preview") or {}, perfil=session.get("ia_perfil_preview") or {})
     if preview.get("type") != "workouts":
         flash("Nenhum treino para salvar. Gere um treino primeiro.", "warning")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
@@ -5263,8 +5392,9 @@ def ia_treinos_salvar():
 
     _invalidate_treinos_cache(session.get("usuario_id"))
     session.pop("ia_workouts_preview", None)
+    session.pop("ia_perfil_preview", None)
 
-    flash(f"{saved_count} treino(s) criado(s) com a ajuda da IA!", "success")
+    flash(f"{saved_count} treino(s) criado(s) com a ajuda da IA! Exercícios novos ficaram pendentes para sua revisão no admin.", "success")
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
         return jsonify({"ok": True, "saved": saved_count, "redirect": url_for("ver_treinos")})
     return redirect(url_for("ver_treinos"))
