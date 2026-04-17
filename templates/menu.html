@@ -1,20 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Início · Treino Tracker{% endblock %}
-{% block body_class %} tt-home-clean{% endblock %}
+{% block body_class %} tt-home-fixed{% endblock %}
 
 {% block content %}
+{% set workout_name = featured_treino_name|default('Meus treinos', true) %}
+{% set week_count = last7_sessions|default(0)|int %}
+{% set last_days = last7_days|default([], true) %}
+{% set last_flags = last7_flags|default([false,false,false,false,false,false,false], true) %}
 <style>
   .tt-bottomnav { display: none !important; }
-  body.tt-home-clean .tt-content.container {
+  body.tt-home-fixed .tt-content.container {
     max-width: 100%;
     padding-inline: 0;
     margin-top: 0 !important;
     padding-top: 0 !important;
   }
-  body.tt-home-clean .tt-topbar { box-shadow: none; }
+  body.tt-home-fixed .tt-topbar { box-shadow: none; }
 
   .home-wrap {
-    padding: 8px 16px 24px;
+    padding: 0 16px 24px;
     display: grid;
     gap: 12px;
   }
@@ -27,10 +31,25 @@
   }
 
   .hero {
-    padding: 18px;
+    margin-top: 0;
+    padding: 10px 18px 18px;
     background:
       radial-gradient(56% 48% at 90% 0%, rgba(136, 78, 255, .14), transparent 60%),
       linear-gradient(180deg, rgba(83, 39, 155, .42), rgba(25, 12, 48, .94));
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.07);
+    color: rgba(255,255,255,.86);
+    font-size: .82rem;
+    font-weight: 800;
   }
 
   .hero h1 {
@@ -39,7 +58,7 @@
     font-size: clamp(2rem, 7vw, 2.6rem);
     line-height: .96;
     letter-spacing: -.045em;
-    font-weight: 900;
+    font-weight: 800;
   }
   .hero h1 span { color: #cf9dff; }
   .hero p {
@@ -113,11 +132,11 @@
     justify-content: center;
     border-radius: 18px;
     background: linear-gradient(135deg, #945cff, #cb79ff);
-    color: rgba(255,255,255,.98);
+    color: #f7ecff;
     font-weight: 900;
     font-size: 1rem;
     letter-spacing: -.02em;
-    text-shadow: 0 1px 10px rgba(25,10,60,.28);
+    text-shadow: 0 1px 8px rgba(25,10,60,.22);
   }
   .btn-secondary-home {
     min-width: 56px;
@@ -214,8 +233,9 @@
     gap: 2px;
     color: rgba(255,255,255,.34);
     font-size: .38rem;
-    font-weight: 800;
+    font-weight: 900;
     text-align: center;
+    letter-spacing: .03em;
   }
   .dots {
     display: grid;
@@ -268,9 +288,14 @@
     letter-spacing: 0;
     margin-top: 4px;
   }
-  .square-card.history-card .square-main { font-size: .86rem; line-height: 1.02; }
-  .square-card.checkin-card .square-main { font-size: .92rem; }
 
+  .square-card.history-card .square-main {
+    font-size: .86rem;
+    line-height: 1.02;
+  }
+  .square-card.checkin-card .square-main {
+    font-size: .92rem;
+  }
   .section-title {
     margin: 2px 2px 0;
     color: rgba(255,255,255,.40);
@@ -326,7 +351,7 @@
   .logout-link strong { color: #fff; font-size: .95rem; }
   .logout-link span { color: rgba(255,255,255,.56); font-size: .83rem; }
 
-  @media (max-width: 390px) {
+@media (max-width: 390px) {
     .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
     .main-title { font-size: 1.7rem; }
