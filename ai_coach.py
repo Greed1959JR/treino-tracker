@@ -5,7 +5,7 @@ import requests
 import time
 import logging
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 
 def ai_extract_count_from_text(text: str) -> Optional[int]:
@@ -100,193 +100,6 @@ def _safe_json_parse(text: str) -> Dict[str, Any]:
     return {"type": "non_workout", "message": "Não consegui interpretar a resposta. Tente novamente com um pedido de treino."}
 
 
-
-
-def _normalize_text(s: str) -> str:
-    s = (s or '').strip().lower()
-    if not s:
-        return ''
-    s = unicodedata.normalize('NFKD', s)
-    s = ''.join(ch for ch in s if not unicodedata.combining(ch))
-    s = re.sub(r'[^a-z0-9]+', ' ', s)
-    return re.sub(r'\s+', ' ', s).strip()
-
-
-def _parse_int(value: Any) -> Optional[int]:
-    if value is None:
-        return None
-    if isinstance(value, int):
-        return value
-    s = str(value).strip()
-    if not s:
-        return None
-    m = re.search(r'\d+', s)
-    if not m:
-        return None
-    try:
-        return int(m.group(0))
-    except Exception:
-        return None
-
-
-def _parse_rep_range(value: Any) -> Tuple[Optional[int], Optional[int], Optional[str]]:
-    if value is None:
-        return None, None, None
-    s = str(value).strip()
-    if not s:
-        return None, None, None
-    m = re.search(r'(\d{1,2})\s*[-a–]\s*(\d{1,2})', s)
-    if m:
-        a, b = int(m.group(1)), int(m.group(2))
-        lo, hi = sorted((a, b))
-        return lo, hi, f'{lo}-{hi}'
-    n = _parse_int(s)
-    if n is None:
-        return None, None, None
-    return n, n, str(n)
-
-
-def _infer_profile_rules(perfil: Dict[str, Any]) -> Dict[str, Any]:
-    nivel = _normalize_text(str((perfil or {}).get('nivel') or ''))
-    objetivo = _normalize_text(str((perfil or {}).get('objetivo') or ''))
-    dias = _parse_int((perfil or {}).get('dias_semana')) or 1
-    tempo = _parse_int((perfil or {}).get('tempo_min')) or 60
-
-    beginner = any(x in nivel for x in ('iniciante', 'beginner'))
-    advanced = any(x in nivel for x in ('avancado', 'advanced'))
-
-    if beginner:
-        max_ex = 7 if tempo <= 45 else 8
-        max_series = 4
-        min_series = 2
-    elif advanced:
-        max_ex = 9 if tempo >= 50 else 8
-        max_series = 5
-        min_series = 3
-    else:
-        max_ex = 8 if tempo <= 45 else 9
-        max_series = 5
-        min_series = 2
-
-    allow_warmup = True
-    if 'emagrec' in objetivo or 'condicion' in objetivo:
-        max_ex = min(max_ex, 8)
-
-    return {
-        'dias': max(1, min(dias, 7)),
-        'tempo': max(20, min(tempo, 180)),
-        'beginner': beginner,
-        'advanced': advanced,
-        'max_exercises': max(4, max_ex),
-        'min_exercises': 4 if tempo < 35 else 5,
-        'min_series': min_series,
-        'max_series': max_series,
-        'allow_warmup': allow_warmup,
-    }
-
-
-def _looks_like_warmup(name: str, obs: str) -> bool:
-    t = _normalize_text(f'{name} {obs}')
-    warm_terms = ('aquec', 'ativac', 'mobilidade', 'warm up', 'warmup', 'pre ativ')
-    return any(term in t for term in warm_terms)
-
-
-def _clean_exercise_item(ex: Dict[str, Any], rules: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    ex_nome = (ex.get('nome') or ex.get('exercicio_nome') or '').strip()
-    if not ex_nome:
-        return None
-    observacao = str(ex.get('observacao') or ex.get('comentario') or '').strip()
-
-    series_raw = ex.get('series')
-    series = _parse_int(series_raw)
-    reps_lo, reps_hi, reps_norm = _parse_rep_range(ex.get('reps') or ex.get('repeticoes'))
-
-    is_warmup = _looks_like_warmup(ex_nome, observacao)
-
-    if series is None:
-        series = 2 if is_warmup else (3 if rules.get('beginner') else 4)
-    if is_warmup:
-        series = max(1, min(series, 4))
-        if reps_norm is None:
-            reps_norm = '12-20'
-    else:
-        series = max(rules['min_series'], min(series, rules['max_series']))
-        if reps_norm is None:
-            reps_norm = '8-12' if not rules.get('advanced') else '6-12'
-
-    # trava volume absurdo de aquecimento, ex.: 10 series de extensora sem contexto
-    if is_warmup and series > 4:
-        series = 4
-        observacao = (observacao + ' | Aquecimento ajustado automaticamente').strip(' |')
-
-    # reps extremas viram faixa segura
-    if reps_lo is not None and reps_hi is not None:
-        if reps_hi > 30 or reps_lo <= 0:
-            reps_norm = '8-12' if not is_warmup else '12-20'
-        elif reps_lo == reps_hi:
-            reps_norm = str(max(1, min(reps_lo, 25)))
-        else:
-            lo = max(1, min(reps_lo, 25))
-            hi = max(lo, min(reps_hi, 30))
-            reps_norm = f'{lo}-{hi}'
-
-    return {
-        'nome': ex_nome,
-        'series': series,
-        'reps': reps_norm,
-        'observacao': observacao,
-        '_is_warmup': is_warmup,
-    }
-
-
-def _post_process_workouts(workouts: List[Dict[str, Any]], perfil: Dict[str, Any], allowed_exercises: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    rules = _infer_profile_rules(perfil or {})
-    allowed_norm = {_normalize_text(str(e.get('nome') or '')): str(e.get('nome') or '').strip() for e in (allowed_exercises or []) if e.get('nome')}
-    cleaned_workouts: List[Dict[str, Any]] = []
-
-    for i, w in enumerate(workouts, start=1):
-        if not isinstance(w, dict):
-            continue
-        nome = (w.get('nome') or w.get('nome_treino') or f'Treino {i}').strip()
-        desc = (w.get('descricao') or '').strip() or None
-        raw_items = w.get('exercicios') or []
-        if not isinstance(raw_items, list):
-            raw_items = []
-
-        seen = set()
-        warmups, mains = [], []
-        for ex in raw_items:
-            if not isinstance(ex, dict):
-                continue
-            item = _clean_exercise_item(ex, rules)
-            if not item:
-                continue
-            nn = _normalize_text(item['nome'])
-            if nn in allowed_norm:
-                item['nome'] = allowed_norm[nn]
-                nn = _normalize_text(item['nome'])
-            if nn in seen:
-                continue
-            seen.add(nn)
-            if item.pop('_is_warmup', False):
-                warmups.append(item)
-            else:
-                mains.append(item)
-
-        # limita aquecimento e total
-        if warmups:
-            warmups = warmups[:2]
-        items = warmups + mains
-        items = items[:rules['max_exercises']]
-        if len(items) < rules['min_exercises'] and mains:
-            items = (warmups + mains)[:max(len(items), min(len(warmups + mains), rules['min_exercises']))]
-
-        if not items:
-            continue
-        cleaned_workouts.append({'nome': nome, 'descricao': desc, 'exercicios': items})
-
-    return cleaned_workouts
-
 def ai_generate_workouts(
     pedido: str,
     perfil: Dict[str, Any],
@@ -367,7 +180,31 @@ def ai_generate_workouts(
 
     # limita e assegura formato
     workouts = workouts[:quantidade]
-    cleaned = _post_process_workouts(workouts, perfil=perfil_clean, allowed_exercises=allowed_exercises)
+    cleaned = []
+    allowed_names = {str(e.get("nome")).strip().lower() for e in allowed_exercises if e.get("nome")}
+
+    for i, w in enumerate(workouts, start=1):
+        if not isinstance(w, dict):
+            continue
+        nome = (w.get("nome") or w.get("nome_treino") or f"Treino {i}").strip()
+        desc = (w.get("descricao") or "").strip() or None
+        exs = w.get("exercicios") or []
+        ex_clean = []
+        if isinstance(exs, list):
+            for ex in exs:
+                if not isinstance(ex, dict):
+                    continue
+                ex_nome = (ex.get("nome") or ex.get("exercicio_nome") or "").strip()
+                if not ex_nome:
+                    continue                # Se não estiver na lista existente, ainda podemos manter no treino,
+                # mas ele deve aparecer também em new_exercises (para ser criado sem GIF).
+                ex_clean.append({
+                    "nome": ex_nome,
+                    "series": ex.get("series"),
+                    "reps": ex.get("reps"),
+                    "observacao": ex.get("observacao") or ex.get("comentario") or "",
+                })
+        cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
 
     if not cleaned:
         return {"type": "non_workout", "message": "Não consegui montar um treino válido. Tente novamente com mais detalhes."}
