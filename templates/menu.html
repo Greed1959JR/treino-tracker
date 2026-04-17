@@ -132,10 +132,11 @@
     justify-content: center;
     border-radius: 18px;
     background: linear-gradient(135deg, #945cff, #cb79ff);
-    color: #fff;
+    color: rgba(255,255,255,.93);
     font-weight: 900;
     font-size: 1rem;
     letter-spacing: -.02em;
+    text-shadow: 0 1px 0 rgba(0,0,0,.12);
   }
   .btn-secondary-home {
     min-width: 56px;
@@ -154,14 +155,14 @@
   .square-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0,1fr));
-    gap: 10px;
-    align-items: start;
+    gap: 8px;
+    align-items: stretch;
   }
   .square-card {
-    min-height: 176px;
+    min-height: 170px;
     min-width: 0;
     overflow: hidden;
-    padding: 14px 12px;
+    padding: 12px 10px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -178,14 +179,14 @@
   .square-top { display: grid; gap: 8px; }
   .square-label {
     color: rgba(255,255,255,.54);
-    font-size: .64rem;
+    font-size: .60rem;
     text-transform: uppercase;
     letter-spacing: .14em;
     font-weight: 900;
   }
   .square-icon {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 14px;
     display: grid;
     place-items: center;
@@ -197,7 +198,7 @@
   .square-main {
     margin: 0;
     color: #fff;
-    font-size: 1rem;
+    font-size: .92rem;
     line-height: 1.02;
     font-weight: 850;
     letter-spacing: -.03em;
@@ -205,8 +206,8 @@
   .square-sub {
     margin-top: 4px;
     color: rgba(255,255,255,.60);
-    font-size: .74rem;
-    line-height: 1.14;
+    font-size: .70rem;
+    line-height: 1.12;
   }
   .square-foot {
     display: flex;
@@ -231,7 +232,7 @@
     grid-template-columns: repeat(7, 1fr);
     gap: 2px;
     color: rgba(255,255,255,.34);
-    font-size: .42rem;
+    font-size: .38rem;
     font-weight: 900;
     text-align: center;
     letter-spacing: .03em;
@@ -239,8 +240,8 @@
   .dots {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 3px;
-    margin-top: 6px;
+    gap: 2px;
+    margin-top: 5px;
   }
   .day-col {
     display: grid;
@@ -249,7 +250,7 @@
   }
   .dot {
     width: 100%;
-    max-width: 10px;
+    max-width: 8px;
     aspect-ratio: 1/1;
     border-radius: 999px;
     justify-self: center;
@@ -268,24 +269,32 @@
   }
   .day-num {
     color: rgba(255,255,255,.48);
-    font-size: .5rem;
+    font-size: .44rem;
     font-weight: 800;
     line-height: 1;
   }
   .calendar-count {
-    margin-top: 8px;
+    margin-top: 7px;
     color: #fff;
-    font-size: .98rem;
+    font-size: .92rem;
     font-weight: 900;
     letter-spacing: -.03em;
   }
   .calendar-count span {
     display: block;
     color: rgba(255,255,255,.58);
-    font-size: .76rem;
+    font-size: .68rem;
     font-weight: 600;
     letter-spacing: 0;
     margin-top: 4px;
+  }
+
+  .square-card.history-card .square-main {
+    font-size: .86rem;
+    line-height: 1.02;
+  }
+  .square-card.checkin-card .square-main {
+    font-size: .92rem;
   }
   .section-title {
     margin: 2px 2px 0;
@@ -342,16 +351,22 @@
   .logout-link strong { color: #fff; font-size: .95rem; }
   .logout-link span { color: rgba(255,255,255,.56); font-size: .83rem; }
 
-  @media (max-width: 390px) {
+@media (max-width: 390px) {
     .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
     .main-title { font-size: 1.7rem; }
-    .square-card { min-height: 160px; padding: 12px 10px; }
-    .square-label { font-size: .58rem; }
-    .square-main { font-size: .94rem; }
-    .square-sub { font-size: .70rem; }
-    .days { font-size: .38rem; }
-    .day-num { font-size: .46rem; }
+    .square-grid { gap: 7px; }
+    .square-card { min-height: 154px; padding: 11px 9px; }
+    .square-label { font-size: .54rem; }
+    .square-main { font-size: .82rem; }
+    .square-card.history-card .square-main { font-size: .78rem; }
+    .square-card.checkin-card .square-main { font-size: .84rem; }
+    .square-sub { font-size: .66rem; }
+    .days { font-size: .34rem; }
+    .day-num { font-size: .40rem; }
+    .square-icon { width: 34px; height: 34px; border-radius: 12px; }
+    .mini-arrow { width: 28px; height: 28px; }
+    .calendar-count { font-size: .84rem; }
   }
 </style>
 
@@ -399,7 +414,7 @@
       <div class="square-foot"><span></span></div>
     </div>
 
-    <a class="glass-card square-card square-link" href="{{ url_for('checkins') }}">
+    <a class="glass-card square-card square-link checkin-card" href="{{ url_for('checkins') }}">
       <div class="square-top">
         <div class="square-label">Check-in</div>
         <div class="square-icon">📏</div>
@@ -409,7 +424,7 @@
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
 
-    <a class="glass-card square-card square-link" href="{{ url_for('historico') }}">
+    <a class="glass-card square-card square-link history-card" href="{{ url_for('historico') }}">
       <div class="square-top">
         <div class="square-label">Histórico</div>
         <div class="square-icon">🗓️</div>
