@@ -155,23 +155,30 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0,1fr));
     gap: 10px;
+    align-items: start;
   }
   .square-card {
     min-height: 176px;
+    min-width: 0;
+    overflow: hidden;
     padding: 14px 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     border-radius: 22px;
     background:
-      radial-gradient(75% 70% at 100% 0%, rgba(143, 78, 255, .06), transparent 62%),
+      radial-gradient(75% 70% at 100% 0%, rgba(143, 78, 255, .04), transparent 62%),
       linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,.012));
     color: inherit;
+  }
+  .calendar-card {
+    cursor: default;
+    text-decoration: none;
   }
   .square-top { display: grid; gap: 8px; }
   .square-label {
     color: rgba(255,255,255,.54);
-    font-size: .72rem;
+    font-size: .64rem;
     text-transform: uppercase;
     letter-spacing: .14em;
     font-weight: 900;
@@ -190,7 +197,7 @@
   .square-main {
     margin: 0;
     color: #fff;
-    font-size: 1.12rem;
+    font-size: 1rem;
     line-height: 1.02;
     font-weight: 850;
     letter-spacing: -.03em;
@@ -198,7 +205,7 @@
   .square-sub {
     margin-top: 4px;
     color: rgba(255,255,255,.60);
-    font-size: .82rem;
+    font-size: .74rem;
     line-height: 1.14;
   }
   .square-foot {
@@ -222,9 +229,9 @@
   .days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
+    gap: 2px;
     color: rgba(255,255,255,.34);
-    font-size: .49rem;
+    font-size: .42rem;
     font-weight: 900;
     text-align: center;
     letter-spacing: .03em;
@@ -232,7 +239,7 @@
   .dots {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
+    gap: 3px;
     margin-top: 6px;
   }
   .day-col {
@@ -242,7 +249,7 @@
   }
   .dot {
     width: 100%;
-    max-width: 12px;
+    max-width: 10px;
     aspect-ratio: 1/1;
     border-radius: 999px;
     justify-self: center;
@@ -261,14 +268,14 @@
   }
   .day-num {
     color: rgba(255,255,255,.48);
-    font-size: .56rem;
+    font-size: .5rem;
     font-weight: 800;
     line-height: 1;
   }
   .calendar-count {
     margin-top: 8px;
     color: #fff;
-    font-size: 1.05rem;
+    font-size: .98rem;
     font-weight: 900;
     letter-spacing: -.03em;
   }
@@ -339,9 +346,12 @@
     .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
     .main-title { font-size: 1.7rem; }
-    .square-card { min-height: 164px; padding: 13px 11px; }
-    .square-main { font-size: 1rem; }
-    .square-sub { font-size: .75rem; }
+    .square-card { min-height: 160px; padding: 12px 10px; }
+    .square-label { font-size: .58rem; }
+    .square-main { font-size: .94rem; }
+    .square-sub { font-size: .70rem; }
+    .days { font-size: .38rem; }
+    .day-num { font-size: .46rem; }
   }
 </style>
 
@@ -368,7 +378,7 @@
   </section>
 
   <div class="square-grid">
-    <a class="glass-card square-card square-link" href="{{ url_for('historico') }}">
+    <div class="glass-card square-card calendar-card">
       <div class="square-top">
         <div class="square-label">Últimos 7 dias</div>
         <div class="days">
@@ -384,10 +394,10 @@
             </div>
           {% endfor %}
         </div>
-        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>Últimos 7 dias reais</span></div>
+        <div class="calendar-count">{{ week_count }} ativo{{ '' if week_count == 1 else 's' }}<span>Visão da semana</span></div>
       </div>
-      <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
-    </a>
+      <div class="square-foot"><span></span></div>
+    </div>
 
     <a class="glass-card square-card square-link" href="{{ url_for('checkins') }}">
       <div class="square-top">
