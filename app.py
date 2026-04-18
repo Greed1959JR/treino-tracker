@@ -258,7 +258,7 @@ def login_required(f):
 # =========================
 
 def _is_admin() -> bool:
-    """Define quem é admin via ADMIN_USER_ID (uuid do user no Supabase Auth)."""
+    """Define quem é admin usando somente ADMIN_USER_ID."""
     admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
     uid = session.get("usuario_id")
     return bool(admin_user_id and uid and uid == admin_user_id)
@@ -1110,7 +1110,9 @@ def _num(v):
 
 @app.route("/")
 def home():
-    if "usuario_id" in session:   # ou o nome real da sua chave na session
+    if "usuario_id" in session:
+        if _is_admin():
+            return redirect(url_for("admin_exercicios"))
         return redirect(url_for("menu"))
     return redirect(url_for("login"))
 
@@ -1174,7 +1176,9 @@ def login():
         except Exception:
             session["nome"] = nome
 
-        return redirect("/menu")
+        if _is_admin():
+            return redirect(url_for("admin_exercicios"))
+        return redirect(url_for("menu"))
 
     return render_template("login.html")
 
@@ -1438,7 +1442,6 @@ def perfil():
         personal_by_id=personal_by_id,
         links_as_student=links_as_student,
         current_profile=getattr(g, "profile", None),
-        is_admin_user=_is_admin(),
     )
 
 @app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
@@ -2066,6 +2069,8 @@ def cadastro():
 @app.route('/menu')
 @login_required
 def menu():
+    if _is_admin():
+        return redirect(url_for("admin_exercicios"))
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
 
@@ -5726,6 +5731,13 @@ def notificacoes_aplicar_progressao():
 
     return jsonify({"ok": True})
 
+
+
+
+@app.route("/admin")
+@admin_required
+def admin_home():
+    return redirect(url_for("admin_exercicios"))
 
 # =========================
 # Admin: revisar GIFs de exercícios criados por usuários
