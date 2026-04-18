@@ -100,6 +100,69 @@ def _safe_json_parse(text: str) -> Dict[str, Any]:
     return {"type": "non_workout", "message": "Não consegui interpretar a resposta. Tente novamente com um pedido de treino."}
 
 
+
+def _parse_series_value(value: Any) -> Optional[int]:
+    if value in (None, "", False):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            return max(1, int(value))
+        except Exception:
+            return None
+    m = re.search(r"(\d{1,2})", str(value))
+    return int(m.group(1)) if m else None
+
+
+def _clamp_series(series: Any, is_warmup: bool = False) -> int:
+    n = _parse_series_value(series) or (2 if is_warmup else 3)
+    if is_warmup:
+        return max(1, min(n, 4))
+    return max(2, min(n, 6))
+
+
+def _looks_like_warmup(name: str, obs: str) -> bool:
+    txt = f"{name or ''} {obs or ''}".lower()
+    return any(k in txt for k in ["aquec", "ativ", "mobil", "warm", "prepar"])
+
+
+def _clean_reps(value: Any, is_warmup: bool = False) -> str:
+    s = str(value or "").strip()
+    if not s:
+        return "12-20" if is_warmup else "8-12"
+    if re.fullmatch(r"\d{1,2}", s):
+        n = max(1, min(int(s), 30))
+        return str(n)
+    m = re.fullmatch(r"(\d{1,2})\s*[-a]\s*(\d{1,2})", s.lower())
+    if m:
+        a, b = int(m.group(1)), int(m.group(2))
+        a, b = max(1, min(a, 30)), max(1, min(b, 30))
+        if a > b:
+            a, b = b, a
+        return f"{a}-{b}"
+    return "12-20" if is_warmup else "8-12"
+
+
+def _guess_group(name: str, known: dict[str, str]) -> Optional[str]:
+    if not name:
+        return None
+    low = name.lower()
+    if low in known and known[low]:
+        return known[low]
+    rules = [
+        (("supino", "crucifixo", "crossover", "peck", "fly"), "Peito"),
+        (("remada", "puxada", "pulldown", "barra fixa", "serrote"), "Costas"),
+        (("agach", "leg press", "extensora", "flexora", "stiff", "terra", "panturr", "afundo", "passada", "bulgar"), "Pernas"),
+        (("desenvolvimento", "elevacao lateral", "elevacao frontal", "arnold", "ombro"), "Ombros"),
+        (("rosca", "biceps"), "Bíceps"),
+        (("triceps", "paralela", "frances", "testa", "corda"), "Tríceps"),
+        (("prancha", "abdominal", "core", "infra", "supra"), "Core"),
+        (("glute", "glúte", "coice", "quadril"), "Glúteos"),
+    ]
+    for needles, group in rules:
+        if any(n in low for n in needles):
+            return group
+    return None
+
 def ai_generate_workouts(
     pedido: str,
     perfil: Dict[str, Any],
@@ -153,8 +216,11 @@ def ai_generate_workouts(
         f"MENSAGEM DO USUÁRIO:\n{pedido}\n\n"
         f"QUANTIDADE DE TREINOS A GERAR: {quantidade}\n\n"
         f"PERFIL (pode estar incompleto):\n{json.dumps(perfil_clean, ensure_ascii=False)}\n\n"
-        f"EXERCÍCIOS EXISTENTES (use exatamente os nomes quando escolher um existente):\n{allowed_text}\n\n"
-        "Gere treinos coerentes (divisão A/B/C... se quantidade > 1), equilibrados e progressivos.\n"
+        f"EXERCÍCIOS EXISTENTES (se escolher um existente, use exatamente este nome):\n{allowed_text}\n\n"
+        "Gere treinos coerentes, equilibrados e com lógica real de personal.\n"
+        "Se quantidade > 1, distribua bem a semana (A/B/C... ou divisão equivalente).\n"
+        "Você pode criar exercícios novos se isso deixar o treino melhor. Não fique preso ao catálogo existente.\n"
+        "Quando criar exercício novo, também inclua esse exercício em new_exercises.\n"
         "Use português do Brasil.\n"
     )
 
@@ -182,6 +248,7 @@ def ai_generate_workouts(
     workouts = workouts[:quantidade]
     cleaned = []
     allowed_names = {str(e.get("nome")).strip().lower() for e in allowed_exercises if e.get("nome")}
+    allowed_group_map = {str(e.get("nome")).strip().lower(): (e.get("grupo") or None) for e in allowed_exercises if e.get("nome")}
 
     for i, w in enumerate(workouts, start=1):
         if not isinstance(w, dict):
@@ -198,13 +265,33 @@ def ai_generate_workouts(
                 if not ex_nome:
                     continue                # Se não estiver na lista existente, ainda podemos manter no treino,
                 # mas ele deve aparecer também em new_exercises (para ser criado sem GIF).
+                observacao = (ex.get("observacao") or ex.get("comentario") or "").strip()
+                is_warmup = _looks_like_warmup(ex_nome, observacao)
                 ex_clean.append({
                     "nome": ex_nome,
-                    "series": ex.get("series"),
-                    "reps": ex.get("reps"),
-                    "observacao": ex.get("observacao") or ex.get("comentario") or "",
+                    "grupo": (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None,
+                    "series": _clamp_series(ex.get("series"), is_warmup=is_warmup),
+                    "reps": _clean_reps(ex.get("reps") or ex.get("repeticoes"), is_warmup=is_warmup),
+                    "observacao": observacao,
                 })
         cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
+
+    # Pós-processamento: remove duplicações óbvias dentro do mesmo treino e garante grupos mais úteis.
+    final_cleaned = []
+    for w in cleaned:
+        seen = set()
+        ex_final = []
+        for ex in (w.get("exercicios") or []):
+            key = _norm(ex.get("nome") or "")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            ex["grupo"] = ex.get("grupo") or _guess_group(ex.get("nome") or "", allowed_group_map)
+            ex_final.append(ex)
+        if ex_final:
+            w["exercicios"] = ex_final[:10]
+            final_cleaned.append(w)
+    cleaned = final_cleaned
 
     if not cleaned:
         return {"type": "non_workout", "message": "Não consegui montar um treino válido. Tente novamente com mais detalhes."}
@@ -224,6 +311,8 @@ def ai_generate_workouts(
         n2 = re.sub(r"\s+", " ", n2).strip()
         return n2
 
+    allowed_norm_names = {_norm(str(e.get("nome") or "")) for e in allowed_exercises if e.get("nome")}
+
     # 1) itens declarados em new_exercises (preferência)
     if isinstance(new_exs_in, list):
         for ex in new_exs_in:
@@ -233,7 +322,7 @@ def ai_generate_workouts(
             if not n:
                 continue
             key = _norm(n)
-            if not key or key in allowed_names:
+            if not key or key in allowed_norm_names:
                 continue
             grupo = (ex.get("grupo") or ex.get("muscle_group") or ex.get("grupo_muscular") or "").strip() or None
             instrucoes = (ex.get("instrucoes") or ex.get("instructions") or "").strip() or None
@@ -250,11 +339,18 @@ def ai_generate_workouts(
             if n.lower() in allowed_names:
                 continue
             key = _norm(n)
-            if not key or key in allowed_names or key in new_map:
+            if not key or key in allowed_norm_names or key in new_map:
                 continue
             # tenta inferir grupo se o modelo tiver passado no item do treino
             grupo = (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None
-            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": None, "aliases": []}
+            grupo = grupo or _guess_group(n, allowed_group_map)
+            base_aliases = []
+            parts = re.split(r"[()/-]", n)
+            for part in parts:
+                part = part.strip()
+                if part and part.lower() != n.lower() and len(part) >= 4:
+                    base_aliases.append(part)
+            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": None, "aliases": base_aliases[:4]}
 
     new_exercises = list(new_map.values())
 

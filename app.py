@@ -2071,154 +2071,13 @@ def cadastro():
     return render_template("cadastro.html")
 
 
-
-
 @app.route('/menu')
 @login_required
 def menu():
+    # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
-
-    usuario_id = session.get("usuario_id")
-
-    featured_treino_name = "Meus treinos"
-    total_treinos = 0
-    last7_sessions = 0
-    last7_flags = [False] * 7
-    last_workout_name = ""
-    last_workout_sub = "Abra seu histórico"
-    checkin_weight_text = "Sem registro"
-    checkin_sub = "Faça seu 1º check-in"
-
-    def _parse_iso_dt(value):
-        if not value:
-            return None
-        try:
-            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        except Exception:
-            return None
-
-    def _fmt_br_date(value):
-        dt = _parse_iso_dt(value)
-        if dt:
-            return dt.strftime("%d/%m")
-        try:
-            return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d/%m")
-        except Exception:
-            return ""
-
-    treinos = []
-    try:
-        treinos = (
-            supabase.table("treinos")
-            .select("id,nome")
-            .eq("usuario_id", usuario_id)
-            .order("created_at")
-            .execute()
-        ).data or []
-    except Exception:
-        treinos = []
-
-    total_treinos = len(treinos)
-    if treinos:
-        featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
-
-    sessoes = []
-    try:
-        sessoes = (
-            supabase.table("treino_sessoes")
-            .select("id,treino_id,iniciado_em,finalizado_em")
-            .eq("usuario_id", usuario_id)
-            .order("iniciado_em", desc=True)
-            .execute()
-        ).data or []
-    except Exception:
-        sessoes = []
-
-    treinos_map = {t.get("id"): (t.get("nome") or "Treino") for t in treinos if t.get("id")}
-    treino_ids = [s.get("treino_id") for s in sessoes if s.get("treino_id") and s.get("treino_id") not in treinos_map]
-    if treino_ids:
-        try:
-            extra_treinos = supabase.table("treinos").select("id,nome").in_("id", treino_ids).execute().data or []
-            for t in extra_treinos:
-                if t.get("id"):
-                    treinos_map[t["id"]] = t.get("nome") or "Treino"
-        except Exception:
-            pass
-
-    today = date.today()
-    recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
-    active_days = set()
-    for s in sessoes:
-        raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
-        dt = _parse_iso_dt(raw_dt)
-        if dt:
-            active_days.add(dt.date())
-
-    weekday_labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
-    last7_days = []
-    for d in recent_days:
-        last7_days.append({
-            "label": weekday_labels[d.weekday()],
-            "day": d.strftime("%d"),
-            "active": d in active_days,
-            "today": d == today,
-        })
-
-    last7_flags = [item["active"] for item in last7_days]
-    last7_sessions = sum(last7_flags)
-
-    if sessoes:
-        last_session = sessoes[0]
-        last_workout_name = treinos_map.get(last_session.get("treino_id"), "Ver histórico")
-        raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
-        dt_last = _parse_iso_dt(raw_last)
-        if dt_last:
-            diff = (today - dt_last.date()).days
-            if diff <= 0:
-                last_workout_sub = "Treinado hoje"
-            elif diff == 1:
-                last_workout_sub = "Treinado ontem"
-            else:
-                last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
-
-    try:
-        latest_checkin = (
-            supabase.table("checkins")
-            .select("data,peso")
-            .eq("usuario_id", usuario_id)
-            .order("data", desc=True)
-            .limit(1)
-            .execute()
-        ).data or []
-    except Exception:
-        latest_checkin = []
-
-    if latest_checkin:
-        ck = latest_checkin[0]
-        peso = ck.get("peso")
-        if peso is not None and str(peso).strip() != "":
-            try:
-                checkin_weight_text = f"{float(peso):.1f} kg".replace('.', ',')
-            except Exception:
-                checkin_weight_text = f"{peso} kg"
-            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
-        else:
-            checkin_weight_text = "Sem peso"
-            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
-
-    return render_template(
-        "menu.html",
-        featured_treino_name=featured_treino_name,
-        total_treinos=total_treinos,
-        last7_sessions=last7_sessions,
-        last7_flags=last7_flags,
-        last7_days=last7_days,
-        last_workout_name=last_workout_name,
-        last_workout_sub=last_workout_sub,
-        checkin_weight_text=checkin_weight_text,
-        checkin_sub=checkin_sub,
-    )
+    return render_template("menu.html")
 
 
 @app.get('/exercicios')
@@ -4937,132 +4796,6 @@ def _insert_exercicio_ai(nome: str, grupo: str | None, instrucoes: str | None, o
         except Exception:
             return None
 
-
-
-def _ai_parse_int(value):
-    if value is None:
-        return None
-    if isinstance(value, int):
-        return value
-    s = str(value).strip()
-    if not s:
-        return None
-    m = re.search(r"\d+", s)
-    if not m:
-        return None
-    try:
-        return int(m.group(0))
-    except Exception:
-        return None
-
-
-def _ai_normalize_reps(value, *, warmup=False):
-    if value in (None, '', 'nao_sei', 'não sei'):
-        return '12-20' if warmup else '8-12'
-    s = str(value).strip()
-    m = re.search(r'(\d{1,2})\s*[-a–]\s*(\d{1,2})', s)
-    if m:
-        a, b = int(m.group(1)), int(m.group(2))
-        lo, hi = sorted((a, b))
-        lo = max(1, min(lo, 25))
-        hi = max(lo, min(hi, 30))
-        return f'{lo}-{hi}'
-    n = _ai_parse_int(s)
-    if n is None:
-        return '12-20' if warmup else '8-12'
-    n = max(1, min(n, 25))
-    return str(n)
-
-
-def _ai_likely_warmup(nome: str, observacao: str = '') -> bool:
-    t = _normalize_exercise_name(f'{nome or ""} {observacao or ""}')
-    return any(k in t for k in ('aquec', 'ativac', 'mobilidade', 'warm up', 'warmup', 'pre ativ'))
-
-
-def _ai_validate_workout_preview(preview: dict, perfil: dict | None = None) -> dict:
-    if not isinstance(preview, dict) or preview.get('type') != 'workouts':
-        return preview
-
-    perfil = perfil or {}
-    nivel = _normalize_exercise_name(str(perfil.get('nivel') or ''))
-    beginner = 'iniciante' in nivel or 'beginner' in nivel
-    tempo = _ai_parse_int(perfil.get('tempo_min')) or 60
-
-    max_ex = 7 if tempo <= 45 else 8
-    if not beginner and tempo >= 60:
-        max_ex = 9
-
-    cleaned_workouts = []
-    discovered_new = []
-    seen_new = set()
-
-    for wi, workout in enumerate(preview.get('workouts') or [], start=1):
-        if not isinstance(workout, dict):
-            continue
-        nome = (workout.get('nome') or workout.get('nome_treino') or f'Treino {wi}').strip()
-        descricao = (workout.get('descricao') or '').strip() or None
-        cleaned_items = []
-        seen_items = set()
-        warmups = 0
-
-        for item in (workout.get('exercicios') or []):
-            if not isinstance(item, dict):
-                continue
-            ex_nome = (item.get('nome') or item.get('exercicio_nome') or '').strip()
-            if not ex_nome:
-                continue
-            nn = _normalize_exercise_name(ex_nome)
-            if not nn or nn in seen_items:
-                continue
-            seen_items.add(nn)
-
-            obs = str(item.get('observacao') or item.get('comentario') or '').strip()
-            warmup = _ai_likely_warmup(ex_nome, obs)
-            series = _ai_parse_int(item.get('series'))
-            if warmup:
-                warmups += 1
-                if warmups > 2:
-                    continue
-                if series is None:
-                    series = 2
-                series = max(1, min(series, 4))
-            else:
-                if series is None:
-                    series = 3 if beginner else 4
-                series = max(2, min(series, 5))
-
-            reps = _ai_normalize_reps(item.get('reps') or item.get('repeticoes'), warmup=warmup)
-            if warmup and series >= 4 and 'ajustado' not in obs.lower():
-                obs = (obs + ' | Aquecimento enxuto para não exagerar o volume').strip(' |')
-
-            cleaned_items.append({
-                'nome': ex_nome,
-                'series': series,
-                'reps': reps,
-                'observacao': obs,
-            })
-
-        cleaned_items = cleaned_items[:max_ex]
-        if cleaned_items:
-            cleaned_workouts.append({'nome': nome, 'descricao': descricao, 'exercicios': cleaned_items})
-
-    existing_new = preview.get('new_exercises') or []
-    if isinstance(existing_new, list):
-        for ex in existing_new:
-            if not isinstance(ex, dict):
-                continue
-            nome = (ex.get('nome') or '').strip()
-            if not nome:
-                continue
-            nn = _normalize_exercise_name(nome)
-            if nn and nn not in seen_new:
-                seen_new.add(nn)
-                discovered_new.append(ex)
-
-    preview['workouts'] = cleaned_workouts
-    preview['new_exercises'] = discovered_new
-    return preview
-
 @app.route("/ia_treinos", methods=["GET", "POST"])
 @login_required
 def ia_treinos():
@@ -5141,11 +4874,9 @@ def ia_treinos():
             allowed_exercises=allowed,
             quantidade=qtd,
         )
-        result = _ai_validate_workout_preview(result, perfil=perfil)
 
         # Guarda preview na sessão para salvar depois
         session["ia_workouts_preview"] = result
-        session["ia_perfil_preview"] = perfil
 
         # Se for chamada AJAX (fetch), devolve JSON para evitar reload.
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
@@ -5155,14 +4886,13 @@ def ia_treinos():
 
     # GET
     session.pop("ia_workouts_preview", None)
-    session.pop("ia_perfil_preview", None)
     return render_template("ia_treinos.html", preview=None)
 
 
 @app.route("/ia_treinos/salvar", methods=["POST"])
 @login_required
 def ia_treinos_salvar():
-    preview = _ai_validate_workout_preview(session.get("ia_workouts_preview") or {}, perfil=session.get("ia_perfil_preview") or {})
+    preview = session.get("ia_workouts_preview") or {}
     if preview.get("type") != "workouts":
         flash("Nenhum treino para salvar. Gere um treino primeiro.", "warning")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
@@ -5262,8 +4992,9 @@ def ia_treinos_salvar():
                 if best is None or score > best.get("score", 0.0):
                     best = {"id": c.get("id"), "score": score}
 
-            # threshold: 0.72 funciona bem pra nomes curtos em PT-BR; ajuste se quiser mais agressivo.
-            if best and best.get("id") and best.get("score", 0.0) >= 0.72:
+            # Para IA com mais liberdade: só reaproveitamos um exercício existente se a similaridade
+            # for MUITO alta. Isso evita colar variações novas em exercícios antigos.
+            if best and best.get("id") and best.get("score", 0.0) >= 0.90:
                 exid = best["id"]
                 norm_to_id[nn] = exid
                 alias_norm_to_id[nn] = exid
@@ -5335,7 +5066,7 @@ def ia_treinos_salvar():
                     if best is None or score > best.get("score", 0.0):
                         best = {"id": c.get("id"), "score": score}
 
-                if best and best.get("id") and best.get("score", 0.0) >= 0.72:
+                if best and best.get("id") and best.get("score", 0.0) >= 0.90:
                     ex_id = best["id"]
                     if nn:
                         alias_norm_to_id[nn] = ex_id
@@ -5392,9 +5123,8 @@ def ia_treinos_salvar():
 
     _invalidate_treinos_cache(session.get("usuario_id"))
     session.pop("ia_workouts_preview", None)
-    session.pop("ia_perfil_preview", None)
 
-    flash(f"{saved_count} treino(s) criado(s) com a ajuda da IA! Exercícios novos ficaram pendentes para sua revisão no admin.", "success")
+    flash(f"{saved_count} treino(s) criado(s) com a ajuda da IA!", "success")
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
         return jsonify({"ok": True, "saved": saved_count, "redirect": url_for("ver_treinos")})
     return redirect(url_for("ver_treinos"))
