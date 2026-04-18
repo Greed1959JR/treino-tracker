@@ -46,11 +46,33 @@
       </a>
 
       <nav class="tt-nav">
-        {% set role = (current_profile.active_role if current_profile else 'student') %}
-        {% if role == 'coach' %}
-          {% include 'menus/menu_coach.html' %}
+        {% if is_admin_user %}
+          <a class="tt-nav-item {{ 'active' if request.endpoint in ['admin_home','admin_exercicios'] else '' }}" href="{{ url_for('admin_exercicios') }}">
+            <span class="tt-ico" aria-hidden="true">
+              <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 3v2h6V7H9zm0 4v2h6v-2H9zm0 4v2h4v-2H9z"/></svg>
+            </span>
+            <span>Exercícios</span>
+          </a>
+          <div class="tt-nav-sep"></div>
+          <a class="tt-nav-item {{ 'active' if request.endpoint == 'perfil' else '' }}" href="{{ url_for('perfil') }}">
+            <span class="tt-ico" aria-hidden="true">
+              <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/></svg>
+            </span>
+            <span>Perfil</span>
+          </a>
+          <a class="tt-nav-item danger" href="{{ url_for('logout') }}">
+            <span class="tt-ico" aria-hidden="true">
+              <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5z"/><path d="M4 4h8V2H4a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8v-2H4V4z"/></svg>
+            </span>
+            <span>Sair</span>
+          </a>
         {% else %}
-          {% include 'menus/menu_student.html' %}
+          {% set role = (current_profile.active_role if current_profile else 'student') %}
+          {% if role == 'coach' %}
+            {% include 'menus/menu_coach.html' %}
+          {% else %}
+            {% include 'menus/menu_student.html' %}
+          {% endif %}
         {% endif %}
       </nav>
     </aside>
@@ -104,7 +126,16 @@
   {% if 'usuario_id' in session %}
     {% set role = (current_profile.active_role if current_profile else 'student') %}
     <nav class="tt-bottomnav" aria-label="Navegação inferior">
-      {% if role == 'coach' %}
+      {% if is_admin_user %}
+        <a class="tt-bottomnav-item" href="{{ url_for('admin_exercicios') }}" data-match="/admin/exercicios">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 3v2h6V7H9zm0 4v2h6v-2H9zm0 4v2h4v-2H9z"/></svg>
+          <span>Exercícios</span>
+        </a>
+        <a class="tt-bottomnav-item" href="{{ url_for('perfil') }}" data-match="/perfil">
+          <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+          <span>Perfil</span>
+        </a>
+      {% elif role == 'coach' %}
         <a class="tt-bottomnav-item" href="{{ url_for('coach_dashboard') }}" data-match="/coach">
           <svg class="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"/></svg>
           <span>Coach</span>

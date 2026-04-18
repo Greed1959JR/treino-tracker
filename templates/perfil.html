@@ -3,6 +3,84 @@
 {% block topbar_title %}Perfil{% endblock %}
 
 {% block content %}
+{% if is_admin_user %}
+<div class="tt-page">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="tt-h1">Perfil admin</h1>
+      <div class="tt-subtle">Área enxuta para cuidar da conta e revisar exercícios.</div>
+    </div>
+  </div>
+
+  <div class="tt-grid" style="grid-template-columns: 1fr; gap: 12px;">
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <div class="tt-subtle">Perfil</div>
+          <div class="tt-h1" style="font-size:16px;">{{ perfil.get('nome','') }}</div>
+        </div>
+        <span class="tt-pill">Admin</span>
+      </div>
+
+      <hr class="my-3">
+
+      <form method="POST" action="{{ url_for('perfil') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <input type="hidden" name="form_name" value="recovery_email">
+
+        <label for="email_recuperacao" class="form-label" style="font-weight:800;">Email de recuperação</label>
+        <input
+          type="email"
+          class="form-control"
+          id="email_recuperacao"
+          name="email_recuperacao"
+          value="{{ perfil.get('email_recuperacao','') }}"
+          placeholder="seuemail@exemplo.com"
+        >
+        <div class="form-text">Use um email que você realmente acessa — é ele que vai te salvar se esquecer a senha.</div>
+
+        <div class="d-flex gap-2 flex-wrap mt-3">
+          <button type="submit" class="tt-btn tt-btn-primary" data-vibrate="18">Salvar</button>
+          <a class="tt-btn tt-btn-ghost" href="{{ url_for('esqueci_senha') }}">Redefinir senha</a>
+        </div>
+      </form>
+
+      <hr class="my-3">
+
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-weight:900;">Aparência</div>
+          <div class="tt-subtle">Tema claro/escuro</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="darkModeToggle">
+          <label class="form-check-label" for="darkModeToggle" style="font-weight:800;">Modo escuro</label>
+        </div>
+      </div>
+
+      <script nonce="{{ csp_nonce }}">
+        (function () {
+          document.addEventListener("DOMContentLoaded", function () {
+            const el = document.getElementById("darkModeToggle");
+            if (window.syncThemeToggle) window.syncThemeToggle(el);
+          });
+        })();
+      </script>
+    </section>
+
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Gestão de exercícios</div>
+          <div class="tt-subtle">Acesse direto a fila de revisão para aprovar, editar GIF ou excluir exercícios.</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary w-100 mt-3">Abrir gestão de exercícios</a>
+    </section>
+  </div>
+</div>
+{% else %}
 <div class="tt-page">
   <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
     <div>
@@ -216,4 +294,5 @@
 
   </div>
 </div>
+{% endif %}
 {% endblock %}
