@@ -2071,13 +2071,154 @@ def cadastro():
     return render_template("cadastro.html")
 
 
+
+
 @app.route('/menu')
 @login_required
 def menu():
-    # Se o usuário estiver em modo Coach, redireciona para o painel de alunos
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
-    return render_template("menu.html")
+
+    usuario_id = session.get("usuario_id")
+
+    featured_treino_name = "Meus treinos"
+    total_treinos = 0
+    last7_sessions = 0
+    last7_flags = [False] * 7
+    last_workout_name = ""
+    last_workout_sub = "Abra seu histórico"
+    checkin_weight_text = "Sem registro"
+    checkin_sub = "Faça seu 1º check-in"
+
+    def _parse_iso_dt(value):
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except Exception:
+            return None
+
+    def _fmt_br_date(value):
+        dt = _parse_iso_dt(value)
+        if dt:
+            return dt.strftime("%d/%m")
+        try:
+            return datetime.strptime(str(value), "%Y-%m-%d").strftime("%d/%m")
+        except Exception:
+            return ""
+
+    treinos = []
+    try:
+        treinos = (
+            supabase.table("treinos")
+            .select("id,nome")
+            .eq("usuario_id", usuario_id)
+            .order("created_at")
+            .execute()
+        ).data or []
+    except Exception:
+        treinos = []
+
+    total_treinos = len(treinos)
+    if treinos:
+        featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
+
+    sessoes = []
+    try:
+        sessoes = (
+            supabase.table("treino_sessoes")
+            .select("id,treino_id,iniciado_em,finalizado_em")
+            .eq("usuario_id", usuario_id)
+            .order("iniciado_em", desc=True)
+            .execute()
+        ).data or []
+    except Exception:
+        sessoes = []
+
+    treinos_map = {t.get("id"): (t.get("nome") or "Treino") for t in treinos if t.get("id")}
+    treino_ids = [s.get("treino_id") for s in sessoes if s.get("treino_id") and s.get("treino_id") not in treinos_map]
+    if treino_ids:
+        try:
+            extra_treinos = supabase.table("treinos").select("id,nome").in_("id", treino_ids).execute().data or []
+            for t in extra_treinos:
+                if t.get("id"):
+                    treinos_map[t["id"]] = t.get("nome") or "Treino"
+        except Exception:
+            pass
+
+    today = date.today()
+    recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+    active_days = set()
+    for s in sessoes:
+        raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
+        dt = _parse_iso_dt(raw_dt)
+        if dt:
+            active_days.add(dt.date())
+
+    weekday_labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
+    last7_days = []
+    for d in recent_days:
+        last7_days.append({
+            "label": weekday_labels[d.weekday()],
+            "day": d.strftime("%d"),
+            "active": d in active_days,
+            "today": d == today,
+        })
+
+    last7_flags = [item["active"] for item in last7_days]
+    last7_sessions = sum(last7_flags)
+
+    if sessoes:
+        last_session = sessoes[0]
+        last_workout_name = treinos_map.get(last_session.get("treino_id"), "Ver histórico")
+        raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
+        dt_last = _parse_iso_dt(raw_last)
+        if dt_last:
+            diff = (today - dt_last.date()).days
+            if diff <= 0:
+                last_workout_sub = "Treinado hoje"
+            elif diff == 1:
+                last_workout_sub = "Treinado ontem"
+            else:
+                last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
+
+    try:
+        latest_checkin = (
+            supabase.table("checkins")
+            .select("data,peso")
+            .eq("usuario_id", usuario_id)
+            .order("data", desc=True)
+            .limit(1)
+            .execute()
+        ).data or []
+    except Exception:
+        latest_checkin = []
+
+    if latest_checkin:
+        ck = latest_checkin[0]
+        peso = ck.get("peso")
+        if peso is not None and str(peso).strip() != "":
+            try:
+                checkin_weight_text = f"{float(peso):.1f} kg".replace('.', ',')
+            except Exception:
+                checkin_weight_text = f"{peso} kg"
+            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
+        else:
+            checkin_weight_text = "Sem peso"
+            checkin_sub = f"Último em {_fmt_br_date(ck.get('data')) or 'data recente'}"
+
+    return render_template(
+        "menu.html",
+        featured_treino_name=featured_treino_name,
+        total_treinos=total_treinos,
+        last7_sessions=last7_sessions,
+        last7_flags=last7_flags,
+        last7_days=last7_days,
+        last_workout_name=last_workout_name,
+        last_workout_sub=last_workout_sub,
+        checkin_weight_text=checkin_weight_text,
+        checkin_sub=checkin_sub,
+    )
 
 
 @app.get('/exercicios')
@@ -4868,11 +5009,63 @@ def ia_treinos():
                 continue
             allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
+        # Histórico recente para a IA variar melhor e não repetir treino de forma burra
+        recent_workouts = []
+        try:
+            recent_treinos = (
+                supabase.table("treinos")
+                .select("id,nome")
+                .eq("usuario_id", session["usuario_id"])
+                .order("ordem", desc=True)
+                .limit(12)
+                .execute()
+                .data
+                or []
+            )
+            treino_ids = [t.get("id") for t in recent_treinos if t.get("id")]
+            ex_por_treino = {str(t.get("id")): [] for t in recent_treinos if t.get("id")}
+            if treino_ids:
+                itens = (
+                    supabase.table("treinos_exercicios")
+                    .select("treino_id,exercicio_id,ordem")
+                    .in_("treino_id", treino_ids)
+                    .order("ordem")
+                    .execute()
+                    .data
+                    or []
+                )
+                ex_ids = sorted({i.get("exercicio_id") for i in itens if i.get("exercicio_id")})
+                ex_name_map = {}
+                if ex_ids:
+                    ex_rows = (
+                        supabase.table("exercicios")
+                        .select("id,nome")
+                        .in_("id", ex_ids)
+                        .execute()
+                        .data
+                        or []
+                    )
+                    ex_name_map = {e.get("id"): e.get("nome") for e in ex_rows if e.get("id") and e.get("nome")}
+                for item in itens:
+                    tid = str(item.get("treino_id") or "")
+                    nm = ex_name_map.get(item.get("exercicio_id"))
+                    if tid and nm:
+                        ex_por_treino.setdefault(tid, []).append(nm)
+            for t in recent_treinos:
+                tid = str(t.get("id") or "")
+                recent_workouts.append({
+                    "nome": t.get("nome") or "",
+                    "exercicios": ex_por_treino.get(tid, [])[:15],
+                })
+        except Exception:
+            recent_workouts = []
+
         result = ai_generate_workouts(
             pedido=pedido,
             perfil=perfil,
             allowed_exercises=allowed,
             quantidade=qtd,
+            recent_workouts=recent_workouts,
         )
 
         # Guarda preview na sessão para salvar depois
@@ -4992,9 +5185,8 @@ def ia_treinos_salvar():
                 if best is None or score > best.get("score", 0.0):
                     best = {"id": c.get("id"), "score": score}
 
-            # Para IA com mais liberdade: só reaproveitamos um exercício existente se a similaridade
-            # for MUITO alta. Isso evita colar variações novas em exercícios antigos.
-            if best and best.get("id") and best.get("score", 0.0) >= 0.90:
+            # threshold: 0.72 funciona bem pra nomes curtos em PT-BR; ajuste se quiser mais agressivo.
+            if best and best.get("id") and best.get("score", 0.0) >= 0.72:
                 exid = best["id"]
                 norm_to_id[nn] = exid
                 alias_norm_to_id[nn] = exid
@@ -5066,7 +5258,7 @@ def ia_treinos_salvar():
                     if best is None or score > best.get("score", 0.0):
                         best = {"id": c.get("id"), "score": score}
 
-                if best and best.get("id") and best.get("score", 0.0) >= 0.90:
+                if best and best.get("id") and best.get("score", 0.0) >= 0.72:
                     ex_id = best["id"]
                     if nn:
                         alias_norm_to_id[nn] = ex_id
