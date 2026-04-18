@@ -129,15 +129,32 @@ def _clean_reps(v: Any) -> str:
     return s[:24]
 
 
-def _is_non_workout_request(pedido: str) -> bool:
+def _perfil_has_training_signal(perfil: Dict[str, Any]) -> bool:
+    if not isinstance(perfil, dict):
+        return False
+    signal_keys = [
+        "objetivo", "nivel", "dias_semana", "tempo_min", "local",
+        "equipamentos", "restricoes", "divisao", "foco",
+    ]
+    for key in signal_keys:
+        v = str(perfil.get(key) or "").strip().lower()
+        if v and v not in ("nao sei", "não sei"):
+            return True
+    return False
+
+
+def _is_non_workout_request(pedido: str, perfil: Optional[Dict[str, Any]] = None) -> bool:
     t = _norm(pedido)
-    if not t:
-        return True
     workout_tokens = [
         "treino", "treinar", "monta", "montar", "ficha", "hipertrofia",
-        "emagrecer", "musculacao", "academia", "series", "reps", "divisao",
+        "emagrecer", "musculacao", "musculação", "academia", "series", "séries",
+        "reps", "divisao", "divisão", "forca", "força", "condicionamento",
     ]
-    return not any(tok in t for tok in workout_tokens)
+    if t and any(tok in t for tok in workout_tokens):
+        return False
+    if _perfil_has_training_signal(perfil or {}):
+        return False
+    return True
 
 
 def _summarize_history(recent_workouts: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -276,7 +293,17 @@ def ai_generate_workouts(
     quantidade = max(1, min(int(quantidade or 1), 10))
     recent_workouts = recent_workouts or []
 
-    if _is_non_workout_request(pedido):
+    pedido = (pedido or "").strip()
+    if not pedido and isinstance(perfil, dict):
+        parts = []
+        for label, key in [("objetivo", "objetivo"), ("nível", "nivel"), ("dias/semana", "dias_semana"), ("tempo", "tempo_min"), ("local", "local"), ("foco", "foco"), ("equipamentos", "equipamentos"), ("restrições", "restricoes"), ("divisão", "divisao")]:
+            val = str(perfil.get(key) or "").strip()
+            if val and val.lower() not in ("nao sei", "não sei"):
+                parts.append(f"{label}: {val}")
+        if parts:
+            pedido = "Monte um treino com base nestes dados: " + "; ".join(parts)
+
+    if _is_non_workout_request(pedido, perfil):
         return {"type": "non_workout", "message": "Posso te ajudar a montar treinos. Me diga objetivo, dias por semana, nível e equipamentos."}
 
     allowed_lines = []
@@ -339,20 +366,6 @@ Sempre pense: se eu já usei muito isso recentemente, que alternativa boa posso 
     ]
     data = _safe_json_parse(_openai_chat(messages, model=model, temperature=0.85))
     result = _post_process_result(data, quantidade, allowed_exercises, recent_workouts)
-
-    if result.get("type") != "workouts":
-        retry_user = user + (
-            "\nRESPONDA NOVAMENTE AGORA. Quero SOMENTE JSON válido do tipo workouts. "
-            "Gere de 1 a {quantidade} treinos válidos, com pelo menos 4 exercícios por treino, "
-            "e use new_exercises quando criar variações novas úteis."
-        )
-        data_retry = _safe_json_parse(_openai_chat([
-            {"role": "system", "content": system},
-            {"role": "user", "content": retry_user},
-        ], model=model, temperature=0.95))
-        result_retry = _post_process_result(data_retry, quantidade, allowed_exercises, recent_workouts)
-        if result_retry.get("type") == "workouts":
-            result = result_retry
 
     if result.get("type") == "workouts" and result.pop("_needs_regen", False):
         regen_user = user + (

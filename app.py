@@ -5077,55 +5077,6 @@ def _save_ia_preview_to_db(preview):
         return {"ok": False, "error": str(e), "saved": 0}
 
 
-
-
-def _recent_workouts_for_ai(user_id: str, limit: int = 8) -> list[dict]:
-    """Resumo simples dos treinos recentes do usuário para dar contexto à IA."""
-    user_id = str(user_id or "").strip()
-    if not user_id:
-        return []
-    try:
-        treinos = (
-            supabase.table("treinos")
-            .select("id,nome,ordem")
-            .eq("usuario_id", user_id)
-            .order("ordem", desc=True)
-            .limit(int(limit or 8))
-            .execute()
-            .data
-            or []
-        )
-    except Exception:
-        return []
-
-    out = []
-    for t in treinos:
-        try:
-            rows = (
-                supabase.table("treinos_exercicios")
-                .select("ordem, exercicios(nome)")
-                .eq("treino_id", t.get("id"))
-                .order("ordem")
-                .execute()
-                .data
-                or []
-            )
-        except Exception:
-            rows = []
-        nomes = []
-        for r in rows:
-            ex = r.get("exercicios") if isinstance(r, dict) else None
-            if isinstance(ex, dict):
-                nome = (ex.get("nome") or "").strip()
-            elif isinstance(ex, list) and ex:
-                nome = str((ex[0] or {}).get("nome") or "").strip()
-            else:
-                nome = ""
-            if nome:
-                nomes.append(nome)
-        out.append({"nome": (t.get("nome") or "").strip(), "exercicios": nomes})
-    return out
-
 @app.route("/ia_treinos", methods=["GET", "POST"])
 @login_required
 def ia_treinos():
@@ -5198,35 +5149,40 @@ def ia_treinos():
                 continue
             allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
-        recent_workouts = _recent_workouts_for_ai(session.get("usuario_id"), limit=8)
+        if not pedido:
+            parts = []
+            for label, key in [("objetivo", "objetivo"), ("nível", "nivel"), ("dias/semana", "dias_semana"), ("tempo", "tempo_min"), ("local", "local"), ("foco", "foco"), ("equipamentos", "equipamentos"), ("restrições", "restricoes"), ("divisão", "divisao")]:
+                val = str(perfil.get(key) or "").strip()
+                if val and val.lower() not in ("nao sei", "não sei"):
+                    parts.append(f"{label}: {val}")
+            if parts:
+                pedido = "Monte um treino com base nestes dados: " + "; ".join(parts)
+
         result = ai_generate_workouts(
             pedido=pedido,
             perfil=perfil,
             allowed_exercises=allowed,
             quantidade=qtd,
-            recent_workouts=recent_workouts,
         )
 
         session["ia_workouts_preview"] = result
 
         is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json"
+        if is_ajax:
+            if isinstance(result, dict) and result.get("type") == "workouts" and (result.get("workouts") or []):
+                save_res = _save_ia_preview_to_db(result)
+                payload = dict(result)
+                payload.update(save_res)
+                return jsonify(payload), (200 if save_res.get("ok") else 500)
+            return jsonify(result)
+
         if isinstance(result, dict) and result.get("type") == "workouts" and (result.get("workouts") or []):
             save_res = _save_ia_preview_to_db(result)
-            payload = dict(result)
-            payload.update(save_res)
-            if is_ajax:
-                return jsonify(payload), (200 if save_res.get("ok") else 500)
             if save_res.get("ok"):
                 flash(f"{save_res.get('saved', 0)} treino(s) criado(s) com a ajuda da IA!", "success")
                 return redirect(save_res.get("redirect") or url_for("treinos"))
-            app.logger.warning("IA gerou treinos mas não salvou: %s", save_res)
-            flash(f"A IA gerou treinos, mas não consegui salvar. Motivo: {save_res.get('error') or 'desconhecido'}", "warning")
-            return render_template("ia_treinos.html", preview=result)
+            flash("A IA gerou a prévia, mas não consegui salvar os treinos.", "warning")
 
-        message = (result.get("message") if isinstance(result, dict) else None) or "Não consegui gerar treinos válidos agora."
-        if is_ajax:
-            return jsonify({"ok": False, **(result if isinstance(result, dict) else {"type": "non_workout"}), "message": message}), 422
-        flash(message, "warning")
         return render_template("ia_treinos.html", preview=result)
 
     # GET
