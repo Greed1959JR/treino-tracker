@@ -254,22 +254,15 @@
 
       const preview = await resp.json();
       closeOverlay(true);
+      if (preview && preview.ok && preview.saved) {
+        setStatus(statusEl, `Pronto! ${preview.saved} treino(s) criado(s).`, "ok");
+        if (preview.redirect) {
+          setTimeout(() => { window.location.href = preview.redirect; }, 550);
+          return;
+        }
+      }
       renderPreview(preview);
-
-      const hasWorkouts = preview && preview.type === "workouts" && Array.isArray(preview.workouts) && preview.workouts.length > 0;
-      if (!hasWorkouts) {
-        setStatus(statusEl, "Pronto! Confira a resposta abaixo.", "ok");
-        return;
-      }
-
-      setStatus(statusEl, "Prévia pronta. Salvando treinos…", "warn");
-      const autoSaveBtn = document.getElementById("btnSalvar");
-      const autoSaveStatus = document.getElementById("iaSaveStatus");
-      if (autoSaveBtn) {
-        await handleSave(autoSaveBtn, autoSaveStatus);
-      } else {
-        setStatus(statusEl, "Treinos gerados. Toque em salvar para concluir.", "ok");
-      }
+      setStatus(statusEl, "Pronto! Confira a prévia abaixo.", "ok");
     } catch (err) {
       console.error(err);
       closeOverlay(false);
