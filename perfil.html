@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Perfil · Treino Tracker{% endblock %}
+{% block topbar_title %}Perfil{% endblock %}
+
+{% block content %}
+<div class="tt-page">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="tt-h1">Sua conta</h1>
+      <div class="tt-subtle">Ajuste seu e-mail de recuperação, aparência e modo (Aluno/Personal).</div>
+    </div>
+  </div>
+
+  <div class="tt-grid" style="grid-template-columns: 1fr; gap: 12px;">
+
+    {# =====================
+       CARD: Perfil / Email / Aparência
+       ===================== #}
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <div class="tt-subtle">Perfil</div>
+          <div class="tt-h1" style="font-size:16px;">{{ perfil.get('nome','') }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+          <span class="tt-pill">{{ (perfil.get('active_role') or 'student')|replace('coach','Personal')|replace('student','Aluno') }}</span>
+          {% if is_admin_user %}
+            <span class="tt-pill" style="background:rgba(255,193,7,.16); color:#ffcf5a; border-color:rgba(255,193,7,.35);">Admin</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <hr class="my-3">
+
+      <form method="POST" action="{{ url_for('perfil') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <input type="hidden" name="form_name" value="recovery_email">
+
+        <label for="email_recuperacao" class="form-label" style="font-weight:800;">Email de recuperação</label>
+        <input
+          type="email"
+          class="form-control"
+          id="email_recuperacao"
+          name="email_recuperacao"
+          value="{{ perfil.get('email_recuperacao','') }}"
+          placeholder="seuemail@exemplo.com"
+        >
+        <div class="form-text">Use um email que você realmente acessa — é ele que vai te salvar se esquecer a senha.</div>
+
+        <button type="submit" class="tt-btn tt-btn-primary w-100 mt-3" data-vibrate="18">Salvar</button>
+      </form>
+
+      <hr class="my-3">
+
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-weight:900;">Aparência</div>
+          <div class="tt-subtle">Tema claro/escuro</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="darkModeToggle">
+          <label class="form-check-label" for="darkModeToggle" style="font-weight:800;">Modo escuro</label>
+        </div>
+      </div>
+
+      <script nonce="{{ csp_nonce }}">
+        (function () {
+          document.addEventListener("DOMContentLoaded", function () {
+            const el = document.getElementById("darkModeToggle");
+            if (window.syncThemeToggle) window.syncThemeToggle(el);
+          });
+        })();
+      </script>
+    </section>
+
+    {# =====================
+       CARD: Modo (Aluno/Personal)
+       ===================== #}
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Modo</div>
+          <div class="tt-subtle">Se você é personal, alterna entre criar treinos e treinar.</div>
+        </div>
+      </div>
+
+      {% set is_personal = perfil.get('is_personal') %}
+      {% set role = perfil.get('active_role') or 'student' %}
+
+      {% if is_personal %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="student">
+            <button class="tt-btn tt-btn-ghost" type="submit" {% if role == 'student' %}disabled{% endif %} data-vibrate="12">Aluno</button>
+          </form>
+
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="coach">
+            <button class="tt-btn tt-btn-primary" type="submit" {% if role == 'coach' %}disabled{% endif %} data-vibrate="12">Personal</button>
+          </form>
+        </div>
+        <div class="tt-note mt-3">
+          <div class="tt-note-title">Dica</div>
+          <div class="tt-note-body">No modo <b>Personal</b> você vê alunos e cria treinos. No modo <b>Aluno</b> você treina normalmente.</div>
+        </div>
+      {% else %}
+        <div class="tt-note mt-3">
+          <div class="tt-note-title">Ativar modo Personal</div>
+          <div class="tt-note-body">Crie treinos para alunos, acompanhe sessões e envie notas.</div>
+        </div>
+
+        <form class="mt-3" method="POST" action="{{ url_for('virar_coach') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Nome profissional</label>
+            <input class="form-control" name="personal_display_name" placeholder="Ex: Personal João" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Contato (opcional)</label>
+            <input class="form-control" name="personal_contact" placeholder="WhatsApp / Instagram / Email">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Bio (opcional)</label>
+            <textarea class="form-control" name="personal_bio" rows="3" placeholder="Fale um pouco do seu trabalho"></textarea>
+          </div>
+
+          <button class="tt-btn tt-btn-primary w-100" type="submit" data-vibrate="18">Ativar agora</button>
+        </form>
+      {% endif %}
+    </section>
+
+    {% if is_admin_user %}
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Painel admin</div>
+          <div class="tt-subtle">Revise exercícios criados por usuários, aprove os bons e exclua os que não fizerem sentido.</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary w-100 mt-3">Abrir admin de exercícios</a>
+    </section>
+    {% endif %}
+
+    {# =====================
+       CARD: Convites pendentes
+       ===================== #}
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Convites</div>
+          <div class="tt-subtle">Se algum personal te convidou, aparece aqui.</div>
+        </div>
+      </div>
+
+      {% if invites and invites|length > 0 %}
+        <div class="tt-list mt-3">
+          {% for inv in invites %}
+            {% set p = personal_by_id.get(inv.personal_id) if personal_by_id else None %}
+            <div class="tt-card p-3">
+              <div class="d-flex justify-content-between align-items-start gap-3">
+                <div>
+                  <div style="font-weight:900;">
+                    {{ (p.personal_display_name if p and p.personal_display_name else (p.nome if p else 'Personal')) }}
+                  </div>
+                  <div class="tt-subtle">Recebido em {{ inv.created_at|dt_br }}</div>
+                  {% if p and p.personal_contact %}
+                    <div class="tt-subtle">Contato: {{ p.personal_contact }}</div>
+                  {% endif %}
+                </div>
+                <div class="d-flex gap-2" style="flex:0 0 auto;">
+                  <form method="POST" action="{{ url_for('accept_invite', invite_id=inv.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                    <button class="tt-btn tt-btn-primary" type="submit" data-vibrate="18">Aceitar</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('reject_invite', invite_id=inv.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                    <button class="tt-btn tt-btn-ghost" type="submit">Recusar</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="tt-empty mt-3">
+          <div class="tt-empty-icon" aria-hidden="true">📩</div>
+          <div class="tt-empty-title">Sem convites</div>
+          <div class="tt-empty-sub">Quando um personal te enviar convite, ele vai aparecer aqui.</div>
+        </div>
+      {% endif %}
+    </section>
+
+    {# =====================
+       CARD: Personals vinculados (simples)
+       ===================== #}
+    <section class="tt-card p-3">
+      <div style="font-weight:900;">Seus personals</div>
+      <div class="tt-subtle">Vínculos ativos (por enquanto, sem revogação pelo aluno).</div>
+
+      {% if links_as_student and links_as_student|length > 0 %}
+        <div class="tt-list mt-3">
+          {% for link in links_as_student %}
+            <div class="tt-card p-3">
+              <div style="font-weight:850;">Personal ID: {{ link.personal_id }}</div>
+              <div class="tt-subtle">Desde {{ link.created_at|dt_br }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="tt-empty mt-3">
+          <div class="tt-empty-icon" aria-hidden="true">🤝</div>
+          <div class="tt-empty-title">Nenhum vínculo</div>
+          <div class="tt-empty-sub">Você ainda não está vinculado a um personal.</div>
+        </div>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
+{% endblock %}

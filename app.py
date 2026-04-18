@@ -7,7 +7,6 @@ import secrets
 import re
 from functools import wraps
 from flask_compress import Compress
-from flask_session import Session
 from collections import defaultdict, deque
 
 # =========================
@@ -481,14 +480,7 @@ if not app.secret_key:
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
 # Sessao server-side (evita estourar cookie e reduz risco de vazamento de tokens)
-session_dir = os.path.join(app.instance_path, "flask_session")
-os.makedirs(session_dir, exist_ok=True)
 app.config.update(
-    SESSION_TYPE="filesystem",
-    SESSION_FILE_DIR=session_dir,
-    SESSION_FILE_THRESHOLD=int(os.getenv("SESSION_FILE_THRESHOLD", "500")),
-    SESSION_PERMANENT=True,
-    SESSION_USE_SIGNER=True,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
 )
@@ -496,7 +488,6 @@ app.config.update(
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
 
-Session(app)
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
 
@@ -637,6 +628,7 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
+        "is_admin_user": _is_admin(),
     }
 
 # =========================
@@ -1446,6 +1438,7 @@ def perfil():
         personal_by_id=personal_by_id,
         links_as_student=links_as_student,
         current_profile=getattr(g, "profile", None),
+        is_admin_user=_is_admin(),
     )
 
 @app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
@@ -1490,7 +1483,6 @@ def atualizar_treino_exercicio(te_id):
     return jsonify({"ok": True})
 
 @app.post("/sessao_serie/<serie_id>/concluir")
-@login_required
 def concluir_sessao_serie(serie_id):
     """Marca/desmarca uma série como concluída.
     Espera JSON: {"concluida": true/false} (se não vier, faz toggle).
