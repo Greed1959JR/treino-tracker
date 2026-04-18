@@ -5009,73 +5009,21 @@ def ia_treinos():
                 continue
             allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
-        # Histórico recente para a IA variar melhor e não repetir treino de forma burra
-        recent_workouts = []
-        try:
-            recent_treinos = (
-                supabase.table("treinos")
-                .select("id,nome")
-                .eq("usuario_id", session["usuario_id"])
-                .order("ordem", desc=True)
-                .limit(12)
-                .execute()
-                .data
-                or []
-            )
-            treino_ids = [t.get("id") for t in recent_treinos if t.get("id")]
-            ex_por_treino = {str(t.get("id")): [] for t in recent_treinos if t.get("id")}
-            if treino_ids:
-                itens = (
-                    supabase.table("treinos_exercicios")
-                    .select("treino_id,exercicio_id,ordem")
-                    .in_("treino_id", treino_ids)
-                    .order("ordem")
-                    .execute()
-                    .data
-                    or []
-                )
-                ex_ids = sorted({i.get("exercicio_id") for i in itens if i.get("exercicio_id")})
-                ex_name_map = {}
-                if ex_ids:
-                    ex_rows = (
-                        supabase.table("exercicios")
-                        .select("id,nome")
-                        .in_("id", ex_ids)
-                        .execute()
-                        .data
-                        or []
-                    )
-                    ex_name_map = {e.get("id"): e.get("nome") for e in ex_rows if e.get("id") and e.get("nome")}
-                for item in itens:
-                    tid = str(item.get("treino_id") or "")
-                    nm = ex_name_map.get(item.get("exercicio_id"))
-                    if tid and nm:
-                        ex_por_treino.setdefault(tid, []).append(nm)
-            for t in recent_treinos:
-                tid = str(t.get("id") or "")
-                recent_workouts.append({
-                    "nome": t.get("nome") or "",
-                    "exercicios": ex_por_treino.get(tid, [])[:15],
-                })
-        except Exception:
-            recent_workouts = []
-
         result = ai_generate_workouts(
             pedido=pedido,
             perfil=perfil,
             allowed_exercises=allowed,
             quantidade=qtd,
-            recent_workouts=recent_workouts,
         )
 
         # Guarda preview na sessão para salvar depois
         session["ia_workouts_preview"] = result
 
-        # Se for chamada AJAX (fetch), devolve JSON para evitar reload.
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
-            return jsonify(result)
-
-        return render_template("ia_treinos.html", preview=result)
+        # Esta rota é usada pelo fetch do frontend. Em produção, alguns navegadores/
+        # proxies podem acabar negociando Accept como text/html mesmo com header
+        # explícito, o que fazia a página HTML voltar no lugar do JSON.
+        # Para não quebrar o fluxo da IA, POST sempre devolve JSON.
+        return jsonify(result)
 
     # GET
     session.pop("ia_workouts_preview", None)
