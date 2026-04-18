@@ -7,6 +7,7 @@ import secrets
 import re
 from functools import wraps
 from flask_compress import Compress
+from flask_session import Session
 from collections import defaultdict, deque
 
 # =========================
@@ -258,22 +259,10 @@ def login_required(f):
 # =========================
 
 def _is_admin() -> bool:
-    """Define quem é admin.
-    Configure no Render/ambiente pelo menos UM:
-      - ADMIN_USER_ID (uuid do user no Supabase Auth)
-      - ADMIN_NOME (nome de login no app)
-    """
+    """Define quem é admin via ADMIN_USER_ID (uuid do user no Supabase Auth)."""
     admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
-    admin_nome = (os.getenv("ADMIN_NOME") or "").strip()
-
     uid = session.get("usuario_id")
-    nome = session.get("nome")
-
-    if admin_user_id and uid and uid == admin_user_id:
-        return True
-    if admin_nome and nome and nome.strip().lower() == admin_nome.lower():
-        return True
-    return False
+    return bool(admin_user_id and uid and uid == admin_user_id)
 
 
 def admin_required(f):
@@ -492,7 +481,14 @@ if not app.secret_key:
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_LIFETIME_DAYS","14")))
 
 # Sessao server-side (evita estourar cookie e reduz risco de vazamento de tokens)
+session_dir = os.path.join(app.instance_path, "flask_session")
+os.makedirs(session_dir, exist_ok=True)
 app.config.update(
+    SESSION_TYPE="filesystem",
+    SESSION_FILE_DIR=session_dir,
+    SESSION_FILE_THRESHOLD=int(os.getenv("SESSION_FILE_THRESHOLD", "500")),
+    SESSION_PERMANENT=True,
+    SESSION_USE_SIGNER=True,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE=os.getenv("SESSION_COOKIE_SAMESITE", "Lax"),
 )
@@ -500,6 +496,7 @@ app.config.update(
 if os.getenv("FLASK_ENV") == "production" or os.getenv("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
 
+Session(app)
 
 # Habilita compressão gzip/br (reduz tempo de transferência do HTML)
 
@@ -1493,6 +1490,7 @@ def atualizar_treino_exercicio(te_id):
     return jsonify({"ok": True})
 
 @app.post("/sessao_serie/<serie_id>/concluir")
+@login_required
 def concluir_sessao_serie(serie_id):
     """Marca/desmarca uma série como concluída.
     Espera JSON: {"concluida": true/false} (se não vier, faz toggle).
