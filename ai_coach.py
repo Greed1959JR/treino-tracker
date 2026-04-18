@@ -276,6 +276,16 @@ def ai_generate_workouts(
                 })
         cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
 
+    def _norm(n: str) -> str:
+        n = (n or "").strip().lower()
+        if not n:
+            return ""
+        n2 = unicodedata.normalize("NFKD", n)
+        n2 = "".join(ch for ch in n2 if not unicodedata.combining(ch))
+        n2 = re.sub(r"[^a-z0-9]+", " ", n2)
+        n2 = re.sub(r"\s+", " ", n2).strip()
+        return n2
+
     # Pós-processamento: remove duplicações óbvias dentro do mesmo treino e garante grupos mais úteis.
     final_cleaned = []
     for w in cleaned:
@@ -300,16 +310,6 @@ def ai_generate_workouts(
     # que apareceram nos treinos mas não existem em allowed_exercises.
     new_exs_in = data.get("new_exercises") or data.get("novos_exercicios") or []
     new_map: Dict[str, Dict[str, Any]] = {}
-
-    def _norm(n: str) -> str:
-        n = (n or "").strip().lower()
-        if not n:
-            return ""
-        n2 = unicodedata.normalize("NFKD", n)
-        n2 = "".join(ch for ch in n2 if not unicodedata.combining(ch))
-        n2 = re.sub(r"[^a-z0-9]+", " ", n2)
-        n2 = re.sub(r"\s+", " ", n2).strip()
-        return n2
 
     allowed_norm_names = {_norm(str(e.get("nome") or "")) for e in allowed_exercises if e.get("nome")}
 
