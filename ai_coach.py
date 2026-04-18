@@ -340,6 +340,20 @@ Sempre pense: se eu já usei muito isso recentemente, que alternativa boa posso 
     data = _safe_json_parse(_openai_chat(messages, model=model, temperature=0.85))
     result = _post_process_result(data, quantidade, allowed_exercises, recent_workouts)
 
+    if result.get("type") != "workouts":
+        retry_user = user + (
+            "\nRESPONDA NOVAMENTE AGORA. Quero SOMENTE JSON válido do tipo workouts. "
+            "Gere de 1 a {quantidade} treinos válidos, com pelo menos 4 exercícios por treino, "
+            "e use new_exercises quando criar variações novas úteis."
+        )
+        data_retry = _safe_json_parse(_openai_chat([
+            {"role": "system", "content": system},
+            {"role": "user", "content": retry_user},
+        ], model=model, temperature=0.95))
+        result_retry = _post_process_result(data_retry, quantidade, allowed_exercises, recent_workouts)
+        if result_retry.get("type") == "workouts":
+            result = result_retry
+
     if result.get("type") == "workouts" and result.pop("_needs_regen", False):
         regen_user = user + (
             "\nREGENERE AGORA com mais diversidade. Evite repetir os exercícios dominantes do histórico. "
