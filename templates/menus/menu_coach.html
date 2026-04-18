@@ -16,15 +16,6 @@
   <span>IA Treinos</span>
 </a>
 
-{% if is_admin_user %}
-<a class="tt-nav-item {{ 'active' if request.endpoint in ['admin_exercicios'] else '' }}" href="{{ url_for('admin_exercicios') }}">
-  <span class="tt-ico" aria-hidden="true">
-    <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 5-3.8 8.7-7 10-3.2-1.3-7-5-7-10V6l7-4zm0 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-3 8h6v-2H9v2z"/></svg>
-  </span>
-  <span>Admin exercícios</span>
-</a>
-{% endif %}
-
 <div class="tt-nav-sep"></div>
 
 <a class="tt-nav-item {{ 'active' if request.endpoint == 'perfil' else '' }}" href="{{ url_for('perfil') }}">

@@ -4,8 +4,8 @@
 
 {% block content %}
 <div class="container" style="max-width: 980px;">
-  <h2 style="margin: 16px 0;">Revisão de exercícios</h2>
-  <p style="opacity:.85;margin-top:-6px;">Aqui ficam os exercícios pendentes e também os aprovados que ainda estão sem GIF, para você completar a mídia depois.</p>
+  <h2 style="margin: 16px 0;">Exercícios sem GIF (criados por usuários)</h2>
+  <p style="opacity:.85;margin-top:-6px;">Cole um link (Supabase Storage público / GIF online) ou um nome de arquivo existente em <code>static/gifs/</code>. Se deixar vazio, fica “Sem mídia”.</p>
 
   {% if debug %}
     <div class="card" style="padding:12px;margin-top:12px;border:1px dashed rgba(255,255,255,.25);">
@@ -13,8 +13,7 @@
       <div style="opacity:.85;font-size:.95rem;line-height:1.35;">
         <div>Service role: <b>{{ "OK" if debug.service_role_ok else "NÃO" }}</b></div>
         <div>Total em <code>exercicios</code>: <b>{{ debug.total_count if debug.total_count is not none else "—" }}</b></div>
-        <div>Pendentes (não aprovados): <b>{{ debug.pending_count if debug.pending_count is not none else "—" }}</b></div>
-        <div>Aprovados sem GIF: <b>{{ debug.missing_gif_count if debug.missing_gif_count is not none else "—" }}</b></div>
+        <div>Pendentes (não-global e sem GIF): <b>{{ debug.pending_count if debug.pending_count is not none else "—" }}</b></div>
         {% if debug.error %}
           <div style="margin-top:6px;color:#ffb3b3;white-space:pre-wrap;">Erro: {{ debug.error }}</div>
         {% endif %}
@@ -22,10 +21,11 @@
     </div>
   {% endif %}
 
+
   {% if not exercicios %}
     <div class="card" style="padding:14px;margin-top:14px;">
-      <b>Nada para revisar 🎉</b>
-      <div style="opacity:.8;margin-top:6px;">Quando algum usuário criar exercício novo, ou quando houver exercício aprovado sem GIF, ele aparece aqui.</div>
+      <b>Nenhum exercício pendente 🎉</b>
+      <div style="opacity:.8;margin-top:6px;">Quando algum usuário criar exercício sem GIF, ele aparece aqui.</div>
     </div>
   {% endif %}
 
@@ -44,14 +44,7 @@
         </div>
 
         <div style="flex:1;min-width:260px;">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <div style="font-size:18px;font-weight:800;">{{ ex.nome }}</div>
-            {% if ex.is_global %}
-              <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(59,130,246,.18);border:1px solid rgba(59,130,246,.35);">Aprovado sem GIF</span>
-            {% else %}
-              <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.35);">Pendente</span>
-            {% endif %}
-          </div>
+          <div style="font-size:18px;font-weight:800;">{{ ex.nome }}</div>
           <div style="opacity:.85;margin-top:2px;">
             <span><b>Grupo:</b> {{ ex.grupo or "—" }}</span>
             <span style="margin-left:10px;"><b>Criado por:</b> {{ owners_map.get(ex.owner_id, ex.owner_id or "—") }}</span>
@@ -63,12 +56,7 @@
           {% endif %}
 
           <form method="POST" action="{{ url_for('admin_set_exercicio_gif', exercicio_id=ex.id) }}" style="margin-top:12px;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}"/>
-
-            <div class="form-group" style="margin-bottom:10px;">
-              <label style="font-weight:700;">Nome do exercício</label>
-              <input class="form-control" name="nome" value="{{ ex.nome or '' }}" placeholder="Ex: Rosca direta"/>
-            </div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"/>
 
             <div class="form-group" style="margin-bottom:10px;">
               <label style="font-weight:700;">GIF (URL ou nome do arquivo)</label>
@@ -91,22 +79,8 @@
               <textarea class="form-control" name="instrucoes" rows="3" placeholder="Como executar…">{{ ex.instrucoes or '' }}</textarea>
             </div>
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-outline-light" type="submit">Salvar rascunho</button>
-              {% if not ex.is_global %}
-                <button class="btn btn-primary" type="submit" formaction="{{ url_for('admin_aprovar_exercicio', exercicio_id=ex.id) }}">Aprovar e liberar</button>
-              {% endif %}
-            </div>
+            <button class="btn btn-primary" type="submit">Salvar</button>
           </form>
-
-          {% if not ex.is_global %}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-            <form method="POST" action="{{ url_for('admin_delete_exercicio', exercicio_id=ex.id) }}" onsubmit="return confirm('Excluir este exercício pendente?');">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}"/>
-              <button class="btn btn-danger" type="submit">Excluir</button>
-            </form>
-          </div>
-          {% endif %}
         </div>
       </div>
     </div>
