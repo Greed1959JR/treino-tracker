@@ -247,19 +247,25 @@
         headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
       });
 
+      const preview = await resp.json().catch(async () => ({ ok: false, message: await resp.text() }));
       if (!resp.ok) {
-        const t = await resp.text();
-        throw new Error(t || `Erro ${resp.status}`);
+        throw new Error(preview?.message || preview?.error || `Erro ${resp.status}`);
       }
 
-      const preview = await resp.json();
       closeOverlay(true);
+      if (preview && preview.ok && preview.saved) {
+        setStatus(statusEl, `Pronto! ${preview.saved} treino(s) criado(s).`, "ok");
+        if (preview.redirect) {
+          setTimeout(() => { window.location.href = preview.redirect; }, 550);
+          return;
+        }
+      }
       renderPreview(preview);
-      setStatus(statusEl, "Pronto! Confira a prévia abaixo.", "ok");
+      setStatus(statusEl, preview?.message || "Pronto! Confira a prévia abaixo.", preview?.ok === false ? "warn" : "ok");
     } catch (err) {
       console.error(err);
       closeOverlay(false);
-      setStatus(statusEl, "Não consegui gerar agora. Tente novamente.", "err");
+      setStatus(statusEl, err?.message || "Não consegui gerar agora. Tente novamente.", "err");
     } finally {
       setBusy(btnGerar, false);
     }
