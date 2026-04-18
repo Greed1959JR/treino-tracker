@@ -5071,7 +5071,7 @@ def _save_ia_preview_to_db(preview):
 
         _invalidate_treinos_cache(session.get("usuario_id"))
         session.pop("ia_workouts_preview", None)
-        return {"ok": True, "saved": saved_count, "redirect": url_for("treinos")}
+        return {"ok": True, "saved": saved_count, "redirect": url_for("ver_treinos")}
     except Exception as e:
         app.logger.exception("Erro ao salvar prévia da IA")
         return {"ok": False, "error": str(e), "saved": 0}
@@ -5149,15 +5149,6 @@ def ia_treinos():
                 continue
             allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
-        if not pedido:
-            parts = []
-            for label, key in [("objetivo", "objetivo"), ("nível", "nivel"), ("dias/semana", "dias_semana"), ("tempo", "tempo_min"), ("local", "local"), ("foco", "foco"), ("equipamentos", "equipamentos"), ("restrições", "restricoes"), ("divisão", "divisao")]:
-                val = str(perfil.get(key) or "").strip()
-                if val and val.lower() not in ("nao sei", "não sei"):
-                    parts.append(f"{label}: {val}")
-            if parts:
-                pedido = "Monte um treino com base nestes dados: " + "; ".join(parts)
-
         result = ai_generate_workouts(
             pedido=pedido,
             perfil=perfil,
@@ -5180,7 +5171,7 @@ def ia_treinos():
             save_res = _save_ia_preview_to_db(result)
             if save_res.get("ok"):
                 flash(f"{save_res.get('saved', 0)} treino(s) criado(s) com a ajuda da IA!", "success")
-                return redirect(save_res.get("redirect") or url_for("treinos"))
+                return redirect(save_res.get("redirect") or url_for("ver_treinos"))
             flash("A IA gerou a prévia, mas não consegui salvar os treinos.", "warning")
 
         return render_template("ia_treinos.html", preview=result)
@@ -5199,7 +5190,7 @@ def ia_treinos_salvar():
         flash(f"{save_res.get('saved', 0)} treino(s) criado(s) com a ajuda da IA!", "success")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
             return jsonify(save_res)
-        return redirect(save_res.get("redirect") or url_for("treinos"))
+        return redirect(save_res.get("redirect") or url_for("ver_treinos"))
 
     flash("Nenhum treino para salvar. Gere um treino primeiro.", "warning")
     if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
