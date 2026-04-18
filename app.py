@@ -5744,57 +5744,49 @@ def notificacoes_aplicar_progressao():
 @app.route("/admin/exercicios", methods=["GET"])
 @admin_required
 def admin_exercicios():
-    """Lista exercícios sem GIF (criadas por usuários) para o admin completar."""
+    """Lista exercícios pendentes e aprovados sem GIF para revisão do admin."""
     debug = {
         "service_role_ok": False,
         "pending_count": None,
+        "missing_gif_count": None,
         "total_count": None,
         "error": None,
     }
 
     exercicios = []
     try:
-        # Usa service_role para ignorar RLS (necessário para admin ver exercícios de outros usuários)
         admin_sb = get_supabase_client(use_service_role=True)
         debug["service_role_ok"] = True
 
-        # Contadores (apenas para diagnóstico em tela)
         try:
             total_res = admin_sb.table("exercicios").select("id", count="exact").limit(1).execute()
             debug["total_count"] = getattr(total_res, "count", None)
         except Exception:
             pass
 
-        try:
-            # supabase-py antigo pode não ter .or_(); calculamos pendentes no Python
-            pending_res = (admin_sb.table("exercicios")
-                           .select("id,gif")
-                           .neq("is_global", True)  # pega FALSE e NULL
-                           .limit(5000)
-                           .execute())
-            _rows = pending_res.data or []
-            debug["pending_count"] = sum(1 for r in _rows if not (r.get("gif") or "").strip())
-        except Exception:
-            pass
-
-        # Lista pendentes
         res = (admin_sb.table("exercicios")
                .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
-               .neq("is_global", True)
                .order("criado_em", desc=True)
-               .limit(2000)
+               .limit(3000)
                .execute())
-        # supabase-py antigo não tem .or_(); filtramos pendentes no Python
         _all_rows = res.data or []
-        exercicios = [e for e in _all_rows if not (e.get("gif") or "").strip()]
+
+        def _missing_gif(row):
+            return not (row.get("gif") or "").strip()
+
+        debug["pending_count"] = sum(1 for r in _all_rows if r.get("is_global") is not True)
+        debug["missing_gif_count"] = sum(1 for r in _all_rows if _missing_gif(r))
+
+        exercicios = [
+            e for e in _all_rows
+            if (e.get("is_global") is not True) or _missing_gif(e)
+        ]
         exercicios = exercicios[:500]
 
     except Exception as e:
         debug["error"] = str(e)
-        # Mostra erro no topo (se base.html renderiza flashes)
         flash(f"Admin/Exercícios: falha ao consultar Supabase (service_role). Detalhe: {e}", "danger")
 
-    # Busca nomes dos donos
     owner_ids = sorted({e.get("owner_id") for e in exercicios if e.get("owner_id")})
     owners_map = {}
     if owner_ids and debug.get("service_role_ok"):
@@ -5809,7 +5801,6 @@ def admin_exercicios():
         except Exception:
             pass
 
-    # grupos para dropdown (opcional editar grupo no admin)
     grupos_all = []
     if debug.get("service_role_ok"):
         try:
@@ -5835,24 +5826,20 @@ def admin_exercicios():
 @app.route("/admin/exercicio/<exercicio_id>/gif", methods=["POST"])
 @admin_required
 def admin_set_exercicio_gif(exercicio_id):
-    """Define/atualiza o GIF (URL ou nome do arquivo) de um exercício."""
+    """Define/atualiza os campos principais de um exercício no admin."""
+    nome_value = (request.form.get("nome") or "").strip()
     gif_value = (request.form.get("gif") or "").strip()
     grupo_value = (request.form.get("grupo") or "").strip()
     instrucoes_value = (request.form.get("instrucoes") or "").strip()
 
-    payload = {}
-    if gif_value:
-        payload["gif"] = gif_value
-    else:
-        # Permite limpar (ficar sem mídia)
-        payload["gif"] = None
-
+    payload = {
+        "gif": gif_value or None,
+        "instrucoes": instrucoes_value or None,
+    }
+    if nome_value:
+        payload["nome"] = nome_value
     if grupo_value:
         payload["grupo"] = grupo_value
-
-    # instruções podem ser vazias (opcional). Se vier no form, atualiza.
-    if "instrucoes" in request.form:
-        payload["instrucoes"] = instrucoes_value or None
 
     try:
         admin_sb = get_supabase_client(use_service_role=True)
@@ -5860,6 +5847,49 @@ def admin_set_exercicio_gif(exercicio_id):
         flash("Exercício atualizado!", "success")
     except Exception as e:
         flash(f"Erro ao atualizar exercício: {e}", "danger")
+
+    return redirect(url_for("admin_exercicios"))
+
+
+@app.route("/admin/exercicio/<exercicio_id>/aprovar", methods=["POST"])
+@admin_required
+def admin_aprovar_exercicio(exercicio_id):
+    """Aprova e libera um exercício pendente sem exigir GIF imediato."""
+    nome_value = (request.form.get("nome") or "").strip()
+    gif_value = (request.form.get("gif") or "").strip()
+    grupo_value = (request.form.get("grupo") or "").strip()
+    instrucoes_value = (request.form.get("instrucoes") or "").strip()
+
+    payload = {
+        "is_global": True,
+        "gif": gif_value or None,
+        "instrucoes": instrucoes_value or None,
+    }
+    if nome_value:
+        payload["nome"] = nome_value
+    if grupo_value:
+        payload["grupo"] = grupo_value
+
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        flash("Exercício aprovado!", "success")
+    except Exception as e:
+        flash(f"Erro ao aprovar exercício: {e}", "danger")
+
+    return redirect(url_for("admin_exercicios"))
+
+
+@app.route("/admin/exercicio/<exercicio_id>/delete", methods=["POST"])
+@admin_required
+def admin_delete_exercicio(exercicio_id):
+    """Remove um exercício pendente criado por usuário/IA."""
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        admin_sb.table("exercicios").delete().eq("id", exercicio_id).execute()
+        flash("Exercício excluído.", "success")
+    except Exception as e:
+        flash(f"Erro ao excluir exercício: {e}", "danger")
 
     return redirect(url_for("admin_exercicios"))
 
