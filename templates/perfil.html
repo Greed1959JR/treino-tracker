@@ -2,6 +2,63 @@
 {% block title %}Perfil · Treino Tracker{% endblock %}
 {% block topbar_title %}Perfil{% endblock %}
 
+{% block head_extra %}
+<style>
+  .admin-summary-grid {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  .admin-kpi-grid {
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:12px;
+  }
+  .admin-actions-grid {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  .admin-action-buttons {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  .admin-action-buttons .tt-btn,
+  .admin-account-actions .tt-btn {
+    width:100%;
+    justify-content:center;
+  }
+  .admin-account-actions {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  .admin-quality-grid {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:12px;
+  }
+  @media (min-width: 700px) {
+    .admin-kpi-grid {
+      grid-template-columns:repeat(4, minmax(0, 1fr));
+    }
+    .admin-action-buttons {
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+    .admin-quality-grid {
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 992px) {
+    .admin-summary-grid {
+      grid-template-columns:minmax(0, 1.25fr) minmax(320px, .95fr);
+      align-items:start;
+    }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 {% if is_admin_user %}
 <div class="tt-page">
@@ -14,7 +71,7 @@
     <span class="tt-pill" style="background:linear-gradient(135deg, rgba(124,92,255,.25), rgba(46,204,113,.18)); color:#efeaff; border:1px solid rgba(124,92,255,.35);">ADMIN</span>
   </div>
 
-  <div class="tt-grid mb-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
+  <div class="admin-kpi-grid mb-3">
     <section class="tt-card p-3">
       <div class="tt-subtle">Total</div>
       <div class="tt-h1" style="font-size:28px;">{{ admin_stats.total if admin_stats else 0 }}</div>
@@ -37,17 +94,17 @@
     </section>
   </div>
 
-  <div class="tt-grid" style="grid-template-columns:1.25fr .95fr; gap:12px; align-items:start;">
+  <div class="admin-summary-grid">
     <section class="tt-card p-3">
       <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
         <div>
           <div style="font-weight:900; font-size:16px;">Atalhos rápidos</div>
           <div class="tt-subtle">Entradas diretas para o que realmente importa no dia a dia.</div>
         </div>
-        <span class="tt-pill">Operação</span>
+        <span class="tt-pill">Operações</span>
       </div>
 
-      <div class="tt-grid mt-3" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+      <div class="admin-action-buttons mt-3">
         <a href="{{ url_for('admin_exercicios', filter='pendente') }}" class="tt-btn tt-btn-primary">Revisar pendentes</a>
         <a href="{{ url_for('admin_exercicios', filter='no_gif') }}" class="tt-btn tt-btn-ghost">Adicionar GIFs</a>
         <a href="{{ url_for('admin_exercicios', filter='no_instrucao') }}" class="tt-btn tt-btn-ghost">Sem instrução</a>
@@ -95,7 +152,7 @@
         >
         <div class="form-text">Esse email será seu ponto de recuperação caso precise redefinir a senha.</div>
 
-        <div class="d-flex gap-2 flex-wrap mt-3">
+        <div class="admin-account-actions mt-3">
           <button type="submit" class="tt-btn tt-btn-primary" data-vibrate="18">Salvar</button>
           <a class="tt-btn tt-btn-ghost" href="{{ url_for('esqueci_senha') }}">Redefinir senha</a>
         </div>
@@ -134,7 +191,7 @@
       <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary">Abrir gestão de exercícios</a>
     </div>
 
-    <div class="tt-grid mt-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+    <div class="admin-quality-grid mt-3">
       <div class="tt-card p-3">
         <div class="tt-subtle">Fila mais urgente</div>
         <div style="font-weight:900; font-size:18px;">{{ admin_stats.pendentes if admin_stats else 0 }} pendentes</div>
