@@ -258,10 +258,22 @@ def login_required(f):
 # =========================
 
 def _is_admin() -> bool:
-    """Define quem é admin usando somente ADMIN_USER_ID."""
+    """Define quem é admin.
+    Configure no Render/ambiente pelo menos UM:
+      - ADMIN_USER_ID (uuid do user no Supabase Auth)
+      - ADMIN_NOME (nome de login no app)
+    """
     admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
+    admin_nome = (os.getenv("ADMIN_NOME") or "").strip()
+
     uid = session.get("usuario_id")
-    return bool(admin_user_id and uid and uid == admin_user_id)
+    nome = session.get("nome")
+
+    if admin_user_id and uid and uid == admin_user_id:
+        return True
+    if admin_nome and nome and nome.strip().lower() == admin_nome.lower():
+        return True
+    return False
 
 
 def admin_required(f):
@@ -628,7 +640,6 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
-        "is_admin_user": _is_admin(),
     }
 
 # =========================
@@ -1110,9 +1121,7 @@ def _num(v):
 
 @app.route("/")
 def home():
-    if "usuario_id" in session:
-        if _is_admin():
-            return redirect(url_for("admin_exercicios"))
+    if "usuario_id" in session:   # ou o nome real da sua chave na session
         return redirect(url_for("menu"))
     return redirect(url_for("login"))
 
@@ -1176,9 +1185,7 @@ def login():
         except Exception:
             session["nome"] = nome
 
-        if _is_admin():
-            return redirect(url_for("admin_exercicios"))
-        return redirect(url_for("menu"))
+        return redirect("/menu")
 
     return render_template("login.html")
 
@@ -1390,6 +1397,73 @@ def perfil():
     ).eq("id", user_id).single().execute()
     perfil_row = p.data or {}
 
+    admin_stats = None
+    admin_alerts = []
+    if _is_admin():
+        try:
+            admin_sb = get_supabase_client(use_service_role=True)
+            ex_rows = (
+                admin_sb.table("exercicios")
+                .select("id,nome,gif,grupo,instrucoes,is_global,criado_em")
+                .order("criado_em", desc=True)
+                .limit(3000)
+                .execute()
+                .data
+                or []
+            )
+
+            def _missing_text(value):
+                return not (value or "").strip()
+
+            total = len(ex_rows)
+            pendentes = sum(1 for r in ex_rows if r.get("is_global") is not True)
+            sem_gif = sum(1 for r in ex_rows if _missing_text(r.get("gif")))
+            sem_instrucao = sum(1 for r in ex_rows if _missing_text(r.get("instrucoes")))
+            sem_grupo = sum(1 for r in ex_rows if _missing_text(r.get("grupo")))
+            recentes = sum(1 for r in ex_rows[:50] if r.get("is_global") is not True)
+
+            admin_stats = {
+                "total": total,
+                "pendentes": pendentes,
+                "sem_gif": sem_gif,
+                "sem_instrucao": sem_instrucao,
+                "sem_grupo": sem_grupo,
+                "recentes": recentes,
+            }
+
+            if pendentes:
+                admin_alerts.append({
+                    "tone": "warning",
+                    "title": f"{pendentes} exercício(s) aguardando revisão",
+                    "text": "Vale limpar essa fila primeiro para os alunos verem só o que já está aprovado.",
+                })
+            if sem_gif:
+                admin_alerts.append({
+                    "tone": "info",
+                    "title": f"{sem_gif} exercício(s) sem GIF",
+                    "text": "Completar os GIFs melhora muito a experiência na execução do treino.",
+                })
+            if sem_instrucao or sem_grupo:
+                admin_alerts.append({
+                    "tone": "danger",
+                    "title": "Existem exercícios com cadastro incompleto",
+                    "text": f"Sem grupo: {sem_grupo} · Sem instrução: {sem_instrucao}.",
+                })
+        except Exception:
+            admin_stats = {
+                "total": 0,
+                "pendentes": 0,
+                "sem_gif": 0,
+                "sem_instrucao": 0,
+                "sem_grupo": 0,
+                "recentes": 0,
+            }
+            admin_alerts = [{
+                "tone": "danger",
+                "title": "Não foi possível carregar os indicadores do admin",
+                "text": "A conta continua funcionando, mas os cards de gestão ficaram indisponíveis nesta carga.",
+            }]
+
     # Convites pendentes (aluno)
     invites = []
     personal_by_id = {}
@@ -1442,6 +1516,8 @@ def perfil():
         personal_by_id=personal_by_id,
         links_as_student=links_as_student,
         current_profile=getattr(g, "profile", None),
+        admin_stats=admin_stats,
+        admin_alerts=admin_alerts,
     )
 
 @app.route('/treino_exercicio/<te_id>/atualizar', methods=['POST'])
@@ -2069,8 +2145,6 @@ def cadastro():
 @app.route('/menu')
 @login_required
 def menu():
-    if _is_admin():
-        return redirect(url_for("admin_exercicios"))
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
 
@@ -5731,13 +5805,6 @@ def notificacoes_aplicar_progressao():
 
     return jsonify({"ok": True})
 
-
-
-
-@app.route("/admin")
-@admin_required
-def admin_home():
-    return redirect(url_for("admin_exercicios"))
 
 # =========================
 # Admin: revisar GIFs de exercícios criados por usuários
