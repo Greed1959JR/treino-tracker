@@ -51,6 +51,14 @@
             {% else %}
               <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.35);">Pendente</span>
             {% endif %}
+            {% if ex.created_by == 'ai' %}
+              <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(168,85,247,.18);border:1px solid rgba(168,85,247,.35);">Criado por IA</span>
+            {% else %}
+              <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.35);">Criado por usuário</span>
+            {% endif %}
+            {% if ex.status %}
+              <span style="font-size:.82rem;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);">status: {{ ex.status }}</span>
+            {% endif %}
           </div>
           <div style="opacity:.85;margin-top:2px;">
             <span><b>Grupo:</b> {{ ex.grupo or "—" }}</span>
