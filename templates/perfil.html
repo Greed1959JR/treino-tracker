@@ -5,53 +5,91 @@
 {% block content %}
 {% if is_admin_user %}
 <div class="tt-page">
+  <style>
+    .admin-profile-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,.9fr);gap:16px;align-items:start}
+    .admin-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+    .admin-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+    .admin-qa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+    .admin-filter-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 14px;border-radius:18px;text-decoration:none;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:inherit;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+    .admin-filter-card:hover{transform:translateY(-2px);border-color:rgba(124,92,255,.35);background:rgba(124,92,255,.08);box-shadow:0 16px 36px rgba(0,0,0,.16)}
+    .admin-filter-card.primary{background:linear-gradient(135deg, rgba(124,92,255,.16), rgba(124,92,255,.06));border-color:rgba(124,92,255,.28)}
+    .admin-filter-eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.72}
+    .admin-filter-title{font-weight:900;font-size:16px;line-height:1.15}
+    .admin-filter-sub{font-size:13px;opacity:.8;line-height:1.35}
+    .admin-filter-count{margin-top:6px;font-size:26px;font-weight:900;line-height:1}
+    .admin-hero{padding:18px;background:linear-gradient(135deg, rgba(124,92,255,.14), rgba(46,204,113,.08));border:1px solid rgba(124,92,255,.16)}
+    .admin-badge{background:linear-gradient(135deg, rgba(124,92,255,.25), rgba(46,204,113,.18));color:#efeaff;border:1px solid rgba(124,92,255,.35)}
+    @media (max-width: 920px){.admin-profile-grid{grid-template-columns:1fr}.admin-filter-grid{grid-template-columns:1fr 1fr}}
+    @media (max-width: 640px){.admin-filter-grid,.admin-metric-grid,.admin-qa-grid{grid-template-columns:1fr}}
+  </style>
+
   <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
     <div>
       <div class="tt-kicker">Painel administrativo</div>
-      <h1 class="tt-h1 mb-1">Controle do admin</h1>
-      <div class="tt-subtle">Seu perfil virou uma central de operação: conta, atalhos e qualidade dos exercícios.</div>
+      <h1 class="tt-h1 mb-1">Perfil admin</h1>
+      <div class="tt-subtle">Seu hub de revisão: conta, filtros rápidos e qualidade do catálogo em uma tela só.</div>
     </div>
-    <span class="tt-pill" style="background:linear-gradient(135deg, rgba(124,92,255,.25), rgba(46,204,113,.18)); color:#efeaff; border:1px solid rgba(124,92,255,.35);">ADMIN</span>
+    <span class="tt-pill admin-badge">ADMIN</span>
   </div>
 
-  <div class="tt-grid mb-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
-    <section class="tt-card p-3">
+  <div class="admin-metric-grid mb-3">
+    <section class="tt-card p-3 admin-hero">
       <div class="tt-subtle">Total</div>
-      <div class="tt-h1" style="font-size:28px;">{{ admin_stats.total if admin_stats else 0 }}</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.total if admin_stats else 0 }}</div>
       <div class="tt-subtle">exercícios cadastrados</div>
     </section>
     <section class="tt-card p-3">
       <div class="tt-subtle">Pendentes</div>
-      <div class="tt-h1" style="font-size:28px;">{{ admin_stats.pendentes if admin_stats else 0 }}</div>
-      <div class="tt-subtle">aguardando revisão</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.pendentes if admin_stats else 0 }}</div>
+      <div class="tt-subtle">aguardando aprovação</div>
     </section>
     <section class="tt-card p-3">
       <div class="tt-subtle">Sem GIF</div>
-      <div class="tt-h1" style="font-size:28px;">{{ admin_stats.sem_gif if admin_stats else 0 }}</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.sem_gif if admin_stats else 0 }}</div>
       <div class="tt-subtle">precisando mídia</div>
     </section>
     <section class="tt-card p-3">
-      <div class="tt-subtle">Cadastro incompleto</div>
-      <div class="tt-h1" style="font-size:28px;">{{ ((admin_stats.sem_instrucao if admin_stats else 0) + (admin_stats.sem_grupo if admin_stats else 0)) }}</div>
+      <div class="tt-subtle">Incompletos</div>
+      <div class="tt-h1" style="font-size:30px;">{{ ((admin_stats.sem_instrucao if admin_stats else 0) + (admin_stats.sem_grupo if admin_stats else 0)) }}</div>
       <div class="tt-subtle">grupo ou instrução faltando</div>
     </section>
   </div>
 
-  <div class="tt-grid" style="grid-template-columns:1.25fr .95fr; gap:12px; align-items:start;">
+  <div class="admin-profile-grid">
     <section class="tt-card p-3">
       <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
         <div>
-          <div style="font-weight:900; font-size:16px;">Atalhos rápidos</div>
-          <div class="tt-subtle">Entradas diretas para o que realmente importa no dia a dia.</div>
+          <div style="font-weight:900;font-size:16px;">Central de revisão</div>
+          <div class="tt-subtle">Escolha o tipo de pendência e vá direto para a fila certa.</div>
         </div>
-        <span class="tt-pill">Operação</span>
+        <span class="tt-pill">Filtros</span>
       </div>
 
-      <div class="tt-grid mt-3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-        <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary">Revisar pendentes</a>
-        <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-ghost">Adicionar GIFs</a>
-        <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-ghost">Ver fila completa</a>
-        <a href="#conta-admin" class="tt-btn tt-btn-ghost">Conta e segurança</a>
+      <div class="admin-filter-grid">
+        <a href="{{ url_for('admin_exercicios', filter='pending') }}" class="admin-filter-card primary">
+          <span class="admin-filter-eyebrow">aprovação</span>
+          <span class="admin-filter-title">Pendentes</span>
+          <span class="admin-filter-sub">Exercícios novos aguardando sua liberação.</span>
+          <span class="admin-filter-count">{{ admin_stats.pendentes if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='no_gif') }}" class="admin-filter-card primary">
+          <span class="admin-filter-eyebrow">mídia</span>
+          <span class="admin-filter-title">Sem GIF</span>
+          <span class="admin-filter-sub">Complete a demonstração visual do exercício.</span>
+          <span class="admin-filter-count">{{ admin_stats.sem_gif if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='no_instruction') }}" class="admin-filter-card">
+          <span class="admin-filter-eyebrow">texto</span>
+          <span class="admin-filter-title">Sem instrução</span>
+          <span class="admin-filter-sub">Adicione o passo a passo da execução.</span>
+          <span class="admin-filter-count">{{ admin_stats.sem_instrucao if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='incomplete') }}" class="admin-filter-card">
+          <span class="admin-filter-eyebrow">qualidade</span>
+          <span class="admin-filter-title">Cadastro incompleto</span>
+          <span class="admin-filter-sub">Agrupa GIF, grupo ou instrução faltando.</span>
+          <span class="admin-filter-count">{{ ((admin_stats.sem_gif if admin_stats else 0) + (admin_stats.sem_instrucao if admin_stats else 0) + (admin_stats.sem_grupo if admin_stats else 0)) }}</span>
+        </a>
       </div>
 
       {% if admin_alerts %}
@@ -71,7 +109,7 @@
         <div>
           <div class="tt-subtle">Conta</div>
           <div class="tt-h1" style="font-size:16px;">{{ perfil.get('nome','') }}</div>
-          <div class="tt-subtle mt-1">Painel principal do administrador</div>
+          <div class="tt-subtle mt-1">Gerencie recuperação e aparência do painel.</div>
         </div>
         <span class="tt-pill">Segurança</span>
       </div>
@@ -83,15 +121,8 @@
         <input type="hidden" name="form_name" value="recovery_email">
 
         <label for="email_recuperacao" class="form-label" style="font-weight:800;">Email de recuperação</label>
-        <input
-          type="email"
-          class="form-control"
-          id="email_recuperacao"
-          name="email_recuperacao"
-          value="{{ perfil.get('email_recuperacao','') }}"
-          placeholder="seuemail@exemplo.com"
-        >
-        <div class="form-text">Esse email será seu ponto de recuperação caso precise redefinir a senha.</div>
+        <input type="email" class="form-control" id="email_recuperacao" name="email_recuperacao" value="{{ perfil.get('email_recuperacao','') }}" placeholder="seuemail@exemplo.com">
+        <div class="form-text">Esse email será usado se você precisar redefinir a senha.</div>
 
         <div class="d-flex gap-2 flex-wrap mt-3">
           <button type="submit" class="tt-btn tt-btn-primary" data-vibrate="18">Salvar</button>
@@ -127,26 +158,26 @@
     <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
       <div>
         <div style="font-weight:900; font-size:16px;">Qualidade do catálogo</div>
-        <div class="tt-subtle">Visão rápida do que ainda precisa ser lapidado antes de ficar redondo.</div>
+        <div class="tt-subtle">Seu mapa rápido do que ainda precisa de atenção.</div>
       </div>
-      <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary">Abrir gestão de exercícios</a>
+      <a href="{{ url_for('admin_exercicios', filter='all') }}" class="tt-btn tt-btn-ghost">Ver tudo</a>
     </div>
 
-    <div class="tt-grid mt-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+    <div class="admin-qa-grid mt-3">
       <div class="tt-card p-3">
         <div class="tt-subtle">Fila mais urgente</div>
         <div style="font-weight:900; font-size:18px;">{{ admin_stats.pendentes if admin_stats else 0 }} pendentes</div>
-        <div class="tt-subtle mt-1">Comece por aqui para manter o catálogo limpo.</div>
+        <div class="tt-subtle mt-1">Comece por aqui para liberar novos exercícios.</div>
       </div>
       <div class="tt-card p-3">
         <div class="tt-subtle">Mídia faltando</div>
         <div style="font-weight:900; font-size:18px;">{{ admin_stats.sem_gif if admin_stats else 0 }} sem GIF</div>
-        <div class="tt-subtle mt-1">GIF bom reduz dúvida na hora do treino.</div>
+        <div class="tt-subtle mt-1">A demonstração visual melhora a execução.</div>
       </div>
       <div class="tt-card p-3">
         <div class="tt-subtle">Texto faltando</div>
         <div style="font-weight:900; font-size:18px;">{{ admin_stats.sem_instrucao if admin_stats else 0 }} sem instrução</div>
-        <div class="tt-subtle mt-1">Instruções claras evitam execução errada.</div>
+        <div class="tt-subtle mt-1">Instruções claras reduzem erro de movimento.</div>
       </div>
       <div class="tt-card p-3">
         <div class="tt-subtle">Classificação</div>

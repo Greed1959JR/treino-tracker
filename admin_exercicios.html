@@ -5,6 +5,11 @@
 {% block content %}
 <div class="container" style="max-width: 980px;">
   <h2 style="margin: 16px 0;">Revisão de exercícios</h2>
+  {% set filter_labels = {'review': 'Fila de revisão', 'pending': 'Pendentes', 'no_gif': 'Sem GIF', 'no_instruction': 'Sem instrução', 'incomplete': 'Cadastro incompleto', 'all': 'Todos'} %}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px;">
+    <span style="font-size:.82rem;padding:6px 10px;border-radius:999px;background:rgba(124,92,255,.15);border:1px solid rgba(124,92,255,.28);">Filtro ativo: <b>{{ filter_labels.get(active_filter, 'Fila de revisão') }}</b></span>
+    <a href="{{ url_for('perfil') }}" style="font-size:.82rem;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);text-decoration:none;color:inherit;">Voltar ao perfil</a>
+  </div>
   <p style="opacity:.85;margin-top:-6px;">Aqui ficam os exercícios pendentes e também os aprovados que ainda estão sem GIF, para você completar a mídia depois.</p>
 
   {% if debug %}

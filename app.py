@@ -258,10 +258,22 @@ def login_required(f):
 # =========================
 
 def _is_admin() -> bool:
-    """Define quem é admin usando somente ADMIN_USER_ID."""
+    """Define quem é admin.
+    Configure no Render/ambiente pelo menos UM:
+      - ADMIN_USER_ID (uuid do user no Supabase Auth)
+      - ADMIN_NOME (nome de login no app)
+    """
     admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
+    admin_nome = (os.getenv("ADMIN_NOME") or "").strip()
+
     uid = session.get("usuario_id")
-    return bool(admin_user_id and uid and uid == admin_user_id)
+    nome = session.get("nome")
+
+    if admin_user_id and uid and uid == admin_user_id:
+        return True
+    if admin_nome and nome and nome.strip().lower() == admin_nome.lower():
+        return True
+    return False
 
 
 def admin_required(f):
@@ -628,7 +640,6 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
-        "is_admin_user": _is_admin(),
     }
 
 # =========================
@@ -1110,7 +1121,9 @@ def _num(v):
 
 @app.route("/")
 def home():
-    if "usuario_id" in session:   # ou o nome real da sua chave na session
+    if "usuario_id" in session:
+        if _is_admin():
+            return redirect(url_for("perfil"))
         return redirect(url_for("menu"))
     return redirect(url_for("login"))
 
@@ -1174,6 +1187,8 @@ def login():
         except Exception:
             session["nome"] = nome
 
+        if _is_admin():
+            return redirect(url_for("perfil"))
         return redirect("/menu")
 
     return render_template("login.html")
@@ -2134,6 +2149,8 @@ def cadastro():
 @app.route('/menu')
 @login_required
 def menu():
+    if _is_admin():
+        return redirect(url_for("perfil"))
     if _is_coach_mode():
         return redirect(url_for("coach_dashboard"))
 
@@ -5803,6 +5820,11 @@ def notificacoes_aplicar_progressao():
 @admin_required
 def admin_exercicios():
     """Lista exercícios pendentes e aprovados sem GIF para revisão do admin."""
+    active_filter = (request.args.get("filter") or "review").strip().lower()
+    valid_filters = {"review", "pending", "no_gif", "no_instruction", "incomplete", "all"}
+    if active_filter not in valid_filters:
+        active_filter = "review"
+
     debug = {
         "service_role_ok": False,
         "pending_count": None,
@@ -5832,13 +5854,30 @@ def admin_exercicios():
         def _missing_gif(row):
             return not (row.get("gif") or "").strip()
 
+        def _missing_instruction(row):
+            return not (row.get("instrucoes") or "").strip()
+
+        def _missing_group(row):
+            return not (row.get("grupo") or "").strip()
+
         debug["pending_count"] = sum(1 for r in _all_rows if r.get("is_global") is not True)
         debug["missing_gif_count"] = sum(1 for r in _all_rows if _missing_gif(r))
 
-        exercicios = [
-            e for e in _all_rows
-            if (e.get("is_global") is not True) or _missing_gif(e)
-        ]
+        if active_filter == "pending":
+            exercicios = [e for e in _all_rows if e.get("is_global") is not True]
+        elif active_filter == "no_gif":
+            exercicios = [e for e in _all_rows if _missing_gif(e)]
+        elif active_filter == "no_instruction":
+            exercicios = [e for e in _all_rows if _missing_instruction(e)]
+        elif active_filter == "incomplete":
+            exercicios = [e for e in _all_rows if _missing_gif(e) or _missing_instruction(e) or _missing_group(e)]
+        elif active_filter == "all":
+            exercicios = list(_all_rows)
+        else:
+            exercicios = [
+                e for e in _all_rows
+                if (e.get("is_global") is not True) or _missing_gif(e)
+            ]
         exercicios = exercicios[:500]
 
     except Exception as e:
@@ -5878,6 +5917,7 @@ def admin_exercicios():
         owners_map=owners_map,
         grupos_all=grupos_all,
         debug=debug,
+        active_filter=active_filter,
     )
 
 
