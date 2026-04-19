@@ -196,13 +196,16 @@ def ai_generate_workouts(
                     continue
                 ex_nome = (ex.get("nome") or ex.get("exercicio_nome") or "").strip()
                 if not ex_nome:
-                    continue                # Se não estiver na lista existente, ainda podemos manter no treino,
-                # mas ele deve aparecer também em new_exercises (para ser criado sem GIF).
+                    continue
+                ex_source = (ex.get("source") or "").strip().lower()
+                if ex_source not in ("existing", "new"):
+                    ex_source = "existing" if ex_nome.lower() in allowed_names else "new"
                 ex_clean.append({
                     "nome": ex_nome,
                     "series": ex.get("series"),
                     "reps": ex.get("reps"),
                     "observacao": ex.get("observacao") or ex.get("comentario") or "",
+                    "source": ex_source,
                 })
         cleaned.append({"nome": nome, "descricao": desc, "exercicios": ex_clean})
 
@@ -233,13 +236,13 @@ def ai_generate_workouts(
             if not n:
                 continue
             key = _norm(n)
-            if not key or key in allowed_names:
+            if not key or n.lower() in allowed_names:
                 continue
             grupo = (ex.get("grupo") or ex.get("muscle_group") or ex.get("grupo_muscular") or "").strip() or None
             instrucoes = (ex.get("instrucoes") or ex.get("instructions") or "").strip() or None
             aliases = ex.get("aliases") if isinstance(ex.get("aliases"), list) else []
             aliases = [str(a).strip() for a in aliases if str(a).strip()][:8]
-            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": instrucoes, "aliases": aliases}
+            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": instrucoes, "aliases": aliases, "source": "new"}
 
     # 2) completa com exercícios presentes nos treinos mas fora da lista existente
     for w in cleaned:
@@ -254,7 +257,7 @@ def ai_generate_workouts(
                 continue
             # tenta inferir grupo se o modelo tiver passado no item do treino
             grupo = (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None
-            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": None, "aliases": []}
+            new_map[key] = {"nome": n, "grupo": grupo, "instrucoes": None, "aliases": [], "source": "new"}
 
     new_exercises = list(new_map.values())
 

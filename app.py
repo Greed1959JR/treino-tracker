@@ -4205,17 +4205,27 @@ def criar_exercicio_usuario():
     if not grupo:
         return jsonify({"ok": False, "error": "Selecione o grupo muscular."}), 400
 
+    base_payload = {
+        "nome": nome,
+        "grupo": grupo,
+        "instrucoes": instrucoes,
+        "gif": None,
+        "owner_id": usuario_id,
+        "is_global": False,
+    }
+    rich_payload = dict(base_payload)
+    rich_payload.update({
+        "status": "pending",
+        "created_by": "user",
+        "nome_normalizado": _normalize_exercise_name(nome),
+    })
+
     try:
-        res = (supabase.table("exercicios")
-               .insert({
-                    "nome": nome,
-                    "grupo": grupo,
-                    "instrucoes": instrucoes,
-                    "gif": None,
-                    "owner_id": usuario_id,
-                    "is_global": False
-               })
-               .execute())
+        try:
+            res = supabase.table("exercicios").insert(rich_payload).execute()
+        except Exception:
+            res = supabase.table("exercicios").insert(base_payload).execute()
+
         created = (res.data or [None])[0]
         if not created:
             return jsonify({"ok": False, "error": "Não foi possível criar o exercício."}), 500
@@ -5002,7 +5012,13 @@ def _insert_exercicio_ai(nome: str, grupo: str | None, instrucoes: str | None, o
 
 
 def _save_ia_preview_to_db(preview):
-    """Salva a prévia de treinos gerada pela IA no banco."""
+    """Salva a prévia de treinos gerada pela IA no banco.
+
+    Regras principais:
+    - Se já existir exercício com mesmo nome/alias (inclusive pendente), reaproveita.
+    - Se não existir, cria pendente com created_by='ai' para revisão no admin.
+    - Evita fuzzy-match agressivo para não colar exercícios novos em parecidos antigos.
+    """
     if (preview or {}).get("type") != "workouts":
         return {"ok": False, "error": "no_preview", "saved": 0}
 
@@ -5012,24 +5028,85 @@ def _save_ia_preview_to_db(preview):
 
     try:
         try:
-            exercicios = (supabase.table("exercicios").select("id,nome,grupo,nome_normalizado,status").order("nome").execute().data or [])
+            exercicios = (
+                supabase.table("exercicios")
+                .select("id,nome,grupo,nome_normalizado,status,is_global,created_by")
+                .order("nome")
+                .execute()
+                .data
+                or []
+            )
         except Exception:
-            exercicios = (supabase.table("exercicios").select("id,nome,grupo").order("nome").execute().data or [])
+            exercicios = (
+                supabase.table("exercicios")
+                .select("id,nome,grupo,is_global")
+                .order("nome")
+                .execute()
+                .data
+                or []
+            )
 
-        name_to_id = {str(e.get("nome") or "").strip().lower(): e.get("id") for e in exercicios if e and e.get("id") and e.get("nome")}
+        alias_norm_to_id = _fetch_alias_norm_map()
+        user_id = session.get("usuario_id")
+
+        name_to_id = {}
         norm_to_id = {}
         for e in exercicios:
             if not e or not e.get("id") or not e.get("nome"):
                 continue
-            st = str(e.get("status") or "").strip().lower()
-            if st and st not in ("approved", "aprovado"):
+            ex_id = e.get("id")
+            nome = str(e.get("nome") or "").strip()
+            if not nome:
                 continue
-            nn = (e.get("nome_normalizado") or "").strip() or _normalize_exercise_name(e.get("nome"))
+            name_to_id[nome.lower()] = ex_id
+            nn = (e.get("nome_normalizado") or "").strip() or _normalize_exercise_name(nome)
             if nn:
-                norm_to_id[nn] = e.get("id")
+                norm_to_id[nn] = ex_id
 
-        alias_norm_to_id = _fetch_alias_norm_map()
-        user_id = session.get("usuario_id")
+        def _resolve_existing_id(nome: str, aliases: list[str] | None = None) -> str | None:
+            nome = (nome or "").strip()
+            if not nome:
+                return None
+            nn = _normalize_exercise_name(nome)
+            if nn and norm_to_id.get(nn):
+                return norm_to_id[nn]
+            if nn and alias_norm_to_id.get(nn):
+                return alias_norm_to_id[nn]
+            existing_id = name_to_id.get(nome.lower())
+            if existing_id:
+                return existing_id
+            for alias in (aliases or []):
+                al = str(alias or "").strip()
+                if not al:
+                    continue
+                an = _normalize_exercise_name(al)
+                if an and norm_to_id.get(an):
+                    return norm_to_id[an]
+                if an and alias_norm_to_id.get(an):
+                    return alias_norm_to_id[an]
+                existing_id = name_to_id.get(al.lower())
+                if existing_id:
+                    return existing_id
+            return None
+
+        def _remember_exercicio(ex_id: str, nome: str, aliases: list[str] | None = None) -> None:
+            nome = (nome or "").strip()
+            if not ex_id or not nome:
+                return
+            name_to_id[nome.lower()] = ex_id
+            nn = _normalize_exercise_name(nome)
+            if nn:
+                norm_to_id[nn] = ex_id
+                alias_norm_to_id[nn] = ex_id
+            for alias in (aliases or []):
+                al = str(alias or "").strip()
+                if not al:
+                    continue
+                an = _normalize_exercise_name(al)
+                if an:
+                    alias_norm_to_id[an] = ex_id
+
+        new_ex_meta = {}
         new_exercises = (preview or {}).get("new_exercises") or []
         if isinstance(new_exercises, list):
             for ex in new_exercises:
@@ -5038,38 +5115,31 @@ def _save_ia_preview_to_db(preview):
                 ex_nome = (ex.get("nome") or ex.get("name") or "").strip()
                 if not ex_nome:
                     continue
+                aliases = [str(al).strip() for al in (ex.get("aliases") or []) if str(al).strip()]
                 ex_grupo = (ex.get("grupo") or ex.get("muscle_group") or "").strip() or None
                 ex_instr = (ex.get("instrucoes") or ex.get("instructions") or "").strip() or None
                 nn = _normalize_exercise_name(ex_nome)
                 if not nn:
                     continue
-                existing_id = norm_to_id.get(nn) or alias_norm_to_id.get(nn) or name_to_id.get(ex_nome.lower())
-                if not existing_id:
-                    best = None
-                    for c in (_rpc_find_similar_exercises(nn, grupo=ex_grupo, limit_n=5) or []):
-                        try:
-                            score = float(c.get("score") or 0.0)
-                        except Exception:
-                            score = 0.0
-                        if best is None or score > best.get("score", 0.0):
-                            best = {"id": c.get("id"), "score": score}
-                    if best and best.get("id") and best.get("score", 0.0) >= 0.72:
-                        existing_id = best["id"]
+                new_ex_meta[nn] = {
+                    "grupo": ex_grupo,
+                    "instrucoes": ex_instr,
+                    "aliases": aliases,
+                }
+                existing_id = _resolve_existing_id(ex_nome, aliases)
                 if existing_id:
-                    norm_to_id[nn] = existing_id
-                    alias_norm_to_id[nn] = existing_id
+                    _remember_exercicio(existing_id, ex_nome, aliases)
                     _ensure_alias(existing_id, ex_nome, created_by="ai")
-                    for al in (ex.get("aliases") or []):
-                        _ensure_alias(existing_id, str(al), created_by="ai")
+                    for al in aliases:
+                        _ensure_alias(existing_id, al, created_by="ai")
                     continue
+
                 created = _insert_exercicio_ai(ex_nome, ex_grupo, ex_instr, owner_id=user_id)
                 if created and created.get("id"):
-                    exid = created["id"]
-                    norm_to_id[nn] = exid
-                    alias_norm_to_id[nn] = exid
-                    name_to_id[ex_nome.lower()] = exid
-                    for al in (ex.get("aliases") or []):
-                        _ensure_alias(exid, str(al), created_by="ai")
+                    ex_id = created["id"]
+                    _remember_exercicio(ex_id, ex_nome, aliases)
+                    for al in aliases:
+                        _ensure_alias(ex_id, al, created_by="ai")
 
         last = supabase.table("treinos").select("ordem").eq("usuario_id", session["usuario_id"]).order("ordem", desc=True).limit(1).execute()
         last_ordem = last.data[0].get("ordem") if last.data else None
@@ -5084,33 +5154,29 @@ def _save_ia_preview_to_db(preview):
             ordem = 1
             for item in (w.get("exercicios") or []):
                 ex_nome = (item.get("nome") or item.get("exercicio_nome") or "").strip()
+                if not ex_nome:
+                    continue
                 nn = _normalize_exercise_name(ex_nome)
-                ex_id = (norm_to_id.get(nn) or alias_norm_to_id.get(nn)) if nn else None
+                meta = new_ex_meta.get(nn) or {}
+                aliases = [str(al).strip() for al in (meta.get("aliases") or []) if str(al).strip()]
+                ex_id = _resolve_existing_id(ex_nome, aliases)
+
                 if not ex_id:
-                    ex_id = name_to_id.get(ex_nome.lower())
-                if not ex_id and ex_nome:
-                    best = None
-                    for c in (_rpc_find_similar_exercises(nn or ex_nome.lower(), limit_n=5) or []):
-                        try:
-                            score = float(c.get("score") or 0.0)
-                        except Exception:
-                            score = 0.0
-                        if best is None or score > best.get("score", 0.0):
-                            best = {"id": c.get("id"), "score": score}
-                    if best and best.get("id") and best.get("score", 0.0) >= 0.72:
-                        ex_id = best["id"]
-                        if nn:
-                            alias_norm_to_id[nn] = ex_id
-                            _ensure_alias(ex_id, ex_nome, created_by="ai")
-                    else:
-                        created = _insert_exercicio_ai(ex_nome, grupo=None, instrucoes=None, owner_id=session.get("usuario_id"))
-                        if created and created.get("id"):
-                            ex_id = created["id"]
-                            if nn:
-                                norm_to_id[nn] = ex_id
-                            name_to_id[ex_nome.lower()] = ex_id
+                    created = _insert_exercicio_ai(
+                        ex_nome,
+                        grupo=meta.get("grupo"),
+                        instrucoes=meta.get("instrucoes"),
+                        owner_id=session.get("usuario_id"),
+                    )
+                    if created and created.get("id"):
+                        ex_id = created["id"]
+                        _remember_exercicio(ex_id, ex_nome, aliases)
+                        for al in aliases:
+                            _ensure_alias(ex_id, al, created_by="ai")
+
                 if not ex_id:
                     continue
+
                 series = item.get("series")
                 reps = item.get("reps") or item.get("repeticoes")
                 comentario = item.get("observacao") or item.get("comentario")
@@ -5826,11 +5892,18 @@ def admin_exercicios():
         except Exception:
             pass
 
-        res = (admin_sb.table("exercicios")
-               .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
-               .order("criado_em", desc=True)
-               .limit(3000)
-               .execute())
+        try:
+            res = (admin_sb.table("exercicios")
+                   .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global,created_by,status")
+                   .order("criado_em", desc=True)
+                   .limit(3000)
+                   .execute())
+        except Exception:
+            res = (admin_sb.table("exercicios")
+                   .select("id,nome,grupo,instrucoes,gif,owner_id,criado_em,is_global")
+                   .order("criado_em", desc=True)
+                   .limit(3000)
+                   .execute())
         _all_rows = res.data or []
 
         def _missing_gif(row):
@@ -5913,12 +5986,18 @@ def admin_set_exercicio_gif(exercicio_id):
     }
     if nome_value:
         payload["nome"] = nome_value
+        payload["nome_normalizado"] = _normalize_exercise_name(nome_value)
     if grupo_value:
         payload["grupo"] = grupo_value
 
     try:
         admin_sb = get_supabase_client(use_service_role=True)
-        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        try:
+            admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        except Exception:
+            payload_fallback = dict(payload)
+            payload_fallback.pop("nome_normalizado", None)
+            admin_sb.table("exercicios").update(payload_fallback).eq("id", exercicio_id).execute()
         flash("Exercício atualizado!", "success")
     except Exception as e:
         flash(f"Erro ao atualizar exercício: {e}", "danger")
@@ -5937,17 +6016,25 @@ def admin_aprovar_exercicio(exercicio_id):
 
     payload = {
         "is_global": True,
+        "status": "approved",
         "gif": gif_value or None,
         "instrucoes": instrucoes_value or None,
     }
     if nome_value:
         payload["nome"] = nome_value
+        payload["nome_normalizado"] = _normalize_exercise_name(nome_value)
     if grupo_value:
         payload["grupo"] = grupo_value
 
     try:
         admin_sb = get_supabase_client(use_service_role=True)
-        admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        try:
+            admin_sb.table("exercicios").update(payload).eq("id", exercicio_id).execute()
+        except Exception:
+            payload_fallback = dict(payload)
+            payload_fallback.pop("nome_normalizado", None)
+            payload_fallback.pop("status", None)
+            admin_sb.table("exercicios").update(payload_fallback).eq("id", exercicio_id).execute()
         flash("Exercício aprovado!", "success")
     except Exception as e:
         flash(f"Erro ao aprovar exercício: {e}", "danger")
