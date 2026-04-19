@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block title %}Perfil · Treino Tracker{% endblock %}
+{% block topbar_title %}Perfil{% endblock %}
+
+{% block content %}
+{% if is_admin_user %}
+<div class="tt-page">
+  <style>
+    .admin-profile-grid{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+    .admin-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+    .admin-filter-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:16px}
+    .admin-qa-grid{display:grid;grid-template-columns:1fr;gap:12px}
+    .admin-filter-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 14px;border-radius:18px;text-decoration:none;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:inherit;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+    .admin-filter-card:hover{transform:translateY(-2px);border-color:rgba(124,92,255,.35);background:rgba(124,92,255,.08);box-shadow:0 16px 36px rgba(0,0,0,.16)}
+    .admin-filter-card.primary{background:linear-gradient(135deg, rgba(124,92,255,.16), rgba(124,92,255,.06));border-color:rgba(124,92,255,.28)}
+    .admin-filter-eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.72}
+    .admin-filter-title{font-weight:900;font-size:16px;line-height:1.15}
+    .admin-filter-sub{font-size:13px;opacity:.8;line-height:1.35}
+    .admin-filter-count{margin-top:6px;font-size:26px;font-weight:900;line-height:1}
+    .admin-hero{padding:18px;background:linear-gradient(135deg, rgba(124,92,255,.14), rgba(46,204,113,.08));border:1px solid rgba(124,92,255,.16)}
+    .admin-badge{background:linear-gradient(135deg, rgba(124,92,255,.25), rgba(46,204,113,.18));color:#efeaff;border:1px solid rgba(124,92,255,.35)}
+    @media (min-width: 720px){.admin-filter-grid,.admin-qa-grid{grid-template-columns:1fr 1fr}}
+    @media (min-width: 1100px){.admin-profile-grid{grid-template-columns:minmax(0,1.25fr) minmax(360px,.95fr)}.admin-qa-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  </style>
+
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <div class="tt-kicker">Painel administrativo</div>
+      <h1 class="tt-h1 mb-1">Perfil admin</h1>
+      <div class="tt-subtle">Seu hub de revisão: conta, filtros rápidos e qualidade do catálogo em uma tela só.</div>
+    </div>
+    <span class="tt-pill admin-badge">ADMIN</span>
+  </div>
+
+  <div class="admin-metric-grid mb-3">
+    <section class="tt-card p-3 admin-hero">
+      <div class="tt-subtle">Total</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.total if admin_stats else 0 }}</div>
+      <div class="tt-subtle">exercícios cadastrados</div>
+    </section>
+    <section class="tt-card p-3">
+      <div class="tt-subtle">Pendentes</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.pendentes if admin_stats else 0 }}</div>
+      <div class="tt-subtle">aguardando aprovação</div>
+    </section>
+    <section class="tt-card p-3">
+      <div class="tt-subtle">Sem GIF</div>
+      <div class="tt-h1" style="font-size:30px;">{{ admin_stats.sem_gif if admin_stats else 0 }}</div>
+      <div class="tt-subtle">precisando mídia</div>
+    </section>
+    <section class="tt-card p-3">
+      <div class="tt-subtle">Incompletos</div>
+      <div class="tt-h1" style="font-size:30px;">{{ ((admin_stats.sem_instrucao if admin_stats else 0) + (admin_stats.sem_grupo if admin_stats else 0)) }}</div>
+      <div class="tt-subtle">grupo ou instrução faltando</div>
+    </section>
+  </div>
+
+  <div class="admin-profile-grid">
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+        <div>
+          <div style="font-weight:900;font-size:16px;">Operações rápidas</div>
+          <div class="tt-subtle">Escolha o tipo de pendência e vá direto para a fila certa.</div>
+        </div>
+        <span class="tt-pill">Filtros</span>
+      </div>
+
+      <div class="admin-filter-grid">
+        <a href="{{ url_for('admin_exercicios', filter='pending') }}" class="admin-filter-card primary">
+          <span class="admin-filter-eyebrow">aprovação</span>
+          <span class="admin-filter-title">Pendentes</span>
+          <span class="admin-filter-sub">Exercícios novos aguardando sua liberação.</span>
+          <span class="admin-filter-count">{{ admin_stats.pendentes if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='no_gif') }}" class="admin-filter-card primary">
+          <span class="admin-filter-eyebrow">mídia</span>
+          <span class="admin-filter-title">Sem GIF</span>
+          <span class="admin-filter-sub">Complete a demonstração visual do exercício.</span>
+          <span class="admin-filter-count">{{ admin_stats.sem_gif if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='no_instruction') }}" class="admin-filter-card">
+          <span class="admin-filter-eyebrow">texto</span>
+          <span class="admin-filter-title">Sem instrução</span>
+          <span class="admin-filter-sub">Adicione o passo a passo da execução.</span>
+          <span class="admin-filter-count">{{ admin_stats.sem_instrucao if admin_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin_exercicios', filter='incomplete') }}" class="admin-filter-card">
+          <span class="admin-filter-eyebrow">qualidade</span>
+          <span class="admin-filter-title">Cadastro incompleto</span>
+          <span class="admin-filter-sub">Agrupa GIF, grupo ou instrução faltando.</span>
+          <span class="admin-filter-count">{{ ((admin_stats.sem_gif if admin_stats else 0) + (admin_stats.sem_instrucao if admin_stats else 0) + (admin_stats.sem_grupo if admin_stats else 0)) }}</span>
+        </a>
+      </div>
+
+      {% if admin_alerts %}
+      <div class="tt-stack-12 mt-3">
+        {% for item in admin_alerts %}
+        <div class="tt-note {% if item.tone == 'warning' %}tt-note-warn{% elif item.tone == 'danger' %}tt-note-danger{% endif %}">
+          <div class="tt-note-title">{{ item.title }}</div>
+          <div class="tt-note-body">{{ item.text }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="tt-card p-3" id="conta-admin">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <div class="tt-subtle">Conta</div>
+          <div class="tt-h1" style="font-size:16px;">{{ perfil.get('nome','') }}</div>
+          <div class="tt-subtle mt-1">Gerencie recuperação e aparência do painel.</div>
+        </div>
+        <span class="tt-pill">Segurança</span>
+      </div>
+
+      <hr class="my-3">
+
+      <form method="POST" action="{{ url_for('perfil') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <input type="hidden" name="form_name" value="recovery_email">
+
+        <label for="email_recuperacao" class="form-label" style="font-weight:800;">Email de recuperação</label>
+        <input type="email" class="form-control" id="email_recuperacao" name="email_recuperacao" value="{{ perfil.get('email_recuperacao','') }}" placeholder="seuemail@exemplo.com">
+        <div class="form-text">Esse email será usado se você precisar redefinir a senha.</div>
+
+        <div class="d-grid gap-2 mt-3">
+          <button type="submit" class="tt-btn tt-btn-primary w-100" data-vibrate="18">Salvar</button>
+          <a class="tt-btn tt-btn-ghost w-100" href="{{ url_for('esqueci_senha') }}">Redefinir senha</a>
+        </div>
+      </form>
+
+      <hr class="my-3">
+
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Aparência</div>
+          <div class="tt-subtle">Escolha como seu painel vai ficar durante a revisão.</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="darkModeToggle">
+          <label class="form-check-label" for="darkModeToggle" style="font-weight:800;">Modo escuro</label>
+        </div>
+      </div>
+
+      <script nonce="{{ csp_nonce }}">
+        (function () {
+          document.addEventListener("DOMContentLoaded", function () {
+            const el = document.getElementById("darkModeToggle");
+            if (window.syncThemeToggle) window.syncThemeToggle(el);
+          });
+        })();
+      </script>
+    </section>
+  </div>
+
+  <section class="tt-card p-3 mt-3">
+    <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+      <div>
+        <div style="font-weight:900; font-size:16px;">Qualidade do catálogo</div>
+        <div class="tt-subtle">Seu mapa rápido do que ainda precisa de atenção.</div>
+      </div>
+      <a href="{{ url_for('admin_exercicios', filter='all') }}" class="tt-btn tt-btn-ghost">Ver tudo</a>
+    </div>
+
+    <div class="admin-qa-grid mt-3">
+      <div class="tt-card p-3">
+        <div class="tt-subtle">Fila mais urgente</div>
+        <div style="font-weight:900; font-size:18px;">{{ admin_stats.pendentes if admin_stats else 0 }} pendentes</div>
+        <div class="tt-subtle mt-1">Comece por aqui para liberar novos exercícios.</div>
+      </div>
+      <div class="tt-card p-3">
+        <div class="tt-subtle">Mídia faltando</div>
+        <div style="font-weight:900; font-size:18px;">{{ admin_stats.sem_gif if admin_stats else 0 }} sem GIF</div>
+        <div class="tt-subtle mt-1">A demonstração visual melhora a execução.</div>
+      </div>
+      <div class="tt-card p-3">
+        <div class="tt-subtle">Texto faltando</div>
+        <div style="font-weight:900; font-size:18px;">{{ admin_stats.sem_instrucao if admin_stats else 0 }} sem instrução</div>
+        <div class="tt-subtle mt-1">Instruções claras reduzem erro de movimento.</div>
+      </div>
+      <div class="tt-card p-3">
+        <div class="tt-subtle">Classificação</div>
+        <div style="font-weight:900; font-size:18px;">{{ admin_stats.sem_grupo if admin_stats else 0 }} sem grupo</div>
+        <div class="tt-subtle mt-1">Grupo muscular certo melhora busca e organização.</div>
+      </div>
+    </div>
+  </section>
+</div>
+{% else %}
+<div class="tt-page">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="tt-h1">Sua conta</h1>
+      <div class="tt-subtle">Ajuste seu e-mail de recuperação, aparência e modo (Aluno/Personal).</div>
+    </div>
+  </div>
+
+  <div class="tt-grid" style="grid-template-columns: 1fr; gap: 12px;">
+
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-center justify-content-between gap-3">
+        <div>
+          <div class="tt-subtle">Perfil</div>
+          <div class="tt-h1" style="font-size:16px;">{{ perfil.get('nome','') }}</div>
+        </div>
+        <span class="tt-pill">{{ (perfil.get('active_role') or 'student')|replace('coach','Personal')|replace('student','Aluno') }}</span>
+      </div>
+
+      <hr class="my-3">
+
+      <form method="POST" action="{{ url_for('perfil') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <input type="hidden" name="form_name" value="recovery_email">
+
+        <label for="email_recuperacao" class="form-label" style="font-weight:800;">Email de recuperação</label>
+        <input
+          type="email"
+          class="form-control"
+          id="email_recuperacao"
+          name="email_recuperacao"
+          value="{{ perfil.get('email_recuperacao','') }}"
+          placeholder="seuemail@exemplo.com"
+        >
+        <div class="form-text">Use um email que você realmente acessa — é ele que vai te salvar se esquecer a senha.</div>
+
+        <button type="submit" class="tt-btn tt-btn-primary w-100 mt-3" data-vibrate="18">Salvar</button>
+      </form>
+
+      <hr class="my-3">
+
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div style="font-weight:900;">Aparência</div>
+          <div class="tt-subtle">Tema claro/escuro</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="darkModeToggle">
+          <label class="form-check-label" for="darkModeToggle" style="font-weight:800;">Modo escuro</label>
+        </div>
+      </div>
+
+      <script nonce="{{ csp_nonce }}">
+        (function () {
+          document.addEventListener("DOMContentLoaded", function () {
+            const el = document.getElementById("darkModeToggle");
+            if (window.syncThemeToggle) window.syncThemeToggle(el);
+          });
+        })();
+      </script>
+    </section>
+
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Modo</div>
+          <div class="tt-subtle">Se você é personal, alterna entre criar treinos e treinar.</div>
+        </div>
+      </div>
+
+      {% set is_personal = perfil.get('is_personal') %}
+      {% set role = perfil.get('active_role') or 'student' %}
+
+      {% if is_personal %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="student">
+            <button class="tt-btn tt-btn-ghost" type="submit" {% if role == 'student' %}disabled{% endif %} data-vibrate="12">Aluno</button>
+          </form>
+
+          <form method="POST" action="{{ url_for('alternar_modo_perfil') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" name="alvo" value="coach">
+            <button class="tt-btn tt-btn-primary" type="submit" {% if role == 'coach' %}disabled{% endif %} data-vibrate="12">Personal</button>
+          </form>
+        </div>
+        <div class="tt-note mt-3">
+          <div class="tt-note-title">Dica</div>
+          <div class="tt-note-body">No modo <b>Personal</b> você vê alunos e cria treinos. No modo <b>Aluno</b> você treina normalmente.</div>
+        </div>
+      {% else %}
+        <div class="tt-note mt-3">
+          <div class="tt-note-title">Ativar modo Personal</div>
+          <div class="tt-note-body">Crie treinos para alunos, acompanhe sessões e envie notas.</div>
+        </div>
+
+        <form class="mt-3" method="POST" action="{{ url_for('virar_coach') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Nome profissional</label>
+            <input class="form-control" name="personal_display_name" placeholder="Ex: Personal João" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Contato (opcional)</label>
+            <input class="form-control" name="personal_contact" placeholder="WhatsApp / Instagram / Email">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" style="font-weight:800;">Bio (opcional)</label>
+            <textarea class="form-control" name="personal_bio" rows="3" placeholder="Fale um pouco do seu trabalho"></textarea>
+          </div>
+
+          <button class="tt-btn tt-btn-primary w-100" type="submit" data-vibrate="18">Ativar agora</button>
+        </form>
+      {% endif %}
+    </section>
+
+    {% if is_admin_user %}
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Painel admin</div>
+          <div class="tt-subtle">Revise exercícios criados por usuários, aprove os bons e exclua os que não fizerem sentido.</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('admin_exercicios') }}" class="tt-btn tt-btn-primary w-100 mt-3">Abrir admin de exercícios</a>
+    </section>
+    {% endif %}
+
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-start justify-content-between gap-3">
+        <div>
+          <div style="font-weight:900;">Convites</div>
+          <div class="tt-subtle">Se algum personal te convidou, aparece aqui.</div>
+        </div>
+      </div>
+
+      {% if invites and invites|length > 0 %}
+        <div class="tt-list mt-3">
+          {% for inv in invites %}
+            {% set p = personal_by_id.get(inv.personal_id) if personal_by_id else None %}
+            <div class="tt-card p-3">
+              <div class="d-flex justify-content-between align-items-start gap-3">
+                <div>
+                  <div style="font-weight:900;">
+                    {{ (p.personal_display_name if p and p.personal_display_name else (p.nome if p else 'Personal')) }}
+                  </div>
+                  <div class="tt-subtle">Recebido em {{ inv.created_at|dt_br }}</div>
+                  {% if p and p.personal_contact %}
+                    <div class="tt-subtle">Contato: {{ p.personal_contact }}</div>
+                  {% endif %}
+                </div>
+                <div class="d-flex gap-2" style="flex:0 0 auto;">
+                  <form method="POST" action="{{ url_for('accept_invite', invite_id=inv.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                    <button class="tt-btn tt-btn-primary" type="submit" data-vibrate="18">Aceitar</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('reject_invite', invite_id=inv.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                    <button class="tt-btn tt-btn-ghost" type="submit">Recusar</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="tt-empty mt-3">
+          <div class="tt-empty-icon" aria-hidden="true">📩</div>
+          <div class="tt-empty-title">Sem convites</div>
+          <div class="tt-empty-sub">Quando um personal te enviar convite, ele vai aparecer aqui.</div>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="tt-card p-3">
+      <div style="font-weight:900;">Seus personals</div>
+      <div class="tt-subtle">Vínculos ativos (por enquanto, sem revogação pelo aluno).</div>
+
+      {% if links_as_student and links_as_student|length > 0 %}
+        <div class="tt-list mt-3">
+          {% for link in links_as_student %}
+            <div class="tt-card p-3">
+              <div style="font-weight:850;">Personal ID: {{ link.personal_id }}</div>
+              <div class="tt-subtle">Desde {{ link.created_at|dt_br }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="tt-empty mt-3">
+          <div class="tt-empty-icon" aria-hidden="true">🤝</div>
+          <div class="tt-empty-title">Nenhum vínculo</div>
+          <div class="tt-empty-sub">Você ainda não está vinculado a um personal.</div>
+        </div>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
+{% endif %}
+{% endblock %}
