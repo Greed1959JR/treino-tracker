@@ -258,22 +258,10 @@ def login_required(f):
 # =========================
 
 def _is_admin() -> bool:
-    """Define quem é admin.
-    Configure no Render/ambiente pelo menos UM:
-      - ADMIN_USER_ID (uuid do user no Supabase Auth)
-      - ADMIN_NOME (nome de login no app)
-    """
+    """Define quem é admin usando somente ADMIN_USER_ID."""
     admin_user_id = (os.getenv("ADMIN_USER_ID") or "").strip()
-    admin_nome = (os.getenv("ADMIN_NOME") or "").strip()
-
     uid = session.get("usuario_id")
-    nome = session.get("nome")
-
-    if admin_user_id and uid and uid == admin_user_id:
-        return True
-    if admin_nome and nome and nome.strip().lower() == admin_nome.lower():
-        return True
-    return False
+    return bool(admin_user_id and uid and uid == admin_user_id)
 
 
 def admin_required(f):
@@ -640,6 +628,7 @@ def _inject_current_profile():
         "current_profile": getattr(g, "profile", None),
         "unread_notes_count": getattr(g, "unread_notes_count", 0),
         "coach_unread_total": getattr(g, "coach_unread_total", 0),
+        "is_admin_user": _is_admin(),
     }
 
 # =========================
