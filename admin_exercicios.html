@@ -4,13 +4,17 @@
 
 {% block content %}
 <div class="container" style="max-width: 980px;">
-  <h2 style="margin: 16px 0;">Revisão de exercícios</h2>
-  {% set filter_labels = {'review': 'Fila de revisão', 'pending': 'Pendentes', 'no_gif': 'Sem GIF', 'no_instruction': 'Sem instrução', 'incomplete': 'Cadastro incompleto', 'all': 'Todos'} %}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px;">
-    <span style="font-size:.82rem;padding:6px 10px;border-radius:999px;background:rgba(124,92,255,.15);border:1px solid rgba(124,92,255,.28);">Filtro ativo: <b>{{ filter_labels.get(active_filter, 'Fila de revisão') }}</b></span>
-    <a href="{{ url_for('perfil') }}" style="font-size:.82rem;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);text-decoration:none;color:inherit;">Voltar ao perfil</a>
-  </div>
+  <h2 style="margin: 16px 0 8px;">Revisão de exercícios</h2>
   <p style="opacity:.85;margin-top:-6px;">Aqui ficam os exercícios pendentes e também os aprovados que ainda estão sem GIF, para você completar a mídia depois.</p>
+
+    <div class="tt-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0 8px;">
+    <a href="{{ url_for('admin_exercicios', filter='pendente') }}" class="tt-btn {{ 'tt-btn-primary' if current_filter == 'pendente' else 'tt-btn-ghost' }}">Pendentes</a>
+    <a href="{{ url_for('admin_exercicios', filter='no_gif') }}" class="tt-btn {{ 'tt-btn-primary' if current_filter == 'no_gif' else 'tt-btn-ghost' }}">Sem GIF</a>
+    <a href="{{ url_for('admin_exercicios', filter='no_instrucao') }}" class="tt-btn {{ 'tt-btn-primary' if current_filter == 'no_instrucao' else 'tt-btn-ghost' }}">Sem instrução</a>
+    <a href="{{ url_for('admin_exercicios', filter='incompleto') }}" class="tt-btn {{ 'tt-btn-primary' if current_filter == 'incompleto' else 'tt-btn-ghost' }}">Cadastro incompleto</a>
+    <a href="{{ url_for('admin_exercicios') }}" class="tt-btn {{ 'tt-btn-primary' if not current_filter else 'tt-btn-ghost' }}">Fila completa</a>
+    <a href="{{ url_for('perfil') }}" class="tt-btn tt-btn-ghost">Voltar ao perfil</a>
+  </div>
 
   {% if debug %}
     <div class="card" style="padding:12px;margin-top:12px;border:1px dashed rgba(255,255,255,.25);">

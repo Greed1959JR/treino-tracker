@@ -34,7 +34,7 @@
 
   <div class="tt-shell">
     <aside class="tt-sidebar" aria-label="Navegação">
-      <a class="tt-brand" href="{{ url_for('perfil') if is_admin_user else url_for('home') }}">
+      <a class="tt-brand" href="{{ url_for('home') }}">
         <span class="tt-brand-logo" aria-hidden="true">
           <img src="{{ url_for('static', filename='img/logo_tt_nav.png') }}" alt="">
         </span>
