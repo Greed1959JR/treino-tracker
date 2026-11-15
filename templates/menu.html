@@ -131,8 +131,8 @@
     align-items: center;
     justify-content: center;
     border-radius: 18px;
-    background: linear-gradient(135deg, #945cff, #cb79ff);
-    color: #f7ecff;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
     font-weight: 900;
     font-size: 1rem;
     letter-spacing: -.02em;
@@ -398,6 +398,36 @@
   }
   :root:not([data-theme="dark"]) .dot.today { outline-color: rgba(123,44,191,.7); }
 
+  /* Tema claro: o fundo do hero era translucido e ficava lavado.
+     Agora e um roxo cheio, e o card escuro "Treino de hoje" ganha contraste. */
+  :root:not([data-theme="dark"]) .hero {
+    background:
+      radial-gradient(56% 48% at 90% 0%, rgba(176,132,255,.38), transparent 60%),
+      linear-gradient(180deg, #5b2bb0, #2b1260);
+    border-color: rgba(91,43,176,.40);
+    box-shadow: 0 14px 30px rgba(59,24,120,.30);
+  }
+
+  /* Card "Em andamento" (continuar treino) */
+  .resume-card {
+    border-color: rgba(167,119,255,.55);
+    background:
+      radial-gradient(75% 70% at 100% 0%, rgba(143,78,255,.30), transparent 62%),
+      linear-gradient(180deg, rgba(143,78,255,.18), rgba(143,78,255,.08));
+  }
+  .resume-card .square-label,
+  .resume-cta { color: #c9a6ff; }
+  .resume-cta { font-size: .72rem; font-weight: 800; letter-spacing: .02em; }
+  :root:not([data-theme="dark"]) .glass-card.square-card.resume-card {
+    border-color: rgba(123,44,191,.45);
+    background:
+      radial-gradient(75% 70% at 100% 0%, rgba(123,44,191,.16), transparent 62%),
+      linear-gradient(180deg, rgba(123,44,191,.10), rgba(123,44,191,.04)),
+      var(--tt-card);
+  }
+  :root:not([data-theme="dark"]) .resume-card .square-label,
+  :root:not([data-theme="dark"]) .resume-cta { color: var(--tt-purple); }
+
 @media (max-width: 390px) {
     .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
@@ -471,6 +501,20 @@
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
 
+    {% if resume_session_id %}
+    {# Treino iniciado e nao finalizado: o card leva direto para continuar #}
+    <a class="glass-card square-card square-link history-card resume-card" href="{{ url_for('treino_em_andamento', sessao_id=resume_session_id) }}" data-vibrate="14">
+      <div class="square-top">
+        <div class="square-label">Em andamento</div>
+        <div class="square-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10.2-6.5a1 1 0 0 0 0-1.7L9.53 4.65A1 1 0 0 0 8 5.5Z"/></svg>
+        </div>
+        <p class="square-main">{{ resume_name }}</p>
+        <div class="square-sub">{{ resume_sub }}</div>
+      </div>
+      <div class="square-foot"><span class="resume-cta">Continuar</span><span class="mini-arrow">›</span></div>
+    </a>
+    {% else %}
     <a class="glass-card square-card square-link history-card" href="{{ url_for('historico') }}">
       <div class="square-top">
         <div class="square-label">Histórico</div>
@@ -480,6 +524,7 @@
       </div>
       <div class="square-foot"><span></span><span class="mini-arrow">›</span></div>
     </a>
+    {% endif %}
   </div>
 
   <div class="section-title">Acessos rápidos</div>
