@@ -1119,6 +1119,17 @@ def home():
 
 @app.route("/health")
 def health():
+    """Health check para o UptimeRobot.
+
+    Faz uma leitura minima no Supabase: assim o ping tambem conta como atividade
+    no banco e evita que o projeto free seja pausado por inatividade.
+    Se o banco falhar, responde 503 (o UptimeRobot avisa).
+    """
+    try:
+        supabase.table("exercicios").select("id").limit(1).execute()
+    except Exception as e:
+        app.logger.warning("health: falha ao consultar Supabase: %s", type(e).__name__)
+        return "db error", 503
     return "ok", 200
 
 
