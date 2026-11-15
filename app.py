@@ -2259,6 +2259,31 @@ def menu():
             else:
                 last_workout_sub = f"Treinado em {_fmt_br_date(raw_last)}"
 
+    # Sessao em andamento (iniciada e nao finalizada): o card "Historico" vira "Continuar treino".
+    # Mesma regra do botao "Iniciar": sessao aberta = finalizado_em vazio.
+    resume_session_id = None
+    resume_name = ""
+    resume_sub = ""
+    aberta = next((s for s in sessoes if not s.get("finalizado_em")), None)
+    if aberta and aberta.get("id"):
+        resume_session_id = aberta["id"]
+        resume_name = treinos_map.get(aberta.get("treino_id"), "Treino")
+        resume_sub = "Toque para continuar"
+        dt_ini = _parse_iso_dt(aberta.get("iniciado_em"))
+        if dt_ini:
+            try:
+                tz_br = ZoneInfo("America/Sao_Paulo")
+                dt_br = (dt_ini if dt_ini.tzinfo else dt_ini.replace(tzinfo=timezone.utc)).astimezone(tz_br)
+                dias = (datetime.now(tz_br).date() - dt_br.date()).days
+                if dias <= 0:
+                    resume_sub = f"Iniciado hoje às {dt_br.strftime('%H:%M')}"
+                elif dias == 1:
+                    resume_sub = "Iniciado ontem"
+                else:
+                    resume_sub = f"Iniciado em {dt_br.strftime('%d/%m')}"
+            except Exception:
+                pass
+
     try:
         latest_checkin = (
             supabase.table("checkins")
@@ -2293,6 +2318,9 @@ def menu():
         last7_days=last7_days,
         last_workout_name=last_workout_name,
         last_workout_sub=last_workout_sub,
+        resume_session_id=resume_session_id,
+        resume_name=resume_name,
+        resume_sub=resume_sub,
         checkin_weight_text=checkin_weight_text,
         checkin_sub=checkin_sub,
     )
