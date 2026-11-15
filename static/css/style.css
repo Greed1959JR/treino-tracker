@@ -2885,3 +2885,41 @@ html, body{
   z-index: 10001;
 }
 
+/* =======================
+   Botão "Instalar app" (PWA)
+======================= */
+/* display:flex de outras classes ignora o atributo hidden; força esconder */
+[data-install-app][hidden]{ display: none !important; }
+
+.tt-install-btn{
+  color: var(--tt-purple);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tt-install-btn:hover{ color: var(--tt-purple-dark); text-decoration: underline; }
+:root[data-theme="dark"] .tt-install-btn{ color: rgba(196,181,253,.95); }
+
+.tt-install-overlay{
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10,6,19,.62);
+}
+.tt-install-box{
+  width: min(420px, 100%);
+  padding: 22px 20px;
+  border-radius: 20px;
+  background: var(--tt-card);
+  background-color: #fff;
+  color: var(--tt-text);
+  border: 1px solid var(--tt-border);
+  box-shadow: 0 20px 50px rgba(0,0,0,.35);
+}
+:root[data-theme="dark"] .tt-install-box{ background-color: #1a1030; }
+.tt-install-title{ font-size: 1.1rem; font-weight: 700; margin: 0 0 12px; }
+.tt-install-steps{ padding-left: 1.2rem; margin: 0 0 16px; line-height: 1.45; }
+.tt-install-steps li{ margin-bottom: 8px; }
+

@@ -67,6 +67,14 @@
             {% include 'menus/menu_student.html' %}
           {% endif %}
         {% endif %}
+
+        {# Botão de instalar o app (escondido por padrão; o JS mostra quando der para instalar) #}
+        <a href="#" class="tt-nav-item" data-install-app hidden>
+          <span class="tt-ico" aria-hidden="true">
+            <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM12 3v10.2l3.6-3.6L17 11l-5 5-5-5 1.4-1.4L11 13.2V3h1z"/></svg>
+          </span>
+          <span>Instalar app</span>
+        </a>
       </nav>
     </aside>
 
@@ -172,6 +180,7 @@
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
   <script src="{{ url_for('static', filename='js/prefetch.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/pwa_install.js') }}"></script>
 <!-- Drawer de Notificações (abre sem navegar) -->
 <div id="ttNotifOverlay" class="tt-notif-overlay" hidden></div>
 <aside id="ttNotifDrawer" class="tt-notif-drawer" aria-label="Notificações" aria-hidden="true">
