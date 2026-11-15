@@ -351,6 +351,53 @@
   .logout-link strong { color: #fff; font-size: .95rem; }
   .logout-link span { color: rgba(255,255,255,.56); font-size: .83rem; }
 
+  /* =======================
+     TEMA CLARO
+     A tela foi desenhada para o escuro (texto branco fixo). Aqui os cards
+     fora do hero passam a usar as variaveis do tema claro. O hero e o card
+     "Treino de hoje" continuam escuros de proposito.
+  ======================= */
+  :root:not([data-theme="dark"]) .glass-card:not(.hero) {
+    background: var(--tt-card);
+    border-color: var(--tt-border);
+    box-shadow: 0 6px 18px rgba(17,24,39,.08);
+  }
+  :root:not([data-theme="dark"]) .square-card {
+    background:
+      radial-gradient(75% 70% at 100% 0%, rgba(123,44,191,.07), transparent 62%),
+      var(--tt-card);
+  }
+  :root:not([data-theme="dark"]) .square-label,
+  :root:not([data-theme="dark"]) .section-title,
+  :root:not([data-theme="dark"]) .days,
+  :root:not([data-theme="dark"]) .day-num { color: var(--tt-muted); }
+  :root:not([data-theme="dark"]) .square-main,
+  :root:not([data-theme="dark"]) .calendar-count,
+  :root:not([data-theme="dark"]) .shortcut-title,
+  :root:not([data-theme="dark"]) .logout-link strong,
+  :root:not([data-theme="dark"]) .square-icon { color: var(--tt-text); }
+  :root:not([data-theme="dark"]) .square-sub,
+  :root:not([data-theme="dark"]) .calendar-count span,
+  :root:not([data-theme="dark"]) .shortcut-sub,
+  :root:not([data-theme="dark"]) .logout-link span,
+  :root:not([data-theme="dark"]) .logout-link > div:last-child { color: var(--tt-muted); }
+  :root:not([data-theme="dark"]) .square-icon,
+  :root:not([data-theme="dark"]) .mini-arrow,
+  :root:not([data-theme="dark"]) .shortcut-icon {
+    background: rgba(123,44,191,.10);
+    border-color: rgba(123,44,191,.16);
+    color: var(--tt-purple);
+  }
+  :root:not([data-theme="dark"]) .dot {
+    background: rgba(17,24,39,.10);
+    border-color: rgba(17,24,39,.08);
+  }
+  :root:not([data-theme="dark"]) .dot.on {
+    background: linear-gradient(180deg, #9d4edd, #7b2cbf);
+    border-color: rgba(123,44,191,.35);
+  }
+  :root:not([data-theme="dark"]) .dot.today { outline-color: rgba(123,44,191,.7); }
+
 @media (max-width: 390px) {
     .home-wrap { padding: 6px 14px 24px; }
     .hero { padding: 16px; }
