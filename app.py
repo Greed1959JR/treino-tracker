@@ -1126,9 +1126,13 @@ def health():
     Se o banco falhar, responde 503 (o UptimeRobot avisa).
     """
     try:
-        supabase.table("exercicios").select("id").limit(1).execute()
+        # Com a service_role (se configurada) a checagem nao depende das permissoes/RLS
+        # da tabela para o usuario anonimo. E so leitura de 1 linha.
+        client = get_supabase_client(use_service_role=True) if _SUPABASE_SERVICE_ROLE_KEY else supabase
+        client.table("exercicios").select("id").limit(1).execute()
     except Exception as e:
-        app.logger.warning("health: falha ao consultar Supabase: %s", type(e).__name__)
+        # O erro completo vai para o log do Render (procure por "health:").
+        app.logger.warning("health: falha ao consultar Supabase: %s: %s", type(e).__name__, str(e)[:300])
         return "db error", 503
     return "ok", 200
 
