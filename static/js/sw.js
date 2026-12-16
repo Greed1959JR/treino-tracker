@@ -4,7 +4,7 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v12';
+const CACHE_NAME = 'tt-static-v13';
 const ASSETS = [
   '/static/css/style.css',
   '/static/css/password_toggle.css',
@@ -62,6 +62,11 @@ self.addEventListener('fetch', (event) => {
 
   // Não cacheia chamadas de API / auth
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/auth')) return;
+
+  // Arquivos com versão no endereço (style.css?v=...): o navegador cuida sozinho.
+  // O endereço muda a cada publicação, então o cache do navegador já basta — e
+  // passar pelo SW (clonar + guardar a resposta) deixava o CSS sem aplicar no iPhone.
+  if (url.origin === self.location.origin && url.searchParams.has('v')) return;
 
   // Assets estáticos: SWR
   if (
