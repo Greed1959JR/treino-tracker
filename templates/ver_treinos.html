@@ -80,9 +80,10 @@
   </li>
   {% endfor %}
 </ul>
+<!-- SortableJS: carregado só nas telas que reordenam (antes ia em TODAS as páginas via base.html) -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js" crossorigin="anonymous" defer></script>
 <script nonce="{{ csp_nonce }}">
   // Reordenação touch-friendly (mobile/desktop) com SortableJS
-  // OBS: o SortableJS é incluído no final do <body> (base.html).
   // Como este script fica dentro do conteúdo da página, ele roda antes.
   // Por isso inicializamos no `load` e ainda fazemos retry rápido se necessário.
   (function () {

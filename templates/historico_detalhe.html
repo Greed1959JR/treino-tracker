@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Sessão · {{ treino.nome }} · Treino Tracker{% endblock %}
 {% block topbar_title %}Sessão{% endblock %}
+{% from "_media.html" import ex_img %}
 
 {% macro gif_src(g) -%}
   {%- if not g -%}
@@ -128,7 +129,7 @@
       <div class="tt-card p-3 tt-press">
         <div class="d-flex gap-3">
           <div class="tt-ex-thumb" style="flex:0 0 auto;">
-            <img src="{{ gif_src(g) }}" alt="{{ ex.get('nome','Exercício') }}" loading="lazy">
+            {{ ex_img(g, alt=ex.get('nome','Exercício'), fallback=url_for('static', filename='img/logo_tt_nav.png')) }}
           </div>
           <div style="flex:1 1 auto; min-width:0;">
             <div class="d-flex align-items-center justify-content-between gap-2">

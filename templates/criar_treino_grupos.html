@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Criar treino · Treino Tracker{% endblock %}
 {% block topbar_title %}Criar treino{% endblock %}
+{% from "_media.html" import ex_img %}
 
 {% block content %}
 <div class="tt-page-head">
@@ -39,19 +40,30 @@
   </div>
 
   <div class="row g-3" id="ttCriarGruposGrid">
-    {% for ex in exercicios %}
-      <div class="col-12 col-md-6 col-lg-4 tt-cg-item" data-search="{{ (ex.nome ~ ' ' ~ (ex.grupo or ''))|lower }}">
+    {% for it in itens %}
+     {% set vs = it.variacoes %}
+     <div class="col-12 col-md-6 col-lg-4 tt-cg-item{% if it.familia %} tt-cg-fam{% endif %}"{% if it.familia %} data-vfam{% endif %}
+          data-search="{{ ((it.familia or '') ~ ' ' ~ (vs|map(attribute='nome')|join(' ')) ~ ' ' ~ (vs[0].grupo or ''))|lower }}">
+      {% if it.familia %}
+        <div class="tt-cg-famhead">
+          <div class="fw-semibold">{{ it.familia }} <span class="tt-fam-count">{{ vs|length }} variações · toque para escolher</span></div>
+          <div class="tt-var-chips" role="group" aria-label="Variações de {{ it.familia }}">
+            {% for v in vs %}
+              <button type="button" class="tt-var-chip" data-var="{{ v.id }}"
+                      aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ v.rotulo }}<span class="tt-var-dot" aria-hidden="true"></span></button>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+      {% for ex in vs %}
+      <div class="tt-cg-var" data-vvar="{{ ex.id }}"{% if not loop.first %} hidden{% endif %}>
 
         <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
 
         <label class="tt-ex-card tt-press" for="ex_{{ ex.id }}">
           <div class="tt-media">
             {% if ex.gif %}
-              {% if ex.gif.startswith('http://') or ex.gif.startswith('https://') %}
-                <img src="{{ ex.gif }}" class="tt-img" alt="{{ ex.nome }}">
-              {% else %}
-                <img src="{{ url_for('static', filename=ex.gif.replace('static/', '')) }}" class="tt-img" alt="{{ ex.nome }}">
-              {% endif %}
+              {{ ex_img(ex.gif, alt=ex.nome, cls='tt-img') }}
             {% else %}
               <div class="tt-empty">Sem mídia</div>
             {% endif %}
@@ -93,6 +105,8 @@
         </div>
 
       </div>
+      {% endfor %}
+     </div>
     {% else %}
       <div class="col-12">
         <div class="text-muted text-center py-4">Nenhum exercício encontrado para esses grupos.</div>
@@ -117,11 +131,13 @@
       it.style.display = (!q || hay.includes(q)) ? '' : 'none';
     });
   });
+
 })();
 </script>
 
 {% include "_criar_exercicio_modal.html" %}
 <script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script src="{{ url_for('static', filename='js/variacoes_pick.js') }}"></script>
 <script nonce="{{ csp_nonce }}">
   (function(){
     const btn = document.getElementById('ttOpenCreateExercise');

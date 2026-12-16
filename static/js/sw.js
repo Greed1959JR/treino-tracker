@@ -4,14 +4,14 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v7';
+const CACHE_NAME = 'tt-static-v12';
 const ASSETS = [
   '/static/css/style.css',
   '/static/css/password_toggle.css',
   '/static/js/theme.js',
   '/static/js/app_ui.js',
+  '/static/js/media_lite.js',
   '/static/js/password_toggle.js',
-  '/static/js/prefetch.js',
   '/static/js/notifications.js',
   '/static/img/logo_tt_nav.png',
   '/static/img/logo_tt_transparent.png',

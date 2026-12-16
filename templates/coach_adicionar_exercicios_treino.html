@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Personal · Adicionar exercícios{% endblock %}
+{% from "_media.html" import ex_img %}
 
 
 {% block topbar_title %}Adicionar{% endblock %}
@@ -39,11 +40,7 @@
         <label class="tt-ex-card" for="ex_{{ ex.id }}">
           <div class="tt-media">
             {% if ex.gif %}
-              {% if ex.gif.startswith('http://') or ex.gif.startswith('https://') %}
-                <img src="{{ ex.gif }}" class="tt-img" alt="{{ ex.nome }}">
-              {% else %}
-                <img src="{{ url_for('static', filename=ex.gif.replace('static/', '')) }}" class="tt-img" alt="{{ ex.nome }}">
-              {% endif %}
+              {{ ex_img(ex.gif, alt=ex.nome, cls='tt-img') }}
             {% else %}
               <div class="tt-empty">Sem mídia</div>
             {% endif %}

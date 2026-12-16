@@ -15,6 +15,12 @@
   <meta name="apple-mobile-web-app-title" content="Treino Tracker">
   {% block head_extra %}{% endblock %}
 
+  <!-- Modo leve: em aparelhos fracos (≤4 GB RAM ou ≤4 núcleos) desliga efeitos caros (blur, sombras, animações). Ver style.css (html.tt-lite) -->
+  <script nonce="{{ csp_nonce }}">
+    (function(){try{var n=navigator,m=n.deviceMemory||0,c=n.hardwareConcurrency||0;
+      if((m&&m<=4)||(c&&c<=4)||localStorage.getItem('tt_lite')==='1')document.documentElement.classList.add('tt-lite');}catch(_){}})();
+  </script>
+
   <!-- Fonte -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
@@ -179,7 +185,9 @@
   <!-- Tema (modo escuro) + utilitários -->
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/password_toggle.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/prefetch.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/media_lite.js') }}"></script>
+  {# prefetch.js desativado: o HTML pré-carregado não era reaproveitado (sem cache),
+     então cada página era gerada 2x no servidor (e 7x com o prefetch "comum"). #}
   <script src="{{ url_for('static', filename='js/pwa_install.js') }}"></script>
 <!-- Drawer de Notificações (abre sem navegar) -->
 <div id="ttNotifOverlay" class="tt-notif-overlay" hidden></div>
@@ -213,9 +221,7 @@
   })();
 </script>
 
-
-  <!-- SortableJS (reordenar no mobile) -->
-  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js" crossorigin="anonymous"></script>
+  {# SortableJS agora é carregado só em ver_treinos.html e editar_treino.html #}
 
 </body>
 </html>

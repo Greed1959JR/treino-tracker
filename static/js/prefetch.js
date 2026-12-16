@@ -9,6 +9,14 @@
   // Desliga prefetch em telas sensíveis (ex.: treino em andamento)
   if (document.querySelector('meta[name="tt-disable-prefetch"]')) return;
 
+  // Aparelhos com pouca RAM ou economia de dados: sem prefetch.
+  // Cada prefetch baixa e guarda uma página inteira em memória; em celular
+  // fraco isso compete com a página atual e piora a fluidez.
+  const _nav = navigator || {};
+  const _conn = _nav.connection || {};
+  if ((_nav.deviceMemory && _nav.deviceMemory <= 2) || _conn.saveData) return;
+  const LOW_END = (_nav.deviceMemory && _nav.deviceMemory <= 4) || (_nav.hardwareConcurrency && _nav.hardwareConcurrency <= 4);
+
 
   const seen = new Set();
 
@@ -54,6 +62,7 @@
   const COMMON = ["/menu", "/ver_treinos", "/grupos", "/historico", "/exercicios", "/analytics"];
   schedule(() => {
     if (document.hidden) return;
+    if (LOW_END) return; // em aparelho intermediário: só prefetch por intenção (toque)
     const conn = navigator.connection;
     if (conn && (conn.saveData || String(conn.effectiveType || "").includes("2g"))) return;
     COMMON.forEach((u) => prefetch(u));
