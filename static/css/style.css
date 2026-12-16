@@ -3079,3 +3079,24 @@ html.tt-lite .tt-confetti{ display: none !important; }
 .tt-var-dot{ display:none; width:7px; height:7px; border-radius:50%; background:#22c55e; margin-left:6px; vertical-align:middle; }
 .tt-var-chip.tt-var-on .tt-var-dot{ display:inline-block; }
 [data-vvar][hidden]{ display:none !important; }
+
+/* ===== Menus flutuantes com fundo sólido =====
+   No tema escuro o --tt-card é quase transparente (8% de branco) e dependia do blur.
+   Sem blur (modo leve, ou iPhone), o texto de baixo aparecia por trás do menu. */
+:root{ --tt-pop-bg: #ffffff; }
+:root[data-theme="dark"]{ --tt-pop-bg: #1c1130; }
+
+.tt-kebab-menu,
+.tt-menu-pop,
+.dropdown-menu,
+.tt-swap-sheet{
+  background: var(--tt-pop-bg) !important;
+}
+
+html.tt-lite .tt-topbar,
+html.tt-lite .tt-bottomnav,
+html.tt-lite .tt-bottom-nav,
+html.tt-lite .tt-sidebar,
+html.tt-lite .tt-burger{
+  background: var(--tt-pop-bg) !important;
+}
