@@ -649,6 +649,15 @@ def _cache_fresh(entry):
 
 
 @app.after_request
+def _cache_static_versionado(resp):
+    # style.css?v=... nunca muda com o mesmo endereço: o celular pode guardar por 1 ano
+    # (não precisa nem perguntar ao servidor, o que acelera muito no Render grátis).
+    if request.path.startswith("/static/") and request.args.get("v") and resp.status_code == 200:
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return resp
+
+
+@app.after_request
 def _invalidate_user_cache_on_write(resp):
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         _invalidate_user_cache(session.get("usuario_id"))
@@ -1326,6 +1335,17 @@ def service_worker_root():
     return resp
 
 
+def _nome_tem_conta(nome: str) -> bool:
+    """True se já existe conta cujo nome vira o mesmo e-mail interno (ex.: 'João' = 'joao')."""
+    alvo = _slugify_username(nome)
+    try:
+        admin_sb = get_supabase_client(use_service_role=True)
+        rows = admin_sb.table("perfis").select("nome").execute().data or []
+        return any(_slugify_username(p.get("nome") or "") == alvo for p in rows)
+    except Exception:
+        return True  # na dúvida, sugere conferir a senha
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -1341,9 +1361,16 @@ def login():
         r = _auth_signin(internal_email, senha)
 
         if r.status_code >= 400:
-            # evita vazar detalhes
-            flash("Nome ou senha inválidos.", "danger")
-            return render_template("login.html"), 401
+            if r.status_code == 429:
+                flash("Muitas tentativas seguidas. Espere um minuto e tente de novo.", "warning")
+                return render_template("login.html", nome=nome), 429
+            # Diz se o problema é a senha ou o nome (o cadastro já revela se o nome existe,
+            # então isso não expõe nada novo — e evita o "cadastro diz que existe, login diz que não").
+            if _nome_tem_conta(nome):
+                flash("Senha incorreta para esse nome. Se esqueceu, use \"Esqueci minha senha\".", "danger")
+            else:
+                flash("Não existe conta com esse nome. Confira como digitou ou crie uma conta.", "danger")
+            return render_template("login.html", nome=nome), 401
 
         payload = r.json() or {}
         access_token = payload.get("access_token")
@@ -2297,7 +2324,9 @@ def cadastro():
             app.logger.warning("Cadastro falhou (%s): %s %s", r.status_code, code, msg)
 
             if "already" in msg or "exists" in code or "already" in code:
-                flash("Esse nome já está em uso. Se a conta é sua, faça login.", "danger")
+                flash("Esse nome já tem conta (maiúsculas, acentos e espaços não contam: "
+                      "\"João Silva\" é o mesmo que \"joaosilva\"). Escolha outro nome "
+                      "ou, se a conta é sua, faça login.", "danger")
             elif "password" in msg or "password" in code:
                 flash("Senha fraca: use pelo menos 6 caracteres.", "danger")
             elif r.status_code == 429 or "rate" in msg:
