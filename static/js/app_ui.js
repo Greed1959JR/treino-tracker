@@ -39,6 +39,41 @@
   };
 
   // -------------------------
+  // Evita envio duplo de formulários (toque duplo no botão)
+  // - Bug real: no cadastro, o 2º envio respondia "nome já existe" (o 1º já
+  //   tinha criado a conta) e ainda sobrescrevia o cookie de login.
+  // - Trava o form no 1º envio; destrava se outro handler cancelou o envio
+  //   (ex.: confirm() respondido com "Cancelar") ou ao voltar pelo histórico.
+  // -------------------------
+  function ttFormButtons(f){
+    return f.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]');
+  }
+  function ttUnlockForm(f){
+    delete f.dataset.ttLock;
+    ttFormButtons(f).forEach(b => { b.disabled = false; });
+  }
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement)) return;
+    if ((f.getAttribute("method") || "get").toLowerCase() !== "post") return;
+    if (f.hasAttribute("data-allow-resubmit")) return;
+
+    if (f.dataset.ttLock === "1") { e.preventDefault(); return; }
+    f.dataset.ttLock = "1";
+
+    setTimeout(() => {
+      // outro handler cancelou e não vai enviar depois → destrava
+      if (e.defaultPrevented && f.dataset.ttSubmitting !== "1") { ttUnlockForm(f); return; }
+      ttFormButtons(f).forEach(b => { b.disabled = true; });
+      // segurança: se a resposta demorar muito/falhar, libera de novo
+      setTimeout(() => ttUnlockForm(f), 15000);
+    }, 0);
+  }, true);
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll("form[data-tt-lock]").forEach(ttUnlockForm);
+  });
+
+  // -------------------------
   // Bottom nav active
   // -------------------------
   document.querySelectorAll(".tt-bottomnav-item").forEach(a => {

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Treino em andamento · Treino Tracker{% endblock %}
 {% block body_class %}tt-training{% endblock %}
+{% from "_media.html" import ex_img %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -88,16 +89,25 @@
       {% set gif = it.exercicios.get('gif') %}
       {% if gif %}
         <div class="gif-frame mb-2">
-          {% if gif.startswith('http://') or gif.startswith('https://') %}
-            <img src="{{ gif }}" alt="{{ it.exercicios.get('nome','') }}" class="exercise-gif">
-          {% else %}
-            <img src="{{ url_for('static', filename=gif.replace('static/', '')) }}" alt="{{ it.exercicios.get('nome','') }}" class="exercise-gif">
-          {% endif %}
+          {{ ex_img(gif, alt=it.exercicios.get('nome',''), cls='exercise-gif') }}
         </div>
       {% endif %}
 
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
       <div class="text-muted small mb-2">{{ it.exercicios.get('grupo','') }}</div>
+
+      {% if it.variacoes %}
+        <div class="tt-swap mb-2">
+          <button class="btn btn-outline-secondary btn-sm tt-swap-btn" type="button" aria-expanded="false">🔁 Trocar variação</button>
+          <div class="tt-swap-sheet" hidden>
+            {% for v in it.variacoes %}
+              <button type="button" class="tt-var-chip" data-ex="{{ v.id }}"
+                      aria-pressed="{{ 'true' if v.id == it.exercicio_id else 'false' }}"
+                      {% if v.id == it.exercicio_id %}disabled{% endif %}>{{ v.rotulo }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
 
       <!-- Visualização (somente no modo foco): mantém Carga/Séries/Reps visíveis -->
       <div class="tt-quick-stats d-flex flex-wrap gap-2 mb-2 small">
@@ -303,7 +313,8 @@
     const grid = document.getElementById('ttCardsGrid');
     if (grid && window.MutationObserver){
       const obs = new MutationObserver(() => { try{ ttAtualizarProgresso(); }catch(e){} });
-      obs.observe(grid, { attributes:true, subtree:true, attributeFilter:['data-concluido','class'] });
+      // Só observa data-concluido (observar 'class' disparava a cada toque/animação)
+      obs.observe(grid, { attributes:true, subtree:true, attributeFilter:['data-concluido'] });
     }
   });
 
@@ -365,6 +376,42 @@
       btn.textContent = old;
     }
   }
+
+  // =========================
+  // TROCAR VARIAÇÃO (ex.: Supino reto → Supino reto halter)
+  // O progresso das séries fica salvo no aparelho (por item), então recarregar é seguro.
+  // =========================
+  document.addEventListener('click', async function(ev){
+    const toggle = ev.target.closest('.tt-swap-btn');
+    if (toggle) {
+      const sheet = toggle.parentElement.querySelector('.tt-swap-sheet');
+      const open = sheet.hidden;
+      sheet.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      return;
+    }
+    const chip = ev.target.closest('.tt-swap-sheet .tt-var-chip');
+    if (!chip || chip.disabled) return;
+    const card = chip.closest('[data-sxe]');
+    if (!card) return;
+    card.querySelectorAll('.tt-swap-sheet .tt-var-chip').forEach(function(c){ c.disabled = true; });
+    chip.textContent = 'Trocando…';
+    try {
+      const resp = await fetch(`/sessao_exercicio/${card.dataset.sxe}/trocar`, {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-Requested-With":"XMLHttpRequest", "X-CSRF-Token": window.CSRF_TOKEN },
+        credentials: "same-origin",
+        body: JSON.stringify({ exercicio_id: chip.dataset.ex })
+      });
+      const data = await resp.json().catch(()=>({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'erro');
+      location.reload();
+    } catch (e) {
+      console.error(e);
+      ttToast(e.message && e.message !== 'erro' ? e.message : "Erro ao trocar", true);
+      location.reload();
+    }
+  });
 
   async function removerCard(card) {
     const sxe = card.dataset.sxe;
@@ -924,6 +971,7 @@
     function end() {
       if (!dragging) return;
       dragging = false;
+      unbindDragListeners();
 
       // TAP (sem arrastar): abre o painel do timer
       if (!didMove) {
@@ -939,14 +987,27 @@
       const rect = fab.getBoundingClientRect();
       localStorage.setItem("tt_fab_pos", JSON.stringify({ x: rect.left, y: rect.top }));
     }
-fab.addEventListener("mousedown", start);
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", end);
+    // PERFORMANCE: os listeners de movimento só existem DURANTE o arraste.
+    // Antes ficavam sempre ligados na janela com passive:false, o que obriga o
+    // navegador a esperar o JS a cada toque de rolagem (scroll travando no celular).
+    function bindDragListeners() {
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", end);
+      window.addEventListener("touchmove", move, { passive: false });
+      window.addEventListener("touchend", end);
+      window.addEventListener("touchcancel", end);
+    }
+    function unbindDragListeners() {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+      window.removeEventListener("touchmove", move, { passive: false });
+      window.removeEventListener("touchend", end);
+      window.removeEventListener("touchcancel", end);
+    }
 
+    fab.addEventListener("mousedown", (e) => { start(e); bindDragListeners(); });
     // passive:false é necessário para permitir preventDefault no mobile
-    fab.addEventListener("touchstart", start, { passive: false });
-    window.addEventListener("touchmove", move, { passive: false });
-    window.addEventListener("touchend", end);
+    fab.addEventListener("touchstart", (e) => { start(e); bindDragListeners(); }, { passive: false });
   })();
 
   ttAtualizarProgresso();
@@ -1081,7 +1142,6 @@ fab.addEventListener("mousedown", start);
 
   .tt-done{
     opacity: .55;
-    filter: grayscale(.2);
   }
 
   /* Auto-save pendente (silencioso) */

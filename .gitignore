@@ -1,0 +1,22 @@
+# Segredos (chaves do Supabase, OpenAI, Resend...) — NUNCA subir para o GitHub
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Sessões locais do Flask-Session
+flask_session/
+
+# Editor / sistema
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
+
+# registro da unificação de exercícios (necessário para --desfazer; fica só no PC)
+tools/unificar_log*.json

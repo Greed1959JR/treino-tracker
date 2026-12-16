@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Exercícios · {{ grupo }} · Treino Tracker{% endblock %}
 {% block topbar_title %}Exercícios{% endblock %}
+{% from "_media.html" import ex_img %}
 
 {% macro gif_src(g) -%}
   {%- if not g -%}
@@ -30,12 +31,12 @@
       <input class="tt-search-input" type="search" placeholder="Buscar exercício…" data-tt-search data-tt-target="#ttExList" aria-label="Buscar exercício">
     </div>
     <div class="d-flex flex-wrap gap-2 mt-3">
-      <span class="tt-pill">{{ (exs|length) if exs else 0 }} exercícios</span>
+      <span class="tt-pill">{{ total }} exercícios</span>
       <a class="tt-pill" href="{{ url_for('criar_treino') }}">Criar treino</a>
     </div>
   </div>
 
-  {% if not exs %}
+  {% if not itens %}
     <div class="tt-card p-4">
       <div class="tt-empty">
         <div class="tt-empty-icon" aria-hidden="true">🏋️</div>
@@ -48,23 +49,38 @@
       <button type="button" class="tt-btn tt-btn-ghost tt-btn-sm tt-press" id="ttOpenCreateExercise">Não achou? Criar exercício</button>
     </div>
 
+    {% set logo = url_for('static', filename='img/logo_tt_nav.png') %}
     <div class="tt-list" id="ttExList" data-tt-list>
-      {% for ex in exs %}
-        <a class="tt-card p-3 tt-press tt-ex-link" data-tt-item data-tt-name="{{ ex.nome }}" href="{{ url_for('exercicio_detalhe', id=ex.id) }}">
+      {% for it in itens %}
+        {% set vs = it.variacoes %}
+        {# variação mostrada primeiro: a 1ª que tiver GIF #}
+        {% set ns = namespace(sel=vs[0]) %}
+        {% for v in vs %}{% if v.gif and not ns.sel.gif %}{% set ns.sel = v %}{% endif %}{% endfor %}
+        {% set m = ex_media(ns.sel.gif) %}
+        <div class="tt-card p-3 tt-ex-link{% if it.familia %} tt-fam{% endif %}" data-tt-item
+             data-tt-name="{{ it.familia or '' }} {% for v in vs %}{{ v.nome }} {% endfor %}">
           <div class="tt-ex-thumb">
-            <img src="{{ gif_src(ex.gif) }}" alt="{{ ex.nome }}" loading="lazy">
+            <img src="{{ m.poster or (logo if not m.anim else 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7') }}"
+                 data-anim="{{ m.anim }}" data-poster="{{ m.poster or (logo if not m.anim else '') }}"
+                 alt="{{ ns.sel.nome }}" loading="lazy" decoding="async" draggable="false">
           </div>
           <div class="tt-ex-body">
-            <div class="tt-ex-name">{{ ex.nome }}</div>
-            <div class="tt-ex-meta">
-              {% if ex.carga %}<span class="tt-pill">{{ ex.carga }}</span>{% endif %}
-              {% if ex.repeticoes %}<span class="tt-pill">{{ ex.repeticoes }} reps</span>{% endif %}
-            </div>
-            {% if ex.comentario %}
-              <div class="tt-ex-note">{{ ex.comentario }}</div>
+            {% if it.familia %}
+              <div class="tt-ex-name">{{ it.familia }} <span class="tt-fam-count">{{ vs|length }} variações</span></div>
+              <div class="tt-fam-sel" aria-live="polite">{{ ns.sel.nome }}</div>
+              <div class="tt-var-chips" role="group" aria-label="Variações de {{ it.familia }}">
+                {% for v in vs %}
+                  {% set mv = ex_media(v.gif) %}
+                  <button type="button" class="tt-var-chip" aria-pressed="{{ 'true' if v.id == ns.sel.id else 'false' }}"
+                          data-nome="{{ v.nome }}" data-anim="{{ mv.anim }}"
+                          data-poster="{{ mv.poster or (logo if not mv.anim else '') }}">{{ v.rotulo }}</button>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="tt-ex-name">{{ vs[0].nome }}</div>
             {% endif %}
           </div>
-        </a>
+        </div>
       {% endfor %}
     </div>
   {% endif %}
@@ -78,6 +94,23 @@
     if (btn) btn.addEventListener('click', function(){ window.ttOpenCreateExerciseModal && window.ttOpenCreateExerciseModal(); });
   })();
 
+  // Botões de variação: trocam a imagem e o nome dentro do próprio card
+  document.addEventListener('click', function(ev){
+    const chip = ev.target.closest('.tt-var-chip');
+    if (!chip) return;
+    const card = chip.closest('.tt-fam');
+    if (!card) return;
+    card.querySelectorAll('.tt-var-chip').forEach(function(c){ c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+    const img = card.querySelector('.tt-ex-thumb img');
+    const nome = chip.dataset.nome || '';
+    if (img) {
+      img.alt = nome;
+      if (window.ttMediaSwap) window.ttMediaSwap(img, chip.dataset.anim, chip.dataset.poster);
+    }
+    const sel = card.querySelector('.tt-fam-sel');
+    if (sel) sel.textContent = nome;
+  });
+
   window.addEventListener('tt:exercicio-criado', function(ev){
     const ex = ev.detail;
     const list = document.getElementById('ttExList');
@@ -86,11 +119,10 @@
     const currentGrupo = '{{ grupo }}';
     if ((ex.grupo || '') !== currentGrupo) return;
 
-    const a = document.createElement('a');
-    a.className = 'tt-card p-3 tt-press tt-ex-link';
+    const a = document.createElement('div');
+    a.className = 'tt-card p-3 tt-ex-link';
     a.setAttribute('data-tt-item','');
     a.setAttribute('data-tt-name', ex.nome || '');
-    a.href = '/exercicio/' + ex.id;
     a.innerHTML = `
       <div class="tt-ex-thumb"><div class="tt-empty">Sem mídia</div></div>
       <div class="tt-ex-body">

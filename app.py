@@ -1,7 +1,18 @@
 from flask import Flask, render_template, request, redirect, session, url_for, abort, flash, jsonify, send_file, g
 from datetime import datetime, timezone, date, timedelta
 from zoneinfo import ZoneInfo
+
+# Desenvolvimento local: carrega as variáveis do arquivo .env (se existir).
+# Precisa vir ANTES de importar supabase_client, que lê as chaves na importação.
+# No Render o .env não existe e as variáveis vêm do painel — nada muda lá.
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from supabase_client import get_supabase_client
+from variacoes import agrupar as agrupar_variacoes, familia_de as familia_variacao
 import os
 import secrets
 import re
@@ -560,6 +571,44 @@ def _csrf_protect():
         _csrf_validate_or_400()
 
 
+# =========================
+# Medição de desempenho (opcional): TT_PERF_LOG=1 no .env
+# Loga, por página: tempo total e quantas chamadas HTTP foram feitas ao Supabase.
+# =========================
+if os.getenv("TT_PERF_LOG") == "1":
+    import time as _perf_time
+    import httpx as _perf_httpx
+
+    _orig_httpx_send = _perf_httpx.Client.send
+
+    def _counting_send(self, request_, *a, **kw):
+        t0 = _perf_time.perf_counter()
+        try:
+            return _orig_httpx_send(self, request_, *a, **kw)
+        finally:
+            try:
+                g._perf_calls = getattr(g, "_perf_calls", 0) + 1
+                g._perf_http_ms = getattr(g, "_perf_http_ms", 0.0) + (_perf_time.perf_counter() - t0) * 1000
+            except RuntimeError:
+                pass  # fora de um request
+
+    _perf_httpx.Client.send = _counting_send
+
+    @app.before_request
+    def _perf_start():
+        g._perf_t0 = _perf_time.perf_counter()
+
+    @app.after_request
+    def _perf_end(resp):
+        if not request.path.startswith("/static") and hasattr(g, "_perf_t0"):
+            total = (_perf_time.perf_counter() - g._perf_t0) * 1000
+            app.logger.warning("[perf] %s %s -> %d | %.0f ms | supabase: %d chamadas, %.0f ms%s",
+                               request.method, request.path, resp.status_code, total,
+                               getattr(g, "_perf_calls", 0), getattr(g, "_perf_http_ms", 0.0),
+                               " (prefetch)" if request.headers.get("X-Prefetch") else "")
+        return resp
+
+
 
 @app.before_request
 def _attach_supabase_client_to_request():
@@ -575,6 +624,43 @@ def _attach_supabase_client_to_request():
     g.sb = get_supabase_client(access_token)
 
 
+# =========================
+# Cache curto por usuário (perfil + notificações)
+# - Antes: TODA página fazia ~8-10 consultas ao Supabase só para perfil e
+#   notificações (~2 s por página). Agora isso fica em memória por até 60 s.
+# - Qualquer ação que altera dados (POST/PUT/PATCH/DELETE) do usuário apaga o
+#   cache dele na hora, então nada fica desatualizado depois de uma ação.
+# - Em gunicorn com vários workers, cada worker tem seu cache (ok: TTL curto).
+# =========================
+import time as _time
+_USER_CACHE_TTL = int(os.getenv("USER_CACHE_TTL", "60"))
+_PROFILE_CACHE: dict = {}   # uid -> (ts, row)
+_NOTIF_CACHE: dict = {}     # uid -> (ts, {"has_new_notifications":..., "notifications_count":...})
+
+
+def _invalidate_user_cache(uid):
+    if uid:
+        _PROFILE_CACHE.pop(uid, None)
+        _NOTIF_CACHE.pop(uid, None)
+
+
+def _cache_fresh(entry):
+    return entry is not None and (_time.time() - entry[0]) <= _USER_CACHE_TTL
+
+
+@app.after_request
+def _invalidate_user_cache_on_write(resp):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        _invalidate_user_cache(session.get("usuario_id"))
+    return resp
+
+
+def _skip_user_context() -> bool:
+    """Requests que não renderizam páginas não precisam de perfil/notificações."""
+    p = request.path or ""
+    return p.startswith("/static/") or p in ("/sw.js", "/favicon.ico", "/manifest.webmanifest")
+
+
 @app.before_request
 def _load_current_profile():
     """Carrega o perfil do usuário logado (public.perfis) para o request.
@@ -585,7 +671,14 @@ def _load_current_profile():
     """
     g.profile = None
     uid = session.get("usuario_id")
-    if not uid:
+    if not uid or _skip_user_context():
+        return
+
+    cached = _PROFILE_CACHE.get(uid)
+    if _cache_fresh(cached):
+        g.profile = dict(cached[1])
+        if g.profile.get("nome"):
+            session["nome"] = g.profile["nome"]
         return
 
     try:
@@ -618,6 +711,7 @@ def _load_current_profile():
     if row.get("nome"):
         session["nome"] = row["nome"]
 
+    _PROFILE_CACHE[uid] = (_time.time(), dict(row))
     g.profile = row
 
 
@@ -666,6 +760,90 @@ def _dt_br(value) -> str:
 @app.template_filter("dt_br")
 def jinja_dt_br(value):
     return _dt_br(value)
+
+
+# =========================
+# Mídia de exercício (GIF) leve para celulares com pouca RAM
+# - normaliza o caminho do GIF (nome solto, "static/gifs/...", "gifs/...", URL)
+# - devolve um "poster" estático (static/gifs/thumbs/<nome>.jpg) quando existir
+#   O GIF animado só é carregado pelo JS (static/js/media_lite.js) quando o card
+#   está visível, e é descarregado quando sai da tela.
+# =========================
+# Versão nos endereços de CSS/JS (?v=...): quando o arquivo muda, o endereço muda,
+# e o celular baixa o novo na hora (o service worker usa cache "stale-while-revalidate",
+# que sem isso mostraria a versão antiga na primeira abertura depois de publicar).
+_STATIC_VER: dict = {}
+
+
+@app.url_defaults
+def _static_cache_bust(endpoint, values):
+    if endpoint != "static" or "v" in values:
+        return
+    fn = values.get("filename") or ""
+    if not fn.endswith((".css", ".js")):
+        return
+    if fn not in _STATIC_VER:
+        try:
+            _STATIC_VER[fn] = format(int(os.path.getmtime(os.path.join(app.static_folder, fn))), "x")
+        except OSError:
+            _STATIC_VER[fn] = ""
+    if _STATIC_VER[fn]:
+        values["v"] = _STATIC_VER[fn]
+
+
+_GIF_THUMBS_DIR = os.path.join(app.static_folder or "static", "gifs", "thumbs")
+_GIF_LEVE_DIR = os.path.join(app.static_folder or "static", "gifs", "leve")
+_GIF_THUMB_EXISTS: dict = {}
+
+
+def _gif_static_path(g: str):
+    """Retorna o caminho relativo a /static para GIFs locais, ou None se for URL externa."""
+    g = (g or "").strip()
+    if not g or g.startswith(("http://", "https://", "//", "data:")):
+        return None
+    if g.startswith("/") and not g.startswith("/static/"):
+        return None
+    p = g.split("?", 1)[0].lstrip("/")
+    if p.startswith("static/"):
+        p = p[len("static/"):]
+    if "/" not in p:
+        p = "gifs/" + p
+    return p
+
+
+@app.template_global("ex_media")
+def ex_media(g):
+    """{'anim': url do GIF animado, 'poster': url do JPG estático ou ''}."""
+    g = (g or "").strip()
+    if not g:
+        return {"anim": "", "poster": ""}
+    rel = _gif_static_path(g)
+    if rel is None:
+        # GIF hospedado no Supabase Storage (.../storage/v1/object/public/<bucket>/<nome>.gif):
+        # se existir a cópia leve local com o mesmo nome, usa ela (+ poster).
+        base = g.split("?", 1)[0]
+        if "/storage/v1/object/public/" in base and base.lower().endswith(".gif"):
+            rel = "gifs/" + base.rsplit("/", 1)[-1]
+            leve = ex_media(rel)
+            if leve["anim"].endswith(".webp"):
+                return leve
+        return {"anim": g, "poster": ""}
+    anim = url_for("static", filename=rel)
+    poster = ""
+    if rel.startswith("gifs/") and rel.count("/") == 1:
+        stem = os.path.splitext(rel[len("gifs/"):])[0]
+        if stem not in _GIF_THUMB_EXISTS:
+            _GIF_THUMB_EXISTS[stem] = (
+                os.path.isfile(os.path.join(_GIF_THUMBS_DIR, stem + ".jpg")),
+                os.path.isfile(os.path.join(_GIF_LEVE_DIR, stem + ".webp")),
+            )
+        tem_poster, tem_leve = _GIF_THUMB_EXISTS[stem]
+        if tem_poster:
+            poster = url_for("static", filename=f"gifs/thumbs/{stem}.jpg")
+        if tem_leve:
+            # mesma animação, 320 px e WebP: ~5x menor e bem menos RAM (tools/otimizar_gifs.py)
+            anim = url_for("static", filename=f"gifs/leve/{stem}.webp")
+    return {"anim": anim, "poster": poster}
 
 
 @app.template_filter("mask_email")
@@ -2101,12 +2279,31 @@ def cadastro():
             flash("Preencha nome e senha.", "warning")
             return render_template("cadastro.html"), 400
 
+        if len(senha) < 6:
+            flash("A senha precisa ter pelo menos 6 caracteres.", "warning")
+            return render_template("cadastro.html"), 400
+
         # 1) cria usuário no Supabase Auth (email interno)
         internal_email = _username_to_internal_email(nome)
         r = _auth_signup(internal_email, senha, nome=nome)
         if r.status_code >= 400:
-            # caso mais comum: já existe
-            flash("Não foi possível cadastrar. Esse nome já pode estar em uso.", "danger")
+            # Mostra o motivo real (antes qualquer erro virava "nome já em uso")
+            try:
+                err = r.json() or {}
+            except Exception:
+                err = {}
+            code = str(err.get("error_code") or err.get("code") or "").lower()
+            msg = str(err.get("msg") or err.get("message") or err.get("error_description") or "").lower()
+            app.logger.warning("Cadastro falhou (%s): %s %s", r.status_code, code, msg)
+
+            if "already" in msg or "exists" in code or "already" in code:
+                flash("Esse nome já está em uso. Se a conta é sua, faça login.", "danger")
+            elif "password" in msg or "password" in code:
+                flash("Senha fraca: use pelo menos 6 caracteres.", "danger")
+            elif r.status_code == 429 or "rate" in msg:
+                flash("Muitas tentativas seguidas. Espere um minuto e tente de novo.", "danger")
+            else:
+                flash("Não foi possível cadastrar agora. Tente novamente.", "danger")
             return render_template("cadastro.html"), 400
 
         payload = r.json() or {}
@@ -4090,7 +4287,7 @@ def adicionar_exercicios_treino(treino_id):
     if grupo:
         q = q.eq("grupo", grupo)
 
-    exercicios = q.execute().data or []
+    exercicios = _sem_mesclados(q.execute().data or [])
     grupos = supabase.table("exercicios").select("grupo").execute().data or []
     grupos = sorted(list({g["grupo"] for g in grupos if g.get("grupo")}))
 
@@ -4099,6 +4296,7 @@ def adicionar_exercicios_treino(treino_id):
     return render_template(
         "adicionar_exercicios_treino.html",
         treino=treino,
+        itens=agrupar_variacoes(exercicios),   # Supino → Reto, Halter, Inclinado…
         exercicios=exercicios,
         grupos=grupos,
         grupo_atual=grupo
@@ -4224,7 +4422,11 @@ def exercicios_por_grupo(grupo):
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
-    return render_template('exercicios_grupo.html', grupo=grupo, exs=exs, grupos_all=grupos_all)
+    exs = sorted(exs or [], key=lambda e: _normalize_exercise_name(e.get("nome") or ""))
+    itens = agrupar_variacoes(exs)   # famílias (Rosca → Direta, Martelo…) + avulsos
+    total = sum(len(it["variacoes"]) for it in itens)
+    return render_template('exercicios_grupo.html', grupo=grupo, itens=itens, total=total,
+                           grupos_all=grupos_all)
 
 
 @app.route('/exercicios/criar', methods=['POST'])
@@ -4447,6 +4649,8 @@ def treino_em_andamento(sessao_id):
     # 4) Junta tudo pra renderizar no template
     for i in itens:
        i["exercicios"] = ex_map.get(i.get("exercicio_id"), {})
+       # outras variações do mesmo exercício (para o botão "Trocar variação")
+       i["variacoes"] = _variacoes_do_exercicio(i.get("exercicio_id"), usuario_id)
 
     # 5) Nome do treino (opcional)
     treino = (
@@ -4587,6 +4791,84 @@ def criar_exercicio_e_adicionar(sessao_id):
         })
     except Exception as e:
         return jsonify({'ok': False, 'error': f'Erro ao criar/adicionar: {str(e)}'}), 500
+
+
+# =========================
+# Variações (Rosca → Direta, Martelo…): ver variacoes.py
+# =========================
+_ALL_EX_CACHE = {"rows": None, "ts": 0.0}
+
+
+def _sem_mesclados(rows):
+    """Remove exercícios unificados (status='merged') das listas de escolha."""
+    return [r for r in (rows or []) if (r.get("status") or "") != "merged"]
+
+
+def _todos_exercicios_cached() -> list[dict]:
+    """Todos os exercícios (cache em memória, mesmo TTL do cache de exercícios)."""
+    now = _time.time()
+    if _ALL_EX_CACHE["rows"] is not None and now - _ALL_EX_CACHE["ts"] <= EXERCICIO_CACHE_TTL:
+        return _ALL_EX_CACHE["rows"]
+    # Cache compartilhado entre usuários → lê com a service_role (só leitura);
+    # quem pode ver o quê é filtrado em _variacoes_do_exercicio (global ou dono).
+    client = get_supabase_client(use_service_role=True) if _SUPABASE_SERVICE_ROLE_KEY else supabase
+    rows = client.table("exercicios").select("*").execute().data or []
+    _ALL_EX_CACHE.update(rows=rows, ts=now)
+    return rows
+
+
+def _variacoes_do_exercicio(exercicio_id, usuario_id) -> list[dict]:
+    """Variações da mesma família visíveis para o usuário (inclui o próprio). [] se não tem família."""
+    if not exercicio_id:
+        return []
+    try:
+        rows = _todos_exercicios_cached()
+    except Exception:
+        return []
+    atual = next((r for r in rows if str(r.get("id")) == str(exercicio_id)), None)
+    if not atual:
+        return []
+    fam = familia_variacao(atual)[0]
+    if not fam:
+        return []
+    out = []
+    for r in rows:
+        if (r.get("status") or "") == "merged":
+            continue
+        if not (r.get("is_global") or str(r.get("owner_id") or "") == str(usuario_id)
+                or str(r.get("id")) == str(exercicio_id)):
+            continue
+        f, rot, ordem = familia_variacao(r)
+        if f == fam:
+            out.append({"id": r.get("id"), "nome": r.get("nome"), "rotulo": rot, "ordem": ordem})
+    out.sort(key=lambda v: (v["ordem"], v["nome"] or ""))
+    return out if len(out) > 1 else []
+
+
+@app.route("/sessao_exercicio/<uuid:sxe_id>/trocar", methods=["POST"])
+@login_required
+def trocar_variacao_sessao_exercicio(sxe_id):
+    """Troca o exercício de um item da sessão por outra variação da mesma família."""
+    assert_sessao_exercicio_owner(sxe_id)
+    usuario_id = session.get("usuario_id")
+    data = request.get_json(silent=True) or {}
+    novo_id = str(data.get("exercicio_id") or "").strip()
+    if not novo_id:
+        return jsonify({"ok": False, "error": "Variação inválida."}), 400
+    try:
+        item = (supabase.table("treino_sessao_exercicios").select("id, exercicio_id")
+                .eq("id", str(sxe_id)).single().execute().data) or {}
+    except Exception:
+        return jsonify({"ok": False, "error": "Item não encontrado."}), 404
+    permitidas = {str(v["id"]) for v in _variacoes_do_exercicio(item.get("exercicio_id"), usuario_id)}
+    if novo_id not in permitidas:
+        return jsonify({"ok": False, "error": "Essa variação não é do mesmo exercício."}), 400
+    try:
+        supabase.table("treino_sessao_exercicios").update({"exercicio_id": novo_id}).eq("id", str(sxe_id)).execute()
+    except Exception as e:
+        app.logger.warning("trocar variação falhou: %s", e)
+        return jsonify({"ok": False, "error": "Não foi possível trocar agora."}), 400
+    return jsonify({"ok": True})
 
 
 @app.route("/sessao_exercicio/<uuid:sxe_id>/atualizar", methods=["POST"])
@@ -4903,13 +5185,14 @@ def criar_treino_manual():
         return redirect(url_for("ver_treinos"))
 
     # ===== GET =====
-    exercicios = supabase.table("exercicios") \
+    exercicios = _sem_mesclados(supabase.table("exercicios") \
         .select("*") \
         .order("nome") \
-        .execute().data
+        .execute().data)
 
     return render_template(
         "criar_treino.html",
+        itens=agrupar_variacoes(exercicios),   # Supino → Reto, Halter, Inclinado…
         exercicios=exercicios
     )
 
@@ -5455,13 +5738,15 @@ def criar_treino_grupos():
             .in_("grupo", grupos)
             .execute()
             .data)
-
+    exercicios = sorted(_sem_mesclados(exercicios),
+                        key=lambda e: (e.get("grupo") or "", _normalize_exercise_name(e.get("nome") or "")))
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
 
     return render_template(
         "criar_treino_grupos.html",
+        itens=agrupar_variacoes(exercicios),   # Supino → Reto, Halter, Inclinado…
         exercicios=exercicios,
         grupos=grupos,
         grupos_all=grupos_all
@@ -5529,6 +5814,7 @@ def _get_notification_state(uid: str) -> dict:
 def _set_last_seen(uid: str):
     if not uid:
         return
+    _NOTIF_CACHE.pop(uid, None)  # badge precisa refletir "visto" na hora
     try:
         supabase.table("notification_state").upsert(
             {"usuario_id": uid, "last_seen_at": datetime.utcnow().isoformat()},
@@ -5539,26 +5825,36 @@ def _set_last_seen(uid: str):
         return
 
 
+def _dismissed_set(uid: str) -> set:
+    """Todas as notificações dispensadas do usuário, numa consulta só por request
+    (antes era 1 consulta por notificação)."""
+    cached = getattr(g, "_tt_dismissed", None)
+    if cached is not None and cached[0] == uid:
+        return cached[1]
+    try:
+        rows = (
+            supabase.table("notification_dismissals")
+            .select("notif_id")
+            .eq("usuario_id", uid)
+            .execute()
+        ).data or []
+        s = {r.get("notif_id") for r in rows if r.get("notif_id")}
+    except Exception:
+        s = set()
+    g._tt_dismissed = (uid, s)
+    return s
+
+
 def _is_dismissed(uid: str, notif_id: str) -> bool:
     if not uid or not notif_id:
         return False
-    try:
-        data = (
-            supabase.table("notification_dismissals")
-            .select("id")
-            .eq("usuario_id", uid)
-            .eq("notif_id", notif_id)
-            .limit(1)
-            .execute()
-        ).data or []
-        return len(data) > 0
-    except Exception:
-        return False
+    return notif_id in _dismissed_set(uid)
 
 
 def _dismiss(uid: str, notif_id: str):
     if not uid or not notif_id:
         return
+    _NOTIF_CACHE.pop(uid, None)
     try:
         supabase.table("notification_dismissals").upsert(
             {"usuario_id": uid, "notif_id": notif_id, "dismissed_at": datetime.utcnow().isoformat()},
@@ -5566,6 +5862,10 @@ def _dismiss(uid: str, notif_id: str):
         ).execute()
     except Exception:
         return
+    # mantém o conjunto do request atual coerente
+    cached = getattr(g, "_tt_dismissed", None)
+    if cached is not None and cached[0] == uid:
+        cached[1].add(notif_id)
 
 
 def _build_notifications(uid: str) -> list[dict]:
@@ -5790,9 +6090,19 @@ def _build_notifications(uid: str) -> list[dict]:
 @app.context_processor
 def _inject_notification_badge():
     uid = session.get("usuario_id")
-    if not uid:
+    if not uid or _skip_user_context():
         return {"has_new_notifications": False, "notifications_count": 0}
 
+    cached = _NOTIF_CACHE.get(uid)
+    if _cache_fresh(cached):
+        return dict(cached[1])
+
+    result = _compute_notification_badge(uid)
+    _NOTIF_CACHE[uid] = (_time.time(), dict(result))
+    return result
+
+
+def _compute_notification_badge(uid: str) -> dict:
     notifs = _build_notifications(uid)
     count = len(notifs)
 

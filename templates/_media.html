@@ -1,0 +1,21 @@
+{#
+  Imagem de exercício "leve":
+  - renderiza um poster estático (JPG pequeno) no lugar do GIF
+  - o GIF animado só é carregado pelo static/js/media_lite.js quando a imagem
+    está visível na tela, e é descarregado quando sai (libera RAM)
+
+  Uso:
+    {% from "_media.html" import ex_img %}
+    {{ ex_img(ex.gif, alt=ex.nome, cls='exercise-gif') }}
+#}
+{% macro ex_img(gif, alt='', cls='', style='', fallback='') -%}
+  {%- set m = ex_media(gif) -%}
+  {%- if m.anim -%}
+    <img src="{{ m.poster or 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }}"
+         data-anim="{{ m.anim }}"{% if m.poster %} data-poster="{{ m.poster }}"{% endif %}
+         alt="{{ alt }}"{% if cls %} class="{{ cls }}"{% endif %}{% if style %} style="{{ style }}"{% endif %}
+         loading="lazy" decoding="async" draggable="false">
+  {%- elif fallback -%}
+    <img src="{{ fallback }}" alt="{{ alt }}"{% if cls %} class="{{ cls }}"{% endif %}{% if style %} style="{{ style }}"{% endif %} loading="lazy" decoding="async">
+  {%- endif -%}
+{%- endmacro %}

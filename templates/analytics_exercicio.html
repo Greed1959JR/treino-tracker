@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ exercicio.nome }} · Gráficos · Treino Tracker{% endblock %}
 {% block topbar_title %}{{ exercicio.nome }}{% endblock %}
+{% from "_media.html" import ex_img %}
 
 {% block content %}
 <div class="tt-page-head">
@@ -17,7 +18,7 @@
 
 {% if exercicio.gif %}
   <div class="tt-card p-3 mb-3 text-center">
-    <img src="{{ exercicio.gif }}" alt="{{ exercicio.nome }}" style="max-width: 380px; width: 100%; height: auto; border-radius: 14px;">
+    {{ ex_img(exercicio.gif, alt=exercicio.nome, style='max-width: 380px; width: 100%; height: auto; border-radius: 14px;') }}
   </div>
 {% endif %}
 

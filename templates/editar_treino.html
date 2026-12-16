@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Editar treino · Treino Tracker{% endblock %}
+{% from "_media.html" import ex_img %}
 
 
 {% block topbar_title %}Editar{% endblock %}
@@ -28,11 +29,7 @@
 
         {% set gif = a.exercicios.gif %}
         <div class="gif-frame mb-3">
-          {% if gif and (gif.startswith('http://') or gif.startswith('https://')) %}
-            <img src="{{ gif }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
-          {% else %}
-            <img src="{{ url_for('static', filename=gif.replace('static/', '')) if gif else '' }}" alt="{{ a.exercicios.nome }}" class="exercise-gif" draggable="false">
-          {% endif %}
+          {{ ex_img(gif, alt=a.exercicios.nome, cls='exercise-gif') }}
         </div>
 
         <h5 class="fw-semibold mb-3 tt-title">{{ a.exercicios.nome }}</h5>

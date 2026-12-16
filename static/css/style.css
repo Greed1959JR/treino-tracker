@@ -2649,7 +2649,9 @@ h1,h2,h3,h4{ letter-spacing: -0.4px; }
   border-radius: var(--tt-radius-lg);
   box-shadow: var(--tt-shadow-card);
   border: 1px solid rgba(255,255,255,0.10);
-  backdrop-filter: blur(10px);
+  /* PERFORMANCE: removido backdrop-filter: blur(10px).
+     Era aplicado em TODOS os cards (fundo já é opaco, então o blur não aparecia),
+     mas forçava uma camada de GPU + desfoque por card — muito pesado com GIFs. */
 }
 
 /* Botões com sensação de app */
@@ -2997,3 +2999,83 @@ html, body{
   border-color: rgba(123,44,191,.55);
 }
 
+
+
+/* =====================================================================
+   PERFORMANCE — celulares com pouca RAM
+   ===================================================================== */
+
+/* Imagens de exercício: poster estático até ficar visível (media_lite.js) */
+img.tt-anim{ background: var(--tt-surface-2, #f3f4f6); }
+
+/* Cards fora da tela não são renderizados até o usuário rolar até eles
+   (reduz memória e tempo de layout em listas longas). */
+/* (não aplicar em listas com menus pop-up, ex.: ver_treinos — o conteúdo seria cortado) */
+#ttExList > .tt-card,
+#ttPickGrid > .tt-pick-item,
+#ttCriarGruposGrid > .tt-cg-item{
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+#ttExList > .tt-card{ contain-intrinsic-size: auto 110px; }
+
+/* Modo leve (html.tt-lite): aparelhos com ≤4 GB de RAM ou ≤4 núcleos.
+   Força localStorage.setItem('tt_lite','1') para testar em qualquer aparelho. */
+html.tt-lite *,
+html.tt-lite *::before,
+html.tt-lite *::after{
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Sem o blur, barras translúcidas ficam opacas para manter a leitura */
+html.tt-lite .tt-topbar,
+html.tt-lite .tt-bottomnav,
+html.tt-lite .tt-bottom-nav,
+html.tt-lite .tt-notif-drawer,
+html.tt-lite .tt-sidebar{
+  background: var(--tt-card, #fff) !important;
+}
+/* Sombras grandes e difusas custam caro para pintar ao rolar */
+html.tt-lite .tt-card,
+html.tt-lite .card,
+html.tt-lite .tt-ex-card,
+html.tt-lite .btn,
+html.tt-lite .tt-btn{
+  box-shadow: 0 1px 3px rgba(0,0,0,.10) !important;
+}
+/* Animações infinitas/decorativas */
+html.tt-lite .tt-skeleton,
+html.tt-lite .ia-skeleton *{ animation: none !important; }
+html.tt-lite .tt-confetti{ display: none !important; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* ===== Variações de exercício (biblioteca) ===== */
+.tt-fam-count{ font-weight:600; font-size:11px; color:var(--tt-muted); margin-left:4px; }
+.tt-fam-sel{ font-size:12px; color:var(--tt-muted); margin-top:2px; }
+.tt-var-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.tt-var-chip{
+  border:1px solid var(--tt-border); background:var(--tt-surface-2); color:var(--tt-text);
+  border-radius:999px; padding:5px 11px; font-size:12px; font-weight:700; line-height:1.2;
+  min-height:30px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.tt-var-chip[aria-pressed="true"]{ background:var(--tt-purple); border-color:var(--tt-purple); color:#fff; }
+.tt-var-chip:focus-visible{ outline:2px solid var(--tt-focus-ring); outline-offset:2px; }
+
+/* ===== Trocar variação (treino em andamento) ===== */
+.tt-swap-btn{ font-size:12px; }
+.tt-swap-sheet{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.tt-swap-sheet[hidden]{ display:none; }
+
+/* ===== Variações na tela "Criar treino por grupos" ===== */
+.tt-cg-famhead{ padding:2px 2px 8px; }
+.tt-cg-famhead .tt-var-chips{ margin-top:6px; }
+.tt-var-dot{ display:none; width:7px; height:7px; border-radius:50%; background:#22c55e; margin-left:6px; vertical-align:middle; }
+.tt-var-chip.tt-var-on .tt-var-dot{ display:inline-block; }
+[data-vvar][hidden]{ display:none !important; }
