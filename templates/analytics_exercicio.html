@@ -2,66 +2,69 @@
 {% block title %}{{ exercicio.nome }} · Gráficos · Treino Tracker{% endblock %}
 {% block topbar_title %}{{ exercicio.nome }}{% endblock %}
 {% from "_media.html" import ex_img %}
+{% from "_como_fazer.html" import como_fazer with context %}
 
 {% block content %}
 <div class="tt-page-head">
   <div>
     <h1 class="tt-h1">{{ exercicio.nome }}</h1>
-    {% if exercicio.grupo %}
-      <div class="tt-subtle">{{ exercicio.grupo }}</div>
-    {% endif %}
+    {% if exercicio.grupo %}<div class="tt-subtle">{{ exercicio.grupo }}</div>{% endif %}
   </div>
   <div class="tt-page-actions">
-    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('analytics') }}">← Voltar</a>
+    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('analytics') }}">{{ icon('arrow-left','tt-ic-sm') }} Voltar</a>
   </div>
 </div>
 
-{% if exercicio.gif %}
-  <div class="tt-card p-3 mb-3 text-center">
-    {{ ex_img(exercicio.gif, alt=exercicio.nome, style='max-width: 380px; width: 100%; height: auto; border-radius: 14px;') }}
+{% if resumo %}
+  <div class="tt-pr-nums tt-ex-resumo">
+    <div><b>{{ ('%g'|format(resumo.max_carga)).replace('.', ',') }}</b><span>kg recorde</span></div>
+    <div><b>{{ ('%g'|format(resumo.max_e1rm)).replace('.', ',') if resumo.max_e1rm else '-' }}</b><span>1RM estimado</span></div>
+    <div><b>{% if resumo.evolucao is not none %}{{ '+' if resumo.evolucao > 0 }}{{ ('%g'|format(resumo.evolucao)).replace('.', ',') }}{% else %}-{% endif %}</b><span>kg desde o 1º</span></div>
+    <div><b>{{ resumo.vezes }}</b><span>treinos</span></div>
   </div>
 {% endif %}
 
-<div class="tt-card p-3">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-    <div class="fw-semibold">Evolução de carga (kg)</div>
-    <span class="tt-pill">Linha do tempo</span>
+<div class="tt-card p-3 mt-2">
+  <div class="tt-seg" role="tablist" aria-label="Tipo de gráfico">
+    <button type="button" role="tab" class="is-on" data-serie="carga" data-un="kg" data-tit="Carga máxima">Carga</button>
+    <button type="button" role="tab" data-serie="e1rm" data-un="kg" data-tit="1RM estimado">1RM est.</button>
+    <button type="button" role="tab" data-serie="volume" data-un="kg" data-tit="Volume do treino">Volume</button>
   </div>
-
-  <div class="tt-card p-2" style="background: transparent; border: 0; box-shadow: none;">
-    <canvas id="chartCarga"></canvas>
-    {% if not has_carga %}
-      <div class="text-muted mt-2">Sem dados de carga ainda. Preencha a carga em pelo menos 1 treino.</div>
-    {% endif %}
-  </div>
+  <div class="tt-seg-help small text-muted mt-2" id="ttChartHelp">Maior carga que você usou em cada treino.</div>
+  <div id="ttChart" class="mt-1"></div>
+  {% if not pontos %}
+    <div class="text-muted small">Sem dados ainda. Registre a carga das séries em pelo menos 1 treino finalizado.</div>
+  {% endif %}
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script nonce="{{ csp_nonce }}">
-  const labels = {{ labels|tojson }};
-  const cargas = {{ cargas|tojson }};
+{% if instrucao %}<div class="tt-card p-3 mt-3">{{ como_fazer(instrucao) }}</div>{% endif %}
 
-  const ctxCarga = document.getElementById("chartCarga");
-  if (ctxCarga && cargas.length > 0) {
-    new Chart(ctxCarga, {
-      type: "line",
-      data: {
-        labels: labels,
-        datasets: [{
-          label: "Carga (kg)",
-          data: cargas,
-          tension: 0.25
-        }]
-      },
-      options: {
-        responsive: true,
-        animation: { duration: 900, easing: "easeOutQuart" },
-        interaction: { mode: "index", intersect: false },
-        plugins: { legend: { position: "bottom" } },
-        elements: { point: { radius: 2, hoverRadius: 4 }, line: { borderWidth: 2 } },
-        scales: { y: { beginAtZero: true } }
-      }
-    });
+{% if exercicio.gif %}
+  <div class="tt-card p-3 mt-3 text-center">
+    {{ ex_img(exercicio.gif, alt=exercicio.nome, style='max-width: 320px; width: 100%; height: auto; border-radius: 14px;') }}
+  </div>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/mini_chart.js') }}"></script>
+<script nonce="{{ csp_nonce }}">
+(function(){
+  const pontos = {{ pontos|tojson }};
+  const box = document.getElementById('ttChart');
+  const help = document.getElementById('ttChartHelp');
+  const textos = {
+    carga: 'Maior carga que você usou em cada treino.',
+    e1rm: 'Quanto você levantaria em 1 repetição (estimativa pela fórmula de Epley).',
+    volume: 'Soma de carga × repetições de todas as séries (sem aquecimento).'
+  };
+  function desenhar(btn){
+    document.querySelectorAll('.tt-seg button').forEach(b => { b.classList.toggle('is-on', b === btn); b.setAttribute('aria-selected', b === btn); });
+    const k = btn.dataset.serie;
+    help.textContent = textos[k];
+    ttMiniChart(box, pontos.map(p => ({x: p.d, y: p[k]})), {unidade: btn.dataset.un, titulo: btn.dataset.tit,
+      cor: k === 'volume' ? '#0ea5e9' : (k === 'e1rm' ? '#db2777' : '#7c3aed')});
   }
+  document.querySelectorAll('.tt-seg button').forEach(b => b.addEventListener('click', () => desenhar(b)));
+  if (pontos.length) desenhar(document.querySelector('.tt-seg button'));
+})();
 </script>
 {% endblock %}

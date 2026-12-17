@@ -458,8 +458,8 @@
       <div class="main-copy">Abra seu plano principal e continue sua rotina sem complicação.</div>
 
       <div class="meta-row">
-        <div class="meta-pill">🏋️ {{ total_treinos|default(0) }} treino{{ '' if total_treinos|default(0) == 1 else 's' }}</div>
-        <div class="meta-pill">📅 {{ week_count }}/7 dias ativos</div>
+        <div class="meta-pill">{{ icon('dumbbell','tt-ic-sm') }} {{ total_treinos|default(0) }} treino{{ '' if total_treinos|default(0) == 1 else 's' }}</div>
+        <div class="meta-pill">{{ icon('calendar','tt-ic-sm') }} {{ week_count }}/7 dias ativos</div>
       </div>
 
       <div class="action-row">
@@ -494,7 +494,7 @@
     <a class="glass-card square-card square-link checkin-card" href="{{ url_for('checkins') }}">
       <div class="square-top">
         <div class="square-label">Check-in</div>
-        <div class="square-icon">📏</div>
+        <div class="square-icon">{{ icon('scale') }}</div>
         <p class="square-main">{{ checkin_weight_text or "Check-in" }}</p>
         <div class="square-sub">{{ checkin_sub or "Toque para atualizar" }}</div>
       </div>
@@ -518,7 +518,7 @@
     <a class="glass-card square-card square-link history-card" href="{{ url_for('historico') }}">
       <div class="square-top">
         <div class="square-label">Histórico</div>
-        <div class="square-icon">🗓️</div>
+        <div class="square-icon">{{ icon('history') }}</div>
         <p class="square-main">{{ last_workout_name or 'Ver histórico' }}</p>
         <div class="square-sub">{{ last_workout_sub }}</div>
       </div>
@@ -527,17 +527,79 @@
     {% endif %}
   </div>
 
+  {% if g.profile is defined and g.profile and not g.profile.get('email_recuperacao') %}
+    <div class="glass-card tt-aviso-email" id="ttAvisoEmail" hidden>
+      <span class="tt-ic-badge is-orange">{{ icon('lock') }}</span>
+      <div class="flex-fill">
+        <b>Proteja sua conta</b>
+        <span>Cadastre um e-mail para recuperar a senha se esquecer.</span>
+      </div>
+      <a href="{{ url_for('perfil') }}#email_recuperacao" class="tt-aviso-btn">Cadastrar</a>
+      <button type="button" class="tt-aviso-x" aria-label="Lembrar depois">{{ icon('x','tt-ic-sm') }}</button>
+    </div>
+    <script nonce="{{ csp_nonce }}">
+      (function(){
+        var el = document.getElementById('ttAvisoEmail'), K = 'tt_aviso_email_ate';
+        if (!el) return;
+        if (Date.now() > +(localStorage.getItem(K) || 0)) el.hidden = false;
+        el.querySelector('.tt-aviso-x').addEventListener('click', function(){
+          localStorage.setItem(K, String(Date.now() + 14 * 864e5)); el.hidden = true;
+        });
+      })();
+    </script>
+  {% endif %}
+
+  {% set s = semana %}
+  {% set pct = ((s.esta_semana / s.meta) * 100) | round | int %}
+  <div class="glass-card tt-meta-card">
+    <div class="tt-meta-ring {% if s.esta_semana >= s.meta %}is-ok{% endif %}" style="--p: {{ [pct, 100] | min }}">
+      <b>{{ s.esta_semana }}/{{ s.meta }}</b><span>treinos</span>
+    </div>
+    <div class="tt-meta-info">
+      <div class="square-label">Meta da semana</div>
+      <p class="tt-meta-main">
+        {% if s.esta_semana >= s.meta %}Meta batida! Mandou bem.
+        {% elif s.meta - s.esta_semana == 1 %}Falta 1 treino
+        {% else %}Faltam {{ s.meta - s.esta_semana }} treinos{% endif %}
+      </p>
+      <div class="tt-meta-streak">{{ icon('flame','tt-ic-sm') }}
+        {% if s.sequencia %}{{ s.sequencia }} semana{{ 's' if s.sequencia > 1 }} seguida{{ 's' if s.sequencia > 1 }}{% else %}Bata a meta para começar uma sequência{% endif %}
+      </div>
+      <div class="tt-meta-days" aria-label="Dias treinados nesta semana">
+        {% for d in ['S','T','Q','Q','S','S','D'] %}<span class="{% if s.dias_semana[loop.index0] %}on{% endif %}">{{ d }}</span>{% endfor %}
+      </div>
+    </div>
+    <label class="tt-meta-edit" title="Mudar meta">
+      {{ icon('edit','tt-ic-sm') }}
+      <select class="tt-meta-select" aria-label="Treinos por semana">
+        {% for n in range(1, 8) %}<option value="{{ n }}" {% if n == s.meta %}selected{% endif %}>{{ n }} por semana</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+
   <div class="section-title">Acessos rápidos</div>
 
   <div class="shortcut-grid">
     <a class="glass-card shortcut-link" href="{{ url_for('analytics') }}">
-      <div class="shortcut-icon">📈</div>
+      <div class="shortcut-icon">{{ icon('chart') }}</div>
       <p class="shortcut-title">Progresso</p>
       <p class="shortcut-sub">Veja sua evolução.</p>
     </a>
 
+    <a class="glass-card shortcut-link" href="{{ url_for('prs') }}">
+      <div class="shortcut-icon">{{ icon('trophy') }}</div>
+      <p class="shortcut-title">Recordes</p>
+      <p class="shortcut-sub">PRs e conquistas.</p>
+    </a>
+
+    <a class="glass-card shortcut-link" href="{{ url_for('checkins') }}">
+      <div class="shortcut-icon">{{ icon('ruler') }}</div>
+      <p class="shortcut-title">Medidas</p>
+      <p class="shortcut-sub">Peso, medidas e fotos.</p>
+    </a>
+
     <a class="glass-card shortcut-link" href="{{ url_for('ver_treinos') }}">
-      <div class="shortcut-icon">🏋️</div>
+      <div class="shortcut-icon">{{ icon('dumbbell') }}</div>
       <p class="shortcut-title">Meus treinos</p>
       <p class="shortcut-sub">Abrir e organizar.</p>
     </a>
@@ -551,4 +613,18 @@
     <div>›</div>
   </a>
 </div>
+<script nonce="{{ csp_nonce }}">
+(function(){
+  const sel = document.querySelector('.tt-meta-select');
+  if (!sel) return;
+  sel.addEventListener('change', async () => {
+    try {
+      const r = await fetch('/meta_semanal', {method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-Token': window.CSRF_TOKEN || ''},
+        body: JSON.stringify({meta: +sel.value})});
+      if (r.ok) location.reload();
+    } catch(_) {}
+  });
+})();
+</script>
 {% endblock %}

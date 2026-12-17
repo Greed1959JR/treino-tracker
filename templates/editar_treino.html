@@ -12,7 +12,7 @@
 
 <div class="d-flex gap-2 flex-wrap mb-3">
   <a href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" class="btn btn-purple btn-sm">
-    ➕ Adicionar Exercício
+    {{ icon('plus','tt-ic-sm') }} Adicionar Exercício
   </a>
 </div>
 
@@ -55,14 +55,14 @@
         </div>
 
         <div class="d-flex gap-2 mt-3">
-          <button type="button" class="btn btn-success btn-sm flex-fill tt-save">💾 Salvar</button>
+          <button type="button" class="btn btn-success btn-sm flex-fill tt-save">{{ icon('check','tt-ic-sm') }} Salvar</button>
 
           <form method="POST"
                 action="{{ url_for('remover_exercicio', id=a.id) }}"
                 onsubmit="return confirm('Remover este exercício do treino?')"
                 class="flex-fill">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-            <button type="submit" class="btn btn-danger btn-sm w-100">🗑 Remover</button>
+            <button type="submit" class="btn btn-danger btn-sm w-100">{{ icon('trash','tt-ic-sm') }} Remover</button>
           </form>
         </div>
 
@@ -112,7 +112,7 @@
         ttToast('Erro ao salvar ordem', true);
         return;
       }
-      ttToast('✅ Ordem salva');
+      ttToast('Ordem salva');
     } catch (e) {
       console.error(e);
       ttToast('Erro ao salvar ordem', true);
@@ -146,7 +146,7 @@
         ttToast('Erro ao salvar', true);
         return;
       }
-      ttToast('✅ Salvo!');
+      ttToast('Salvo!');
     } catch (e) {
       console.error(e);
       ttToast('Erro ao salvar', true);

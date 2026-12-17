@@ -16,12 +16,12 @@
     <form method="POST" action="{{ url_for('iniciar_treino', treino_id=treino.id) }}" class="m-0">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
       <button type="submit" class="tt-btn tt-btn-primary tt-press" data-vibrate="20">
-        <span aria-hidden="true">▶</span> Iniciar treino
+        <span aria-hidden="true">{{ icon('play','tt-ic-sm') }}</span> Iniciar treino
       </button>
     </form>
 
     <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('exportar_treino_pdf', treino_id=treino.id) }}">
-      <span aria-hidden="true">📄</span> PDF
+      <span aria-hidden="true">{{ icon('list','tt-ic-sm') }}</span> PDF
     </a>
 
     <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" data-vibrate="12">
@@ -89,7 +89,7 @@
   <form method="POST" action="{{ url_for('iniciar_treino', treino_id=treino.id) }}" class="m-0">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
     <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press" data-vibrate="20">
-      <span aria-hidden="true">▶</span> Iniciar treino
+      <span aria-hidden="true">{{ icon('play','tt-ic-sm') }}</span> Iniciar treino
     </button>
   </form>
   <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('adicionar_exercicios_treino', treino_id=treino.id) }}" data-vibrate="12">＋</a>

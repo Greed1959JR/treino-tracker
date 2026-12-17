@@ -184,7 +184,8 @@
     overlay.innerHTML = `
       <div class="tt-celebrate-backdrop"></div>
       <div class="tt-celebrate-card" role="dialog" aria-modal="true">
-        <div class="tt-celebrate-title">🎉 Mandou bem!</div>
+        <div class="tt-celebrate-icon" aria-hidden="true"><svg class="tt-ic tt-ic-xl" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/></svg></div>
+        <div class="tt-celebrate-title">Mandou bem!</div>
         <div class="tt-celebrate-msg">${(message || "Treino concluído!").replace(/</g,"&lt;")}</div>
         <div class="tt-celebrate-actions">
           <button type="button" class="btn btn-purple w-100" data-tt-celebrate-close>Continuar</button>
@@ -374,7 +375,7 @@
           {
             target: "#ttTimerFab",
             title: "Timer de descanso",
-            text: "Use o ⏱️ para controlar o descanso entre séries."
+            text: "Use o botão do cronômetro para controlar o descanso entre séries."
           },
           {
             target: ".tt-advanced-toggle",
