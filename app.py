@@ -861,6 +861,7 @@ def ex_media(g):
                 return leve
         return {"anim": g, "poster": ""}
     anim = url_for("static", filename=rel)
+    full = anim  # original (maior): usado só na tela cheia
     poster = ""
     if rel.startswith("gifs/") and rel.count("/") == 1:
         stem = os.path.splitext(rel[len("gifs/"):])[0]
@@ -875,7 +876,7 @@ def ex_media(g):
         if tem_leve:
             # mesma animação, 320 px e WebP: ~5x menor e bem menos RAM (tools/otimizar_gifs.py)
             anim = url_for("static", filename=f"gifs/leve/{stem}.webp")
-    return {"anim": anim, "poster": poster}
+    return {"anim": anim, "poster": poster, "full": full if full != anim else ""}
 
 
 @app.template_filter("mask_email")
@@ -4515,8 +4516,20 @@ def adicionar_exercicios_treino(treino_id):
             novos_ids = [ex_id for ex_id in selecionados if ex_id and ex_id not in set_existentes]
 
             if novos_ids:
-                inserts = [{"treino_id": treino_id, "exercicio_id": ex_id} for ex_id in novos_ids]
+                # entra no fim do treino (antes ia sem "ordem" e podia aparecer fora do lugar)
+                try:
+                    ult = (supabase.table("treinos_exercicios").select("ordem").eq("treino_id", treino_id)
+                           .not_.is_("ordem", "null").order("ordem", desc=True).limit(1).execute().data) or []
+                    base = int(ult[0]["ordem"]) + 1 if ult else 1
+                except Exception:
+                    base = len(set_existentes) + 1
+                inserts = [{"treino_id": treino_id, "exercicio_id": ex_id, "ordem": base + i}
+                           for i, ex_id in enumerate(novos_ids)]
                 supabase.table("treinos_exercicios").insert(inserts).execute()
+                try:
+                    _invalidate_treinos_cache(session.get("usuario_id"))
+                except Exception:
+                    pass
 
                 # Se existir sessão ativa desse treino, também adiciona os exercícios nela
                 sessao_id = _get_sessao_ativa_id(treino_id, session.get("usuario_id"))
@@ -4534,6 +4547,12 @@ def adicionar_exercicios_treino(treino_id):
                         sessao_inserts,
                         on_conflict="sessao_id,exercicio_id"
                     ).execute()
+                flash(f"{len(novos_ids)} exercício(s) adicionado(s) ao treino.", "success")
+            else:
+                flash("Esses exercícios já estavam no treino.", "info")
+        else:
+            flash("Marque pelo menos um exercício.", "warning")
+            return redirect(url_for("adicionar_exercicios_treino", treino_id=treino_id))
 
         return redirect(url_for("editar_treino", id=treino_id))
 

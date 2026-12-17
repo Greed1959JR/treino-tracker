@@ -12,7 +12,7 @@
   {%- set m = ex_media(gif) -%}
   {%- if m.anim -%}
     <img src="{{ m.poster or 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }}"
-         data-anim="{{ m.anim }}"{% if m.poster %} data-poster="{{ m.poster }}"{% endif %}
+         data-anim="{{ m.anim }}"{% if m.poster %} data-poster="{{ m.poster }}"{% endif %}{% if m.full %} data-full="{{ m.full }}"{% endif %}
          alt="{{ alt }}"{% if cls %} class="{{ cls }}"{% endif %}{% if style %} style="{{ style }}"{% endif %}
          loading="lazy" decoding="async" draggable="false">
   {%- elif fallback -%}
