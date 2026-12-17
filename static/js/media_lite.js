@@ -28,7 +28,8 @@
 
   var lowEnd = (mem && mem <= 4) || (cores && cores <= 4);
   var veryLowEnd = (mem && mem <= 2);
-  if (lowEnd) document.documentElement.classList.add("tt-lite");
+  // (quem liga o modo leve <html class="tt-lite"> é o script no <head> do base.html,
+  //  que também respeita a chave "Modo leve" do Perfil)
 
   // Quantos GIFs podem animar ao mesmo tempo
   var MAX_PLAYING = veryLowEnd ? 1 : (lowEnd ? 2 : 4);
