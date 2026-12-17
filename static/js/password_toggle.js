@@ -7,7 +7,10 @@
   function setState(btn, visible) {
     btn.setAttribute("aria-pressed", visible ? "true" : "false");
     btn.setAttribute("aria-label", visible ? "Ocultar senha" : "Mostrar senha");
-    btn.textContent = visible ? "🙈" : "👁️";
+    // ícone de olho (aberto / riscado), no mesmo estilo dos outros ícones do app
+    btn.innerHTML = '<svg class="tt-ic" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' +
+      (visible ? '<path d="M3 3l18 18"/>' : '') + '</svg>';
     btn.classList.toggle("visible", visible);
   }
 

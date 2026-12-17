@@ -10,8 +10,11 @@
   </div>
 
   <div class="tt-page-actions">
+    <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('programas') }}" data-vibrate="12">
+      {{ icon('sparkles','tt-ic-sm') }} Programas
+    </a>
     <a class="tt-btn tt-btn-ghost tt-press" href="{{ url_for('criar_treino') }}" data-vibrate="12">
-      <span aria-hidden="true">＋</span> Criar
+      {{ icon('plus','tt-ic-sm') }} Criar
     </a>
   </div>
 </div>
@@ -43,7 +46,7 @@
       <form method="POST" action="{{ url_for('iniciar_treino', treino_id=t.id) }}" class="m-0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
         <button type="submit" class="tt-btn tt-btn-primary tt-btn-sm tt-press" data-vibrate="18">
-          <span aria-hidden="true">▶</span> Iniciar
+          <span aria-hidden="true">{{ icon('play','tt-ic-sm') }}</span> Iniciar
         </button>
       </form>
 
@@ -53,16 +56,16 @@
         </button>
 
         <div class="tt-menu-pop" role="menu">
-          <a class="tt-menu-item" href="{{ url_for('treino_detalhado', id=t.id) }}">👁️ Ver detalhes</a>
-          <a class="tt-menu-item" href="{{ url_for('editar_treino', id=t.id) }}">✏️ Editar</a>
-          <a class="tt-menu-item" href="{{ url_for('exportar_treino_pdf', treino_id=t.id) }}">📄 Exportar PDF</a>
+          <a class="tt-menu-item" href="{{ url_for('treino_detalhado', id=t.id) }}">{{ icon('list','tt-ic-sm') }} Ver detalhes</a>
+          <a class="tt-menu-item" href="{{ url_for('editar_treino', id=t.id) }}">{{ icon('edit','tt-ic-sm') }} Editar</a>
+          <a class="tt-menu-item" href="{{ url_for('exportar_treino_pdf', treino_id=t.id) }}">{{ icon('list','tt-ic-sm') }} Exportar PDF</a>
 
           <form method="POST"
                 action="{{ url_for('excluir_treino', id=t.id) }}"
                 onsubmit="return confirm('Excluir este treino?')"
                 class="m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-            <button type="submit" class="tt-menu-item danger">🗑 Excluir</button>
+            <button type="submit" class="tt-menu-item danger">{{ icon('trash','tt-ic-sm') }} Excluir</button>
           </form>
         </div>
       </div>
@@ -75,8 +78,9 @@
   {% else %}
   <li class="tt-card tt-empty">
     <div class="tt-empty-title">Nenhum treino ainda</div>
-    <div class="tt-empty-sub">Crie o primeiro e comece hoje.</div>
-    <a class="tt-btn tt-btn-primary tt-press" href="{{ url_for('criar_treino') }}" data-vibrate="14">Criar treino</a>
+    <div class="tt-empty-sub">Comece com um programa pronto ou monte o seu.</div>
+    <a class="tt-btn tt-btn-primary tt-press" href="{{ url_for('programas') }}" data-vibrate="14">{{ icon('sparkles','tt-ic-sm') }} Ver programas prontos</a>
+    <a class="tt-btn tt-btn-ghost tt-press mt-2" href="{{ url_for('criar_treino') }}" data-vibrate="14">Criar do zero</a>
   </li>
   {% endfor %}
 </ul>

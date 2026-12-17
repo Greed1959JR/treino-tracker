@@ -1,69 +1,51 @@
 {% extends "base.html" %}
-{% block title %}Check-in · Treino Tracker{% endblock %}
-{% block topbar_title %}Check-in{% endblock %}
+{% block title %}Medidas e fotos · Treino Tracker{% endblock %}
+{% block topbar_title %}Medidas{% endblock %}
 
 {% block content %}
 <div class="tt-page-head">
   <div>
-    <h1 class="tt-h1">📏 Check-in</h1>
-    <div class="tt-subtle">Registre peso e medidas para acompanhar a tendência.</div>
+    <h1 class="tt-h1">Medidas e fotos</h1>
+    <div class="tt-subtle">Peso, medidas e fotos para ver sua evolução de verdade.</div>
   </div>
   <div class="tt-page-actions">
-    <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">← Voltar</a>
+    <a href="{{ url_for('menu') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">{{ icon('arrow-left','tt-ic-sm') }} Voltar</a>
   </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-5">
     <div class="tt-card p-3">
-      <div class="d-flex align-items-center justify-content-between mb-2">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="tt-ic-badge is-green">{{ icon('scale') }}</span>
         <div class="fw-semibold">Novo check-in</div>
-        <span class="tt-pill">rápido</span>
       </div>
 
       <form method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-
         <div class="mb-2">
           <label class="form-label">Data</label>
-          <input type="date" name="data" class="form-control" value="{{ (checkins[0].data if checkins and checkins[0].data) or '' }}">
-          <div class="form-text">Se deixar vazio, usa hoje.</div>
+          <input type="date" name="data" class="form-control" value="{{ hoje }}" max="{{ hoje }}">
         </div>
-
         <div class="row g-2">
-          <div class="col-6">
-            <label class="form-label">Peso (kg)</label>
-            <input type="number" step="0.1" name="peso" class="form-control" placeholder="ex: 82.4">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Cintura (cm)</label>
-            <input type="number" step="0.1" name="cintura" class="form-control" placeholder="ex: 86">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Peito (cm)</label>
-            <input type="number" step="0.1" name="peito" class="form-control" placeholder="ex: 102">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Braço (cm)</label>
-            <input type="number" step="0.1" name="braco" class="form-control" placeholder="ex: 35">
-          </div>
-          <div class="col-6">
-            <label class="form-label">Quadril (cm)</label>
-            <input type="number" step="0.1" name="quadril" class="form-control" placeholder="ex: 98">
-          </div>
+          <div class="col-6"><label class="form-label">Peso (kg)</label>
+            <input type="text" inputmode="decimal" name="peso" class="form-control" placeholder="ex: 82,4"></div>
+          <div class="col-6"><label class="form-label">Cintura (cm)</label>
+            <input type="text" inputmode="decimal" name="cintura" class="form-control" placeholder="ex: 86"></div>
+          <div class="col-6"><label class="form-label">Peito (cm)</label>
+            <input type="text" inputmode="decimal" name="peito" class="form-control" placeholder="ex: 102"></div>
+          <div class="col-6"><label class="form-label">Braço (cm)</label>
+            <input type="text" inputmode="decimal" name="braco" class="form-control" placeholder="ex: 35"></div>
+          <div class="col-6"><label class="form-label">Quadril (cm)</label>
+            <input type="text" inputmode="decimal" name="quadril" class="form-control" placeholder="ex: 98"></div>
         </div>
-
-        <div class="mt-3">
-          <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press">Salvar check-in</button>
-        </div>
+        <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press mt-3">Salvar check-in</button>
       </form>
 
       {% if delta_peso is not none %}
-        <div class="mt-3">
-          <div class="tt-subtle">Variação do peso vs último check-in</div>
-          <div class="fw-semibold" style="font-size: 18px;">
-            {% if delta_peso > 0 %}+{% endif %}{{ '%.1f'|format(delta_peso) }} kg
-          </div>
+        <div class="tt-delta mt-3 {% if delta_peso < 0 %}is-down{% elif delta_peso > 0 %}is-up{% endif %}">
+          <span class="tt-subtle">Peso vs. check-in anterior</span>
+          <b>{% if delta_peso > 0 %}+{% endif %}{{ ('%.1f'|format(delta_peso)).replace('.', ',') }} kg</b>
         </div>
       {% endif %}
     </div>
@@ -71,47 +53,85 @@
 
   <div class="col-lg-7">
     <div class="tt-card p-3">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <div class="fw-semibold">Gráfico</div>
-        <span class="tt-pill">tendência</span>
+      <div class="tt-seg" role="tablist" aria-label="Medida">
+        <button type="button" class="is-on" data-k="peso" data-un="kg">Peso</button>
+        <button type="button" data-k="cintura" data-un="cm">Cintura</button>
+        <button type="button" data-k="peito" data-un="cm">Peito</button>
+        <button type="button" data-k="braco" data-un="cm">Braço</button>
+        <button type="button" data-k="quadril" data-un="cm">Quadril</button>
       </div>
-
-      <canvas id="chartCheckins"></canvas>
+      <div id="ttCkChart" class="mt-2"></div>
       {% if not checkins %}
-        <div class="text-muted mt-2">Ainda não há check-ins. Salve o primeiro para aparecer o gráfico.</div>
+        <div class="text-muted small mt-2">Salve o primeiro check-in para o gráfico aparecer.</div>
       {% endif %}
     </div>
   </div>
 </div>
 
+{# ---------- fotos ---------- #}
+<div class="tt-card p-3 mt-3" id="fotos">
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+    <div class="d-flex align-items-center gap-2">
+      <span class="tt-ic-badge is-blue">{{ icon('camera') }}</span>
+      <div>
+        <div class="fw-semibold">Fotos de progresso</div>
+        <div class="tt-subtle small">{{ icon('lock','tt-ic-sm') }} Privadas: só você vê.</div>
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('fotos_progresso.enviar') }}" enctype="multipart/form-data" id="ttFotoForm" class="tt-foto-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <input type="hidden" name="data" value="{{ hoje }}">
+    <div class="tt-seg tt-seg-sm" role="radiogroup" aria-label="Pose">
+      {% for k, v in [('frente','Frente'),('lado','Lado'),('costas','Costas')] %}
+        <label class="{% if loop.first %}is-on{% endif %}"><input type="radio" name="pose" value="{{ k }}" {% if loop.first %}checked{% endif %} hidden>{{ v }}</label>
+      {% endfor %}
+    </div>
+    <label class="tt-btn tt-btn-primary tt-btn-block tt-press mt-2 mb-0" for="ttFotoInput">
+      {{ icon('camera','tt-ic-sm') }} <span id="ttFotoTxt">Tirar ou escolher foto</span>
+    </label>
+    <input type="file" id="ttFotoInput" name="foto" accept="image/*" capture="environment" hidden>
+  </form>
+
+  {% if fotos %}
+    {% if fotos|length >= 2 %}
+      <div class="tt-compare mt-3" aria-label="Comparação antes e depois">
+        <figure><img src="{{ fotos[-1].url }}" alt="Antes ({{ fotos[-1].data_txt }})" loading="lazy"><figcaption>Antes · {{ fotos[-1].data_txt }}</figcaption></figure>
+        <figure><img src="{{ fotos[0].url }}" alt="Agora ({{ fotos[0].data_txt }})" loading="lazy"><figcaption>Agora · {{ fotos[0].data_txt }}</figcaption></figure>
+      </div>
+    {% endif %}
+    <div class="tt-fotos mt-3">
+      {% for f in fotos %}
+        <figure class="tt-foto" data-id="{{ f.id }}">
+          <img src="{{ f.url }}" alt="Foto de {{ f.data_txt }} ({{ f.pose_txt }})" loading="lazy" decoding="async">
+          <figcaption>{{ f.data_txt }} · {{ f.pose_txt }}</figcaption>
+          <button type="button" class="tt-foto-del" aria-label="Apagar foto de {{ f.data_txt }}">{{ icon('trash','tt-ic-sm') }}</button>
+        </figure>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-muted small mt-2">Dica: tire sempre no mesmo lugar e com a mesma luz, a cada 2–4 semanas. Fica muito mais fácil ver a diferença.</div>
+  {% endif %}
+</div>
+
+{# ---------- histórico ---------- #}
 <div class="tt-card p-3 mt-3">
   <div class="d-flex align-items-center justify-content-between mb-2">
     <div class="fw-semibold">Histórico</div>
     <span class="tt-pill">{{ checkins|length if checkins else 0 }} registros</span>
   </div>
-
   {% if checkins %}
     <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Peso</th>
-            <th>Cintura</th>
-            <th>Peito</th>
-            <th>Braço</th>
-            <th>Quadril</th>
-          </tr>
-        </thead>
+      <table class="table table-sm align-middle mb-0 tt-ck-table">
+        <thead><tr><th>Data</th><th>Peso</th><th>Cint.</th><th>Peito</th><th>Braço</th><th>Quad.</th></tr></thead>
         <tbody>
           {% for c in checkins %}
             <tr>
-              <td>{{ c.data }}</td>
-              <td>{{ c.peso if c.peso is not none else '-' }}</td>
-              <td>{{ c.cintura if c.cintura is not none else '-' }}</td>
-              <td>{{ c.peito if c.peito is not none else '-' }}</td>
-              <td>{{ c.braco if c.braco is not none else '-' }}</td>
-              <td>{{ c.quadril if c.quadril is not none else '-' }}</td>
+              <td>{{ c.data_txt }}</td>
+              {% for k in ['peso','cintura','peito','braco','quadril'] %}
+                <td>{{ (c[k]|string).replace('.', ',') if c[k] is not none else '-' }}</td>
+              {% endfor %}
             </tr>
           {% endfor %}
         </tbody>
@@ -122,38 +142,56 @@
   {% endif %}
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/mini_chart.js') }}"></script>
 <script nonce="{{ csp_nonce }}">
-  const labels = {{ labels|tojson }};
-  const peso = {{ peso|tojson }};
-  const cintura = {{ cintura|tojson }};
-  const peito = {{ peito|tojson }};
-  const braco = {{ braco|tojson }};
-  const quadril = {{ quadril|tojson }};
-
-  const ctx = document.getElementById("chartCheckins");
-  if (ctx && labels.length > 0) {
-    new Chart(ctx, {
-      type: "line",
-      data: {
-        labels: labels,
-        datasets: [
-          { label: "Peso (kg)", data: peso, tension: 0.25 },
-          { label: "Cintura (cm)", data: cintura, tension: 0.25 },
-          { label: "Peito (cm)", data: peito, tension: 0.25 },
-          { label: "Braço (cm)", data: braco, tension: 0.25 },
-          { label: "Quadril (cm)", data: quadril, tension: 0.25 },
-        ]
-      },
-      options: {
-        responsive: true,
-        animation: { duration: 900, easing: "easeOutQuart" },
-        interaction: { mode: "index", intersect: false },
-        elements: { point: { radius: 2, hoverRadius: 4 }, line: { borderWidth: 2 } },
-        plugins: { legend: { position: "bottom" }, tooltip: { enabled: true } },
-        scales: { y: { beginAtZero: false } }
-      }
-    });
+(function(){
+  // ---- gráfico por medida ----
+  const pontos = {{ pontos|tojson }};
+  const box = document.getElementById('ttCkChart');
+  const botoes = document.querySelectorAll('.tt-seg button[data-k]');
+  function desenhar(b){
+    botoes.forEach(x => x.classList.toggle('is-on', x === b));
+    ttMiniChart(box, pontos.map(p => ({x: p.d, y: p[b.dataset.k]})), {unidade: b.dataset.un, titulo: b.textContent, destaque: false,
+      cor: b.dataset.k === 'peso' ? '#16a34a' : '#7c3aed'});
   }
+  botoes.forEach(b => b.addEventListener('click', () => desenhar(b)));
+  if (pontos.length) desenhar(botoes[0]);
+
+  // ---- foto: escolhe pose, reduz no celular (rápido em 4G) e envia ----
+  const form = document.getElementById('ttFotoForm');
+  const input = document.getElementById('ttFotoInput');
+  const txt = document.getElementById('ttFotoTxt');
+  form.querySelectorAll('.tt-seg label').forEach(l => l.addEventListener('click', () => {
+    form.querySelectorAll('.tt-seg label').forEach(x => x.classList.toggle('is-on', x === l));
+  }));
+  input.addEventListener('change', async () => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    txt.textContent = 'Enviando…';
+    try {
+      const bmp = await createImageBitmap(f, {imageOrientation: 'from-image'});
+      const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      const fd = new FormData(form);
+      fd.set('foto', blob, 'foto.jpg');
+      const r = await fetch(form.action, {method: 'POST', body: fd, credentials: 'same-origin', headers: {'X-CSRF-Token': window.CSRF_TOKEN || ''}});
+      location.href = r.url || location.href;
+    } catch (e) {
+      form.submit();   // navegador antigo: envia o arquivo original (o servidor reduz)
+    }
+  });
+
+  // ---- apagar foto ----
+  document.querySelectorAll('.tt-foto-del').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Apagar esta foto? Não dá para desfazer.')) return;
+    const fig = b.closest('.tt-foto');
+    const r = await fetch(`/fotos/${fig.dataset.id}/remover`, {method:'POST', credentials:'same-origin',
+      headers:{'X-Requested-With':'XMLHttpRequest','X-CSRF-Token': window.CSRF_TOKEN || ''}});
+    if (r.ok) fig.remove();
+  }));
+})();
 </script>
 {% endblock %}

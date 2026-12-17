@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_como_fazer.html" import como_fazer with context %}
 {% block title %}Treino em andamento · Treino Tracker{% endblock %}
 {% block body_class %}tt-training{% endblock %}
 {% from "_media.html" import ex_img %}
@@ -11,17 +12,17 @@
   </div>
   <div class="d-flex gap-2 align-items-center">
   <div class="tt-kebab-wrap">
-    <button class="btn btn-outline-secondary btn-sm tt-kebab" type="button" id="ttSessionMenuBtn" aria-label="Menu">☰</button>
+    <button class="btn btn-outline-secondary btn-sm tt-kebab" type="button" id="ttSessionMenuBtn" aria-label="Menu">{{ icon('menu') }}</button>
     <div class="tt-kebab-menu" id="ttSessionMenu" aria-hidden="true">
-      <a href="{{ url_for('menu') }}">🏠 Início</a>
-      <a href="{{ url_for('ver_treinos') }}">🏋️ Treinos</a>
-      <a href="{{ url_for('historico') }}">🕒 Histórico</a>
-      <a href="{{ url_for('perfil') }}">👤 Perfil</a>
+      <a href="{{ url_for('menu') }}">{{ icon('home','tt-ic-sm') }} Início</a>
+      <a href="{{ url_for('ver_treinos') }}">{{ icon('dumbbell','tt-ic-sm') }} Treinos</a>
+      <a href="{{ url_for('historico') }}">{{ icon('history','tt-ic-sm') }} Histórico</a>
+      <a href="{{ url_for('perfil') }}">{{ icon('user','tt-ic-sm') }} Perfil</a>
       <div class="tt-kebab-sep"></div>
       <a href="{{ url_for('ver_treinos') }}">← Sair da sessão</a>
     </div>
   </div>
-  <button class="btn btn-outline-purple btn-sm" type="button" id="ttFocusToggle" title="Tela limpa / modo foco">🧼 Modo foco</button>
+  <button class="btn btn-outline-purple btn-sm" type="button" id="ttFocusToggle" title="Tela limpa / modo foco">{{ icon('focus','tt-ic-sm') }} Modo foco</button>
   <a href="{{ url_for('ver_treinos') }}" class="btn btn-outline-secondary btn-sm">← Voltar</a>
 </div>
 </div>
@@ -54,7 +55,7 @@
        data-tt-open-create-ex
        data-tt-create-endpoint="{{ url_for('criar_exercicio_e_adicionar', sessao_id=sessao.id) }}"
        data-tt-after="reload">
-      ➕ Colocar seu exercício
+      {{ icon('plus','tt-ic-sm') }} Colocar seu exercício
     </a>
   </div>
 </div>
@@ -67,15 +68,15 @@
 <div class="tt-focus-hud" id="ttFocusHud" aria-hidden="true">
   <div class="d-flex align-items-center justify-content-between gap-2">
     <div class="d-flex align-items-center gap-2">
-      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttPrev" aria-label="Exercício anterior">◀</button>
-      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttNext" aria-label="Próximo exercício">▶</button>
-      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttHudTimer" aria-label="Timer de descanso">⏱️</button>
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttPrev" aria-label="Exercício anterior">{{ icon('chevron-right','tt-ic-sm tt-flip') }}</button>
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttNext" aria-label="Próximo exercício">{{ icon('chevron-right','tt-ic-sm') }}</button>
+      <button class="btn btn-light btn-sm tt-hud-btn" type="button" id="ttHudTimer" aria-label="Timer de descanso">{{ icon('timer') }}</button>
     </div>
     <div class="tt-focus-meta">
       <div class="tt-focus-title">{{ treino.nome }}</div>
       <div class="tt-focus-progress"><span id="ttFocusPos">1</span>/<span id="ttFocusTotal">1</span> · <span id="ttFocusDone">0</span> concluídos</div>
     </div>
-    <button class="btn btn-outline-light btn-sm tt-hud-btn" type="button" id="ttFocusExit" aria-label="Sair do modo foco">✕</button>
+    <button class="btn btn-outline-light btn-sm tt-hud-btn" type="button" id="ttFocusExit" aria-label="Sair do modo foco">{{ icon('x','tt-ic-sm') }}</button>
   </div>
 </div>
 
@@ -95,10 +96,11 @@
 
       <div class="fw-semibold mb-2">{{ it.exercicios.get('nome','-') }}</div>
       <div class="text-muted small mb-2">{{ it.exercicios.get('grupo','') }}</div>
+      {{ como_fazer(it.instrucao) }}
 
       {% if it.variacoes %}
         <div class="tt-swap mb-2">
-          <button class="btn btn-outline-secondary btn-sm tt-swap-btn" type="button" aria-expanded="false">🔁 Trocar variação</button>
+          <button class="btn btn-outline-secondary btn-sm tt-swap-btn" type="button" aria-expanded="false">{{ icon('repeat','tt-ic-sm') }} Trocar variação</button>
           <div class="tt-swap-sheet" hidden>
             {% for v in it.variacoes %}
               <button type="button" class="tt-var-chip" data-ex="{{ v.id }}"
@@ -118,7 +120,7 @@
       </div>
       <div class="tt-advanced">
         <button class="tt-advanced-toggle" type="button" aria-expanded="false">
-          <span class="tt-advanced-left">⚙️ <span>Ajustar detalhes <span class="tt-advanced-hint">(carga, reps, notas)</span></span></span>
+          <span class="tt-advanced-left">{{ icon('settings','tt-ic-sm') }} <span>Ajustar detalhes <span class="tt-advanced-hint">(carga, reps, notas)</span></span></span>
           <span class="tt-advanced-chev" aria-hidden="true">⌄</span>
         </button>
 
@@ -144,8 +146,8 @@
           </div>
 
           <div class="d-flex gap-2 mt-2">
-            <button class="btn btn-success btn-sm flex-fill tt-save" type="button">💾 Salvar</button>
-            <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">🗑 Remover</button>
+            <button class="btn btn-success btn-sm flex-fill tt-save" type="button">{{ icon('check','tt-ic-sm') }} Salvar</button>
+            <button class="btn btn-outline-danger btn-sm flex-fill tt-remove" type="button">{{ icon('trash','tt-ic-sm') }} Remover</button>
           </div>
         </div>
       </div>
@@ -156,19 +158,52 @@
            - botão grande: "Série concluída" inicia o descanso
            - ao completar todas as séries, conclui o exercício automaticamente
       ========================= -->
-      <div class="tt-series-widget mt-2" data-series-done="{{ it.series if it.concluido else 0 }}">
-        <div class="d-flex justify-content-between align-items-center">
+      {% set h = it.hist or {} %}
+      {% if it.ultima_txt or it.pr_txt %}
+        <div class="tt-last small">
+          {{ icon('history','tt-ic-sm') }}
+          <span>{% if it.ultima_txt %}Última vez: <b>{{ it.ultima_txt }}</b>{% endif %}</span>
+          {% if it.pr_txt %}<span class="tt-last-pr">{{ icon('trophy','tt-ic-sm') }} {{ it.pr_txt }} kg</span>{% endif %}
+        </div>
+      {% endif %}
+      {% if h.sugestao %}
+        <div class="tt-sug small">
+          {{ icon('sparkles','tt-ic-sm') }}
+          <span class="flex-fill">{{ h.sugestao.texto }}</span>
+          <button type="button" class="tt-sug-btn" data-sug-carga="{{ h.sugestao.carga }}" data-sug-reps="{{ h.sugestao.reps or '' }}">Usar</button>
+        </div>
+      {% endif %}
+
+      <div class="tt-series-widget mt-2" data-pr="{{ h.pr_carga or '' }}">
+        <div class="d-flex justify-content-between align-items-center mb-1">
           <div class="fw-semibold">Séries</div>
-          <div class="tt-series-pill"><span class="tt-series-done">{{ it.series if it.concluido else 0 }}</span>/<span class="tt-series-total">{{ it.series or 0 }}</span></div>
+          <div class="tt-series-pill"><span class="tt-series-done">0</span>/<span class="tt-series-total">{{ it.series_lista|length }}</span></div>
         </div>
-        <div class="d-flex gap-2 mt-2">
-          <button class="btn btn-purple flex-fill tt-series-done-btn" type="button">✅ Concluir série</button>
-          <button class="btn btn-outline-secondary tt-series-undo-btn" type="button" aria-label="Desfazer série" title="Desfazer série">↩</button>
+        <div class="tt-sets" role="table" aria-label="Séries de {{ it.exercicios.get('nome','') }}">
+          <div class="tt-set-head" role="row">
+            <span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span aria-hidden="true">{{ icon('check','tt-ic-sm') }}</span>
+          </div>
+          {% for s in it.series_lista %}
+            <div class="tt-set {% if s.concluida %}is-done{% endif %}" role="row" data-n="{{ s.numero_serie }}" data-tipo="{{ s.tipo }}">
+              <button type="button" class="tt-set-tipo" title="Toque para marcar como aquecimento (A) ou drop-set (D)">{{ s.numero_serie }}</button>
+              <span class="tt-set-prev">{{ s.anterior_txt }}</span>
+              <input class="tt-set-in" data-set="carga" inputmode="decimal" enterkeyhint="next" value="{{ s.carga_txt }}" placeholder="kg" aria-label="Carga da série {{ s.numero_serie }}">
+              <input class="tt-set-in" data-set="reps" inputmode="numeric" enterkeyhint="done" value="{{ s.repeticoes if s.repeticoes is not none else '' }}" placeholder="reps" aria-label="Repetições da série {{ s.numero_serie }}">
+              <button type="button" class="tt-set-check" aria-pressed="{{ 'true' if s.concluida else 'false' }}" aria-label="Concluir série {{ s.numero_serie }}">{{ icon('check','tt-ic-sm') }}</button>
+            </div>
+          {% endfor %}
         </div>
+        <div class="tt-set-tools">
+          <button type="button" class="tt-set-add">{{ icon('plus','tt-ic-sm') }} Série</button>
+          <button type="button" class="tt-set-del" aria-label="Remover última série">−</button>
+          <button type="button" class="tt-plates-btn">{{ icon('plate','tt-ic-sm') }} Anilhas</button>
+          <button type="button" class="tt-biset-btn" data-superset="{{ it.superset or '' }}">{{ icon('layers','tt-ic-sm') }} {{ 'Bi-set ' ~ it.superset if it.superset else 'Bi-set' }}</button>
+        </div>
+        <button class="btn btn-purple w-100 mt-2 tt-series-done-btn" type="button">{{ icon('check','tt-ic-sm') }} Concluir próxima série</button>
       </div>
 
       <button class="btn btn-outline-success btn-sm w-100 mt-2 tt-concluir" type="button">
-        {% if it.concluido %}✅ Concluído{% else %}✔ Concluir exercício{% endif %}
+        {% if it.concluido %}Concluído{% else %}Concluir exercício{% endif %}
       </button>
 
     </div>
@@ -181,7 +216,7 @@
   <div class="card border-0 shadow-sm p-3">
     <label class="form-label fw-semibold">Observação do treino (opcional)</label>
     <textarea class="form-control" name="observacao" rows="2" placeholder="Ex: Treino pesado, ombro incomodou..."></textarea>
-    <button class="btn btn-purple mt-3 w-100">🏁 Finalizar Treino</button>
+    <button class="btn btn-purple mt-3 w-100">{{ icon('trophy','tt-ic-sm') }} Finalizar treino</button>
   </div>
 </form>
 
@@ -189,13 +224,13 @@
      TIMER FLOAT (FAB + MODAL)
 ========================= -->
 
-<button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">⏱️</button>
+<button class="tt-fab" id="ttTimerFab" type="button" aria-label="Timer de descanso" title="Timer de descanso">{{ icon('timer','tt-ic-lg') }}</button>
 <div class="tt-backdrop" id="ttTimerBackdrop"></div>
 
 <div class="tt-timer-panel" id="ttTimerPanel" role="dialog" aria-modal="true" aria-label="Timer de descanso">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="fw-semibold">⏱️ Descanso</div>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="ttTimerClose">✕</button>
+    <div class="fw-semibold">{{ icon('timer','tt-ic-sm') }} Descanso</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="ttTimerClose" aria-label="Fechar">{{ icon('x','tt-ic-sm') }}</button>
   </div>
 
   <div class="tt-timer-time" id="timerView">01:30</div>
@@ -212,7 +247,10 @@
     <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" id="ttReset">Reset</button>
   </div>
 
-  <div class="text-muted small mt-2">Arraste o botão ⏱️ para reposicionar.</div>
+  <button type="button" class="tt-push-toggle mt-3" id="ttPushToggle" hidden>
+    {{ icon('bell','tt-ic-sm') }} <span>Avisar com notificação quando acabar</span>
+  </button>
+  <div class="text-muted small mt-2" id="ttPushHint">Arraste o botão do cronômetro para reposicionar.</div>
 </div>
 
 <script nonce="{{ csp_nonce }}">
@@ -260,7 +298,7 @@
       if (window.ttCelebrate) {
         window.ttCelebrate("Treino finalizado! Salvando seu resumo…", { autoCloseMs: 900, onClose: ()=> f.submit() });
       } else {
-        ttToast("🏁 Finalizando…");
+        ttToast("Finalizando…");
         setTimeout(()=> f.submit(), 600);
       }
     } catch(_){
@@ -332,7 +370,7 @@
       if (window.ttCelebrate) {
         window.ttCelebrate("Você concluiu todos os exercícios! Finalize o treino para salvar seu resumo.");
       } else {
-        ttToast("🎉 Todos os exercícios concluídos! Finalize o treino.");
+        ttToast("Todos os exercícios concluídos! Finalize o treino.");
       }
     } catch(_){}
   }
@@ -366,7 +404,7 @@
         console.error(data);
         ttToast("Erro ao salvar", true);
       } else {
-        ttToast("✅ Salvo!");
+        ttToast("Salvo");
       }
     } catch (e) {
       console.error(e);
@@ -439,7 +477,7 @@
       }
 
       card.remove();
-      ttToast("🗑 Removido");
+      ttToast("Removido");
       ttAtualizarProgresso();
     } catch (e) {
       console.error(e);
@@ -643,25 +681,59 @@
     const el = document.getElementById("timerView");
     if (el) el.textContent = fmt(timerSeconds);
   }
-  function setTimer(s){ timerSeconds = s; renderTimer(); }
+  // O cronômetro guarda a HORA em que o descanso termina (tt_timer_end).
+  // Assim, se o iPhone pausar a página (app em segundo plano), ao voltar o tempo está certo.
+  const TIMER_END_KEY = "tt_timer_end";
+  let timerEndAt = 0;
+
+  function setTimer(s){ pauseTimer(); timerSeconds = s; renderTimer(); }
+
+  function ttTick(){
+    const restante = Math.max(0, Math.round((timerEndAt - Date.now()) / 1000));
+    if (restante !== timerSeconds){ timerSeconds = restante; renderTimer(); }
+    if (restante <= 0){
+      clearInterval(timerInterval); timerInterval = null; timerEndAt = 0;
+      try { localStorage.removeItem(TIMER_END_KEY); } catch {}
+      document.body.classList.remove("tt-resting");
+      tocarAlertaTimer();
+      ttToast("Descanso acabou! Próxima série.");
+    }
+  }
+
   function startTimer(){
     ttInitAudio();
     if (timerInterval) return;
-    timerInterval = setInterval(()=>{
-      timerSeconds--;
-      renderTimer();
-      if (timerSeconds <= 0){
-        clearInterval(timerInterval);
-        timerInterval = null;
-        timerSeconds = 0;
-        renderTimer();
-        tocarAlertaTimer();
-        ttToast("⏱️ Descanso acabou!");
-      }
-    }, 1000);
+    if (timerSeconds <= 0) timerSeconds = timerPreset;
+    timerEndAt = Date.now() + timerSeconds * 1000;
+    try { localStorage.setItem(TIMER_END_KEY, String(timerEndAt)); } catch {}
+    document.body.classList.add("tt-resting");
+    timerInterval = setInterval(ttTick, 250);
+    try { window.ttPushDescanso && window.ttPushDescanso(timerSeconds); } catch (_) {}
   }
-  function pauseTimer(){ clearInterval(timerInterval); timerInterval = null; }
-  function resetTimer(){ pauseTimer(); timerSeconds = 90; renderTimer(); }
+
+  function pauseTimer(){
+    if (!timerInterval) return;
+    clearInterval(timerInterval); timerInterval = null; timerEndAt = 0;
+    try { localStorage.removeItem(TIMER_END_KEY); } catch {}
+    document.body.classList.remove("tt-resting");
+    try { window.ttPushCancelar && window.ttPushCancelar(); } catch (_) {}
+  }
+  function resetTimer(){ pauseTimer(); timerSeconds = timerPreset; renderTimer(); }
+
+  // volta do segundo plano / recarregou a página no meio do descanso
+  (function ttRestaurarTimer(){
+    const fim = parseInt(localStorage.getItem(TIMER_END_KEY) || "0", 10);
+    if (fim > Date.now()){
+      timerEndAt = fim;
+      timerSeconds = Math.round((fim - Date.now()) / 1000);
+      document.body.classList.add("tt-resting");
+      timerInterval = setInterval(ttTick, 250);
+      renderTimer();
+    } else if (fim) {
+      try { localStorage.removeItem(TIMER_END_KEY); } catch {}
+    }
+  })();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && timerInterval) ttTick(); });
 
   function choosePreset(s){
     ttInitAudio();
@@ -715,108 +787,21 @@
   // - conta séries feitas localmente (localStorage)
   // - ao completar todas, conclui o exercício no banco
   // =========================
-  function seriesKey(sxe){ return `tt_series_done_${sxe}`; }
-
-  function getTotalSeries(card){
-    const inp = card.querySelector('input[data-field="series"]');
-    const n = parseInt((inp?.value || "").trim(), 10);
-    return Number.isFinite(n) && n > 0 ? n : 1;
+  // Séries agora são linhas reais (salvas no banco). A contagem vem das linhas marcadas.
+  function getTotalSeries(card){ return card.querySelectorAll('.tt-set').length || 1; }
+  function getSeriesDone(card){ return card.querySelectorAll('.tt-set.is-done').length; }
+  function setSeriesDone(card){
+    card.querySelectorAll('.tt-series-done').forEach(el => el.textContent = String(getSeriesDone(card)));
+    card.querySelectorAll('.tt-series-total').forEach(el => el.textContent = String(getTotalSeries(card)));
+    card.dataset.seriesDone = String(getSeriesDone(card));
   }
-
-  function getSeriesDone(card){
-    const sxe = card.dataset.sxe;
-    const raw = parseInt(localStorage.getItem(seriesKey(sxe)) || "0", 10);
-    const total = getTotalSeries(card);
-    const done = Number.isFinite(raw) ? raw : 0;
-    return Math.max(0, Math.min(total, done));
-  }
-
-  function setSeriesDone(card, done){
-    const sxe = card.dataset.sxe;
-    const total = getTotalSeries(card);
-    const v = Math.max(0, Math.min(total, done));
-    card.querySelectorAll('.tt-series-done').forEach(el => el.textContent = String(v));
-    card.querySelectorAll('.tt-series-total').forEach(el => el.textContent = String(total));
-    try { localStorage.setItem(seriesKey(sxe), String(v)); } catch {}
-    card.dataset.seriesDone = String(v);
-  }
-
-  function syncSeriesUI(){
-    document.querySelectorAll('[data-sxe]').forEach((card)=>{
-      setSeriesDone(card, getSeriesDone(card));
-    });
-  }
-
-  // click: série concluída / desfazer
-  document.addEventListener('click', async (e)=>{
-    const doneBtn = e.target.closest('.tt-series-done-btn');
-    const undoBtn = e.target.closest('.tt-series-undo-btn');
-    if (!doneBtn && !undoBtn) return;
-
-    // micro-feedback
-    if (doneBtn){ ttHaptic(18); ttPop(doneBtn); }
-
-      const card = (doneBtn || undoBtn).closest('[data-sxe]');
-    if (!card) return;
-
-    // se o exercício já está concluído e clicou em "série concluída", ignora
-    if (doneBtn && card.dataset.concluido === '1') {
-      ttToast('Já concluído ✅');
-      return;
-    }
-
-    const total = getTotalSeries(card);
-    let done = getSeriesDone(card);
-
-    if (doneBtn) {
-      if (done >= total) return;
-      done += 1;
-      setSeriesDone(card, done);
-
-      // feedback curtinho
-      ttInitAudio();
-      if (ttAudioCtx) ttBeep(120, 820, 0.14);
-      if (navigator.vibrate) navigator.vibrate([50]);
-
-      // descanso por série
-      setTimer(timerPreset);
-      openPanel();
-      startTimer();
-
-      // conclui automaticamente ao terminar todas as séries
-      if (done >= total) {
-        try {
-          await setConcluido(card, true);
-          ttToast('✅ Exercício concluído!');
-} catch (err) {
-          console.error(err);
-          ttToast('Concluído ✅ (sincronizando…)');
-        }
-      } else {
-        ttToast(`Série ${done}/${total}`);
-      }
-    } else {
-      // undo
-      if (done <= 0) return;
-      done -= 1;
-      setSeriesDone(card, done);
-      ttInitAudio();
-      if (ttAudioCtx) ttBeep(120, 520, 0.12);
-      if (navigator.vibrate) navigator.vibrate([30]);
-      // se estava concluído, volta pra pendente
-      if (card.dataset.concluido === '1') {
-        try { await setConcluido(card, false); } catch {}
-      }
-      ttToast(`↩️ Série ${done}/${total}`);
-    }
-  });
-
+  function syncSeriesUI(){ document.querySelectorAll('[data-sxe]').forEach(setSeriesDone); }
   async function setConcluido(card, concluido){
     const applyUI = (ok) => {
       card.dataset.concluido = ok ? "1" : "0";
       card.classList.toggle("tt-done", ok);
       const btn = card.querySelector('.tt-concluir');
-      if (btn) btn.textContent = ok ? "✅ Concluído" : "✔ Concluir exercício";
+      if (btn) btn.textContent = ok ? "Concluído" : "Concluir exercício";
       ttAtualizarProgresso();
       try{ ttMaybeCelebrate(); }catch(_){ }
       return ok;
@@ -894,10 +879,10 @@
         setSeriesDone(card, 0);
       }
 
-      ttToast(ok ? "✅ Exercício concluído!" : "↩️ Marcado como pendente");
+      ttToast(ok ? "Exercício concluído" : "Marcado como pendente");
 } catch (err) {
       console.error(err);
-      ttToast("Concluído ✅ (sincronizando…)");
+      ttToast("Concluído (sincronizando…)");
     } finally {
       btn.disabled = false;
     }
@@ -1059,7 +1044,7 @@
     // tenta começar no primeiro não concluído
     const firstPending = allCols.findIndex(c => (c.querySelector('[data-sxe]')?.dataset.concluido !== '1'));
     ttShowIndex(firstPending >= 0 ? firstPending : 0);
-    ttToast('🧼 Modo foco ativado');
+    ttToast('Modo foco ativado');
   }
 
   function ttExitFocus() {
@@ -1302,4 +1287,6 @@
 
 {% include "_criar_exercicio_modal.html" %}
 <script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sessao_series.js') }}"></script>
+<script src="{{ url_for('static', filename='js/push_descanso.js') }}"></script>
 {% endblock %}

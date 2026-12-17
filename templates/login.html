@@ -15,7 +15,7 @@
   <div class="tt-auth-card card border-0 shadow-sm">
     <div class="card-body p-4">
       <div class="tt-auth-head">
-        <h2 class="mb-1 fw-semibold">Bem-vindo 👋</h2>
+        <h2 class="mb-1 fw-semibold">Bem-vindo </h2>
         <div class="text-muted">Entre para continuar.</div>
       </div>
 
@@ -31,7 +31,7 @@
           <label for="senha" class="form-label">Senha</label>
           <div class="tt-password-wrapper">
             <input type="password" class="form-control form-control-lg" id="senha" name="senha" autocomplete="current-password" required>
-            <button type="button" class="tt-toggle-password" data-target="senha" aria-label="Mostrar ou ocultar senha">👁️</button>
+            <button type="button" class="tt-toggle-password" data-target="senha" aria-label="Mostrar ou ocultar senha"></button>
           </div>
         </div>
 
@@ -50,11 +50,11 @@
 
       {# Aparece só quando o navegador permite instalar (ou no iPhone, com passo a passo) #}
       <button type="button" class="btn btn-link w-100 mt-2 tt-install-btn" data-install-app hidden>
-        📲 Instalar app no celular
+        {{ icon('download','tt-ic-sm') }} Instalar app no celular
       </button>
 
       <div class="tt-auth-foot text-center text-muted mt-3">
-        Ao continuar, você concorda em manter o foco no seu progresso 💜
+        Ao continuar, você concorda em manter o foco no seu progresso 
       </div>
     </div>
   </div>

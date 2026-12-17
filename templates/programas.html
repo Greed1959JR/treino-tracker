@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Programas prontos · Treino Tracker{% endblock %}
+{% block topbar_title %}Programas{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Programas prontos</h1>
+    <div class="tt-subtle">Escolha um, toque em "Usar" e os treinos aparecem em Meus treinos. Depois é só ajustar as cargas.</div>
+  </div>
+  <div class="tt-page-actions">
+    <a href="{{ url_for('ver_treinos') }}" class="tt-btn tt-btn-ghost tt-btn-sm tt-press">{{ icon('arrow-left','tt-ic-sm') }} Voltar</a>
+  </div>
+</div>
+
+<div class="tt-progs">
+  {% for p in programas %}
+    <article class="tt-card tt-prog">
+      <div class="d-flex align-items-start gap-3">
+        <span class="tt-ic-badge {{ ['','is-orange','is-blue'][loop.index0 % 3] }}">{{ icon(['sparkles','layers','target'][loop.index0 % 3]) }}</span>
+        <div class="flex-fill min-w-0">
+          <h2 class="tt-prog-tit">{{ p.nome }}</h2>
+          <div class="tt-prog-tags">
+            <span>{{ p.nivel }}</span><span>{{ p.dias }}x por semana</span><span>{{ p.treinos|length }} treinos</span>
+          </div>
+        </div>
+      </div>
+      <p class="tt-prog-desc">{{ p.resumo }}</p>
+      <details class="tt-prog-det">
+        <summary>Ver exercícios</summary>
+        {% for t in p.treinos %}
+          <div class="tt-prog-treino">
+            <b>{{ t.nome }}</b>
+            <ul>
+              {% for nome, series, reps in t.exercicios %}
+                <li><span>{{ nome }}</span><span>{{ series }} × {{ reps }}{{ ' s' if nome == 'Prancha' else '' }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </details>
+      <form method="POST" action="{{ url_for('usar_programa', slug=p.slug) }}" class="mt-2 tt-prog-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <button type="submit" class="btn btn-purple w-100">{{ icon('plus','tt-ic-sm') }} Usar este programa</button>
+      </form>
+    </article>
+  {% endfor %}
+</div>
+
+<p class="text-muted small mt-3">
+  Dica: na 1ª semana use cargas leves e foque na técnica. Quando fizer todas as repetições com folga,
+  o app vai sugerir aumentar o peso.
+</p>
+
+<script nonce="{{ csp_nonce }}">
+  document.querySelectorAll('.tt-prog-form').forEach(f => f.addEventListener('submit', (e) => {
+    const b = f.querySelector('button');
+    if (b.disabled) { e.preventDefault(); return; }
+    b.disabled = true; b.textContent = 'Criando treinos…';
+  }));
+</script>
+{% endblock %}

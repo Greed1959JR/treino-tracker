@@ -1,0 +1,12 @@
+{% macro como_fazer(ins) %}
+  {% if ins %}
+    <details class="tt-howto">
+      <summary>{{ icon('book','tt-ic-sm') }} Como fazer</summary>
+      <div class="tt-howto-body">
+        <div class="tt-howto-mus">{{ icon('target','tt-ic-sm') }} {{ ins.musculos }}</div>
+        <ol>{% for p in ins.passos %}<li>{{ p }}</li>{% endfor %}</ol>
+        <ul class="tt-howto-dicas">{% for d in ins.dicas %}<li>{{ icon('info','tt-ic-sm') }} {{ d }}</li>{% endfor %}</ul>
+      </div>
+    </details>
+  {% endif %}
+{% endmacro %}

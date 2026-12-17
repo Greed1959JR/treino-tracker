@@ -147,7 +147,7 @@
           class="form-control"
           id="email_recuperacao"
           name="email_recuperacao"
-          value="{{ perfil.get('email_recuperacao','') }}"
+          value="{{ perfil.get('email_recuperacao') or '' }}"
           placeholder="seuemail@exemplo.com"
         >
         <div class="form-text">Esse email será seu ponto de recuperação caso precise redefinir a senha.</div>
@@ -247,7 +247,7 @@
           class="form-control"
           id="email_recuperacao"
           name="email_recuperacao"
-          value="{{ perfil.get('email_recuperacao','') }}"
+          value="{{ perfil.get('email_recuperacao') or '' }}"
           placeholder="seuemail@exemplo.com"
         >
         <div class="form-text">Use um email que você realmente acessa — é ele que vai te salvar se esquecer a senha.</div>
@@ -276,6 +276,19 @@
           });
         })();
       </script>
+    </section>
+
+    <section class="tt-card p-3">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="tt-ic-badge is-blue">{{ icon('download') }}</span>
+        <div>
+          <div style="font-weight:900;">Seus dados</div>
+          <div class="tt-subtle small">Baixe todo o seu histórico (abre no Excel ou Google Planilhas).</div>
+        </div>
+      </div>
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press" href="{{ url_for('exportar_historico_csv') }}" download>
+        {{ icon('download','tt-ic-sm') }} Exportar histórico (CSV)
+      </a>
     </section>
 
     <section class="tt-card p-3">
@@ -374,7 +387,7 @@
         </div>
       {% else %}
         <div class="tt-empty mt-3">
-          <div class="tt-empty-icon" aria-hidden="true">📩</div>
+          <div class="tt-empty-icon" aria-hidden="true">{{ icon('mail','tt-ic-xl') }}</div>
           <div class="tt-empty-title">Sem convites</div>
           <div class="tt-empty-sub">Quando um personal te enviar convite, ele vai aparecer aqui.</div>
         </div>
@@ -396,7 +409,7 @@
         </div>
       {% else %}
         <div class="tt-empty mt-3">
-          <div class="tt-empty-icon" aria-hidden="true">🤝</div>
+          <div class="tt-empty-icon" aria-hidden="true">{{ icon('users','tt-ic-xl') }}</div>
           <div class="tt-empty-title">Nenhum vínculo</div>
           <div class="tt-empty-sub">Você ainda não está vinculado a um personal.</div>
         </div>

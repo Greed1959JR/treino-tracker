@@ -10,3 +10,4 @@ Flask-Session==0.6.0
 gunicorn==22.0.0
 tzdata
 python-dotenv
+pywebpush==2.5.0

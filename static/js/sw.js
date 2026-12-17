@@ -4,7 +4,7 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v14';
+const CACHE_NAME = 'tt-static-v15';
 const ASSETS = [
   '/static/css/style.css',
   '/static/css/password_toggle.css',
@@ -89,4 +89,33 @@ self.addEventListener('fetch', (event) => {
         })
     );
   }
+});
+
+// ===== Notificações push (ex.: "Descanso acabou") =====
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { body: event.data && event.data.text() }; }
+  const title = d.title || 'Treino Tracker';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    tag: d.tag || 'tt',
+    renotify: true,
+    vibrate: [200, 100, 200],
+    icon: '/static/img/logo_tt_appicon.png',
+    badge: '/static/img/logo_tt_maskable.png',
+    data: { url: d.url || '/' }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil((async () => {
+    const lista = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // volta para a aba do app que já está aberta (ex.: treino em andamento)
+    for (const c of lista) {
+      if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+    }
+    return self.clients.openWindow(url);
+  })());
 });

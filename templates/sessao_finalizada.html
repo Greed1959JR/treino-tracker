@@ -7,9 +7,34 @@
 <div class="container py-4">
 
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0 fw-semibold">Treino finalizado ✅</h3>
+    <h3 class="mb-0 fw-semibold">Treino finalizado {{ icon('check','tt-ic-sm') }}</h3>
     <a href="/menu" class="btn btn-outline-secondary btn-sm">Voltar</a>
   </div>
+
+  {% if resumo %}
+    <div class="tt-fim-hero">
+      <div class="tt-fim-badge">{{ icon('trophy','tt-ic-xl') }}</div>
+      <div class="tt-fim-tit">{{ resumo.treino or 'Treino' }} concluído!</div>
+      <div class="tt-fim-sub">{{ resumo.data_txt }}</div>
+      <div class="tt-pr-nums tt-fim-nums">
+        <div><b>{{ resumo.minutos or '—' }}</b><span>minutos</span></div>
+        <div><b>{{ resumo.volume_txt }}</b><span>kg de volume</span></div>
+        <div><b>{{ resumo.series }}</b><span>séries</span></div>
+        <div><b>{{ resumo.n_exercicios }}</b><span>exercícios</span></div>
+      </div>
+      {% if resumo.recordes %}
+        <div class="tt-fim-prs">
+          {% for r in resumo.recordes %}
+            <div>{{ icon('medal','tt-ic-sm') }} <p class="m-0">Novo recorde em <b>{{ r.nome }}</b>: {{ r.carga }} kg <span>(antes {{ r.antes }} kg)</span></p></div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <button type="button" class="btn btn-purple w-100 mt-3" id="ttShareBtn">{{ icon('share','tt-ic-sm') }} Compartilhar treino</button>
+      <img id="ttSharePreview" class="tt-share-prev" alt="Prévia da imagem para compartilhar" hidden>
+    </div>
+    <script type="application/json" id="ttShareData">{{ resumo|tojson }}</script>
+    <script src="{{ url_for('static', filename='js/share_card.js') }}" defer></script>
+  {% endif %}
 
   {% if total_mudancas > 0 %}
     <div class="alert alert-light border shadow-sm">
@@ -26,7 +51,7 @@
       <!-- Se sua rota for sem _v2, troque para /sessao/{{ sessao_id }}/aplicar_ao_treino -->
       <form method="POST" action="/sessao/{{ sessao_id }}/aplicar_ao_treino_v2" class="flex-fill">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
-        <button type="submit" class="btn btn-purple w-100">🔄 Aplicar ao treino base</button>
+        <button type="submit" class="btn btn-purple w-100">{{ icon('repeat','tt-ic-sm') }} Aplicar ao treino base</button>
       </form>
       <a href="/menu" class="btn btn-outline-secondary flex-fill">Manter como estava</a>
     </div>
@@ -51,7 +76,7 @@
 
   {% else %}
     <div class="alert alert-success border shadow-sm">
-      <div class="fw-semibold">Tudo certo 👌</div>
+      <div class="fw-semibold">Tudo certo</div>
       <div class="text-muted small">
         Não encontrei mudanças de carga/séries/reps em relação ao treino base.
       </div>
