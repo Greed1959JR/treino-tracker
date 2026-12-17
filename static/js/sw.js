@@ -4,7 +4,12 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v17';
+const CACHE_NAME = 'tt-static-v18';
+// Cópias das telas principais para abrir sem internet (academia sem sinal).
+// Só são usadas quando a rede falha; apagadas ao sair da conta e a cada versão nova do app.
+const PAGES_CACHE = 'tt-pages-v18';
+const PAGES_MAX = 12;
+const PAGINAS_OFFLINE = [/^\/$/, /^\/menu$/, /^\/ver_treinos$/, /^\/sessao\/[\w-]+$/, /^\/treino\/[\w-]+$/];
 const ASSETS = [
   '/static/css/style.css',
   '/static/css/password_toggle.css',
@@ -32,7 +37,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.map((k) => (k === CACHE_NAME ? null : caches.delete(k))))
+      Promise.all(keys.map((k) => (k === CACHE_NAME || k === PAGES_CACHE ? null : caches.delete(k))))
     ).then(() => self.clients.claim())
   );
 });
@@ -77,19 +82,51 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navegação: Network-first com fallback (evita tela branca em instabilidades)
+  // Saiu da conta ou vai entrar com outra: apaga as cópias das telas (outra pessoa pode usar o celular)
+  if (req.mode === 'navigate' && ['/logout', '/login', '/cadastro'].includes(url.pathname)) {
+    event.waitUntil(caches.delete(PAGES_CACHE));
+    return;
+  }
+
+  // Navegação: rede primeiro; sem internet, a última cópia daquela tela
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((resp) => resp)
-        .catch(async () => {
-          const cache = await caches.open(CACHE_NAME);
-          // fallback simples: tenta servir a home (ou login) do cache se existir
-          return (await cache.match('/')) || (await cache.match('/login')) || Response.error();
-        })
-    );
+    const guardavel = url.origin === self.location.origin && PAGINAS_OFFLINE.some((r) => r.test(url.pathname));
+    event.respondWith((async () => {
+      try {
+        const resp = await fetch(req);
+        const cc = resp.headers.get('Cache-Control') || '';
+        // só guarda tela normal (não redirecionamento para login, nem erro)
+        if (guardavel && resp.ok && !resp.redirected && !/no-store/.test(cc)) {
+          const copia = resp.clone();
+          event.waitUntil((async () => {
+            const cache = await caches.open(PAGES_CACHE);
+            await cache.put(req.url, copia);
+            const chaves = await cache.keys();
+            for (let i = 0; i < chaves.length - PAGES_MAX; i++) await cache.delete(chaves[i]);
+          })());
+        }
+        return resp;
+      } catch (_) {
+        const pages = await caches.open(PAGES_CACHE);
+        const salva = (await pages.match(req.url)) || (await pages.match(url.origin + '/menu'));
+        if (salva) return salva;
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match('/')) || (await cache.match('/login')) || paginaOffline();
+      }
+    })());
   }
 });
+
+function paginaOffline() {
+  const html = '<!doctype html><html lang="pt-br"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet</title>' +
+    '<style>body{font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;' +
+    'margin:0;background:#f6f3fb;color:#1d1a24;text-align:center;padding:24px}b{font-size:20px}' +
+    'button{margin-top:16px;border:0;border-radius:12px;padding:12px 20px;background:#7b2cbf;color:#fff;font-weight:700}</style>' +
+    '</head><body><div><b>Sem internet</b><p>Abra esta tela uma vez com internet para ela funcionar offline.</p>' +
+    '<button onclick="location.reload()">Tentar de novo</button></div></body></html>';
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
 
 // ===== Notificações push (ex.: "Descanso acabou") =====
 self.addEventListener('push', (event) => {

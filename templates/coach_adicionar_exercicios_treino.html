@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Personal · Adicionar exercícios{% endblock %}
 {% from "_media.html" import ex_img %}
+{% from "_add_barra.html" import add_busca, add_barra with context %}
 
 
 {% block topbar_title %}Adicionar{% endblock %}
@@ -31,11 +32,13 @@
   </form>
 </div>
 
+{{ add_busca() }}
+
 <form method="POST" action="{{ url_for('coach_adicionar_exercicios_treino_post', student_id=aluno_id, treino_id=treino.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
   <div class="row g-3">
     {% for ex in exercicios %}
-      <div class="col-12 col-md-6 col-lg-4">
+      <div class="col-12 col-md-6 col-lg-4 tt-add-item" data-busca="{{ ((ex.nome or '') ~ ' ' ~ (ex.grupo or ''))|lower }}">
         <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
         <label class="tt-ex-card" for="ex_{{ ex.id }}">
           <div class="tt-media">
@@ -60,7 +63,7 @@
     {% endfor %}
   </div>
 
-  <button class="btn btn-purple w-100 mt-4" type="submit">Adicionar selecionados</button>
+  {{ add_barra('Adicionar ao treino do aluno') }}
 </form>
 
 <style>

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Boas-vindas · Treino Tracker{% endblock %}
+{% block topbar_title %}Começar{% endblock %}
+
+{% block content %}
+{% if not sugestao %}
+{# ===== 3 perguntas, uma por vez ===== #}
+<form method="POST" class="tt-ob" id="ttOb">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div class="tt-ob-prog" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <section class="tt-ob-passo" data-passo="1">
+    <span class="tt-ic-badge is-orange tt-ob-ic">{{ icon('target','tt-ic-lg') }}</span>
+    <h1 class="tt-ob-tit">Qual é o seu objetivo?</h1>
+    <p class="tt-subtle">Assim a gente sugere o treino certo para você.</p>
+    <div class="tt-ob-opcoes">
+      {% for k, v in objetivos.items() %}
+        <label class="tt-ob-op"><input type="radio" name="objetivo" value="{{ k }}" required><span>{{ v }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="tt-ob-passo" data-passo="2" hidden>
+    <span class="tt-ic-badge is-blue tt-ob-ic">{{ icon('calendar','tt-ic-lg') }}</span>
+    <h1 class="tt-ob-tit">Quantos dias por semana você consegue treinar?</h1>
+    <p class="tt-subtle">Vira sua meta da semana no Início (dá para mudar depois).</p>
+    <div class="tt-ob-dias">
+      {% for d in range(2, 7) %}
+        <label class="tt-ob-dia"><input type="radio" name="dias" value="{{ d }}" required><span>{{ d }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="tt-ob-passo" data-passo="3" hidden>
+    <span class="tt-ic-badge tt-ob-ic">{{ icon('trophy','tt-ic-lg') }}</span>
+    <h1 class="tt-ob-tit">Qual é a sua experiência?</h1>
+    <p class="tt-subtle">Seja sincero: começar leve evita lesão.</p>
+    <div class="tt-ob-opcoes">
+      <label class="tt-ob-op"><input type="radio" name="nivel" value="iniciante" required><span>Iniciante<small>Treino há menos de 6 meses</small></span></label>
+      <label class="tt-ob-op"><input type="radio" name="nivel" value="intermediario"><span>Intermediário<small>De 6 meses a 2 anos</small></span></label>
+      <label class="tt-ob-op"><input type="radio" name="nivel" value="avancado"><span>Avançado<small>Mais de 2 anos treinando</small></span></label>
+    </div>
+  </section>
+
+  <div class="tt-ob-nav">
+    <button type="button" class="tt-btn tt-btn-ghost tt-press" id="ttObVoltar" hidden>{{ icon('arrow-left','tt-ic-sm') }} Voltar</button>
+    <a href="{{ url_for('menu') }}" class="tt-ob-pular" id="ttObPular">Pular</a>
+  </div>
+</form>
+
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var form = document.getElementById('ttOb'), passos = form.querySelectorAll('.tt-ob-passo');
+  var barras = form.querySelectorAll('.tt-ob-prog span'), voltar = document.getElementById('ttObVoltar');
+  var atual = 0;
+  function mostrar(i) {
+    atual = i;
+    passos.forEach(function (p, k) { p.hidden = k !== i; });
+    barras.forEach(function (b, k) { b.classList.toggle('on', k <= i); });
+    voltar.hidden = i === 0;
+    window.scrollTo(0, 0);
+  }
+  // escolher uma opção já avança (como nos apps de academia)
+  form.addEventListener('change', function (e) {
+    if (e.target.type !== 'radio') return;
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
+    setTimeout(function () {
+      if (atual < passos.length - 1) mostrar(atual + 1);
+      else { form.classList.add('is-enviando'); form.submit(); }
+    }, 180);
+  });
+  voltar.addEventListener('click', function () { if (atual > 0) mostrar(atual - 1); });
+  mostrar(0);
+})();
+</script>
+
+{% else %}
+{# ===== Sugestão ===== #}
+<div class="tt-ob tt-ob-fim">
+  <span class="tt-ic-badge is-orange tt-ob-ic">{{ icon('sparkles','tt-ic-lg') }}</span>
+  <h1 class="tt-ob-tit">Seu plano sugerido</h1>
+  <p class="tt-subtle">{{ objetivo_txt }} · {{ resp.dias }}x por semana · {{ nivel_txt }}</p>
+
+  <article class="tt-card tt-prog tt-ob-sug">
+    <h2 class="tt-prog-tit">{{ sugestao.nome }}</h2>
+    <div class="tt-prog-tags">
+      <span>{{ sugestao.nivel }}</span><span>{{ sugestao.treinos|length }} treinos</span>
+    </div>
+    <p class="tt-prog-desc">{{ sugestao.resumo }}</p>
+    <details class="tt-prog-det">
+      <summary>Ver exercícios</summary>
+      {% for t in sugestao.treinos %}
+        <div class="tt-prog-treino">
+          <b>{{ t.nome }}</b>
+          <ul>
+            {% for nome, series, reps in t.exercicios %}
+              <li><span>{{ nome }}</span><span>{{ series }} × {{ reps }}{{ ' s' if nome == 'Prancha' else '' }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </details>
+    {% if resp.objetivo == 'emagrecer' %}
+      <p class="tt-ob-dica">{{ icon('info','tt-ic-sm') }} Para emagrecer, some 20–30 min de caminhada ou bike depois do treino e capriche na alimentação.</p>
+    {% elif resp.objetivo == 'forca' %}
+      <p class="tt-ob-dica">{{ icon('info','tt-ic-sm') }} Para força, depois das primeiras semanas use menos repetições (6–8) com mais peso nos exercícios principais.</p>
+    {% endif %}
+    <form method="POST" action="{{ url_for('usar_programa', slug=sugestao.slug) }}" class="mt-3 tt-prog-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <button type="submit" class="btn btn-purple btn-lg w-100">{{ icon('check','tt-ic-sm') }} Começar com este plano</button>
+    </form>
+  </article>
+
+  <div class="tt-ob-alt">
+    <a href="{{ url_for('programas') }}" class="tt-btn tt-btn-ghost tt-btn-block tt-press">{{ icon('layers','tt-ic-sm') }} Ver os outros programas</a>
+    <a href="{{ url_for('criar_treino') }}" class="tt-btn tt-btn-ghost tt-btn-block tt-press">{{ icon('edit','tt-ic-sm') }} Prefiro montar o meu</a>
+    <a href="{{ url_for('boas_vindas') }}" class="tt-ob-pular">Refazer as perguntas</a>
+  </div>
+</div>
+<script nonce="{{ csp_nonce }}">
+  document.querySelectorAll('.tt-prog-form').forEach(f => f.addEventListener('submit', (e) => {
+    const b = f.querySelector('button');
+    if (b.disabled) { e.preventDefault(); return; }
+    b.disabled = true; b.textContent = 'Criando seus treinos…';
+  }));
+</script>
+{% endif %}
+{% endblock %}

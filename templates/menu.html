@@ -448,6 +448,17 @@
 </style>
 
 <div class="home-wrap">
+  {% if total_treinos == 0 %}
+    <a class="tt-card tt-comece tt-press" href="{{ url_for('boas_vindas') }}">
+      <span class="tt-ic-badge is-orange">{{ icon('sparkles') }}</span>
+      <div class="flex-fill">
+        <b>Comece por aqui</b>
+        <span>Responda 3 perguntas e receba um plano de treino pronto.</span>
+      </div>
+      {{ icon('chevron-right','tt-ic-sm') }}
+    </a>
+  {% endif %}
+
   <section class="glass-card hero">
     <h1>Bora, <span>{{ session['nome'] }}</span></h1>
     <p>Abra seu treino principal, registre seu progresso e siga no ritmo.</p>

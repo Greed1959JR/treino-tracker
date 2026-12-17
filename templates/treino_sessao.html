@@ -164,6 +164,8 @@
           {{ icon('history','tt-ic-sm') }}
           <span>{% if it.ultima_txt %}Última vez: <b>{{ it.ultima_txt }}</b>{% endif %}</span>
           {% if it.pr_txt %}<span class="tt-last-pr">{{ icon('trophy','tt-ic-sm') }} {{ it.pr_txt }} kg</span>{% endif %}
+          <button type="button" class="tt-evo-btn" data-ex="{{ it.exercicio_id }}"
+                  data-nome="{{ it.exercicios.get('nome','') }}">{{ icon('chart','tt-ic-sm') }} Evolução</button>
         </div>
       {% endif %}
       {% if h.sugestao %}
@@ -1289,4 +1291,6 @@
 <script src="{{ url_for('static', filename='js/exercicio_create.js') }}"></script>
 <script src="{{ url_for('static', filename='js/sessao_series.js') }}"></script>
 <script src="{{ url_for('static', filename='js/push_descanso.js') }}"></script>
+<script src="{{ url_for('static', filename='js/mini_chart.js') }}"></script>
+<script src="{{ url_for('static', filename='js/evolucao_sheet.js') }}"></script>
 {% endblock %}

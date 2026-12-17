@@ -396,3 +396,28 @@
   }
 
 })();
+
+// ===== Aviso de "sem internet" (o app mostra a última cópia salva das telas) =====
+(function () {
+  "use strict";
+  var barra = null;
+  function mostrar(off) {
+    if (off && !barra) {
+      barra = document.createElement("div");
+      barra.className = "tt-offline";
+      barra.setAttribute("role", "status");
+      barra.textContent = "Sem internet: mostrando a última versão salva. As séries marcadas sobem quando a conexão voltar.";
+      document.body.appendChild(barra);
+    }
+    if (barra) barra.hidden = !off;
+  }
+  window.addEventListener("offline", function () { mostrar(true); });
+  window.addEventListener("online", function () {
+    mostrar(false);
+    if (window.ttToast) window.ttToast("Conexão de volta");
+  });
+  if (navigator.onLine === false) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { mostrar(true); });
+    else mostrar(true);
+  }
+})();

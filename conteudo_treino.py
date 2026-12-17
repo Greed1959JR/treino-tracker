@@ -170,16 +170,21 @@ _INSTRUCOES = [
       "Desça o corpo dobrando os cotovelos até perto de 90°.",
       "Empurre de volta."],
      ["Costas perto do banco.", "Se o ombro incomodar, desça menos."]),
-    (("triceps",), "Tríceps",
-     ["Em pé de frente para a polia, cotovelos colados ao corpo.",
-      "Estenda os braços para baixo até esticar.",
-      "Volte devagar sem os cotovelos saírem do lugar."],
-     ["Só o antebraço se mexe.", "Com corda, abra as mãos no final."]),
+    (("unilateral", "polia"), "Tríceps",
+     ["De frente para a polia, um braço por vez, cotovelo colado ao corpo.",
+      "Estenda o braço para baixo.",
+      "Volte devagar."],
+     ["Só o antebraço se mexe.", "Faça o mesmo número de reps nos dois lados."]),
     (("tripecs",), "Tríceps",
      ["De frente para a polia, um braço por vez, cotovelo colado ao corpo.",
       "Estenda o braço para baixo.",
       "Volte devagar."],
      ["Só o antebraço se mexe.", "Faça o mesmo número de reps nos dois lados."]),
+    (("triceps",), "Tríceps",
+     ["Em pé de frente para a polia, cotovelos colados ao corpo.",
+      "Estenda os braços para baixo até esticar.",
+      "Volte devagar sem os cotovelos saírem do lugar."],
+     ["Só o antebraço se mexe.", "Com corda, abra as mãos no final."]),
     (("prancha",), "Abdômen e core",
      ["Antebraços no chão, cotovelos embaixo dos ombros.",
       "Corpo reto da cabeça aos pés, abdômen e glúteos contraídos.",
@@ -214,7 +219,7 @@ PROGRAMAS = [
         "resumo": "Dois treinos de corpo inteiro (A e B), alternando: seg A, qua B, sex A… Ideal para os 2–3 primeiros meses.",
         "treinos": [
             {"nome": "Full Body A", "exercicios": [
-                ("Agachamento maquina", 3, 12), ("Supino Reto Halter", 3, 12), ("Puxada Frontal", 3, 12),
+                ("Agachamento máquina", 3, 12), ("Supino Reto Halter", 3, 12), ("Puxada Frontal", 3, 12),
                 ("Elevação Lateral", 2, 15), ("Mesa Flexora", 2, 12), ("Prancha", 3, 30)]},
             {"nome": "Full Body B", "exercicios": [
                 ("Leg Press", 3, 12), ("Remada Baixa", 3, 12), ("Supino Inclinado Halter", 3, 12),
@@ -230,7 +235,7 @@ PROGRAMAS = [
         "treinos": [
             {"nome": "A · Peito, ombro e tríceps", "exercicios": [
                 ("Supino Reto", 4, 8), ("Supino Inclinado Halter", 3, 10), ("Crossover", 3, 12),
-                ("Ombro maquina", 3, 10), ("Elevação Lateral", 3, 15), ("Tríceps Corda", 3, 12)]},
+                ("Ombro máquina", 3, 10), ("Elevação Lateral", 3, 15), ("Tríceps Corda", 3, 12)]},
             {"nome": "B · Costas e bíceps", "exercicios": [
                 ("Puxada Frontal", 4, 10), ("Remada Curvada", 4, 8), ("Remada Unilateral", 3, 10),
                 ("Crucifixo Invertido", 3, 15), ("Rosca Direta", 3, 10), ("Rosca Martelo", 3, 12)]},
@@ -247,7 +252,7 @@ PROGRAMAS = [
         "resumo": "4 treinos na semana: seg superior, ter inferior, qui superior, sex inferior. Cada músculo 2x por semana.",
         "treinos": [
             {"nome": "Superior 1", "exercicios": [
-                ("Supino Reto", 4, 6), ("Remada Curvada", 4, 8), ("Ombro maquina", 3, 10),
+                ("Supino Reto", 4, 6), ("Remada Curvada", 4, 8), ("Ombro máquina", 3, 10),
                 ("Puxada Frontal", 3, 10), ("Rosca Direta", 2, 12), ("Tríceps Testa", 2, 12)]},
             {"nome": "Inferior 1", "exercicios": [
                 ("Agachamento", 4, 6), ("Stiff", 3, 8), ("Leg Press", 3, 12),
