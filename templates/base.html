@@ -38,6 +38,7 @@
 </head>
 
 <body class="{% if 'usuario_id' in session %}tt-has-bottom-nav {% endif %}{% block body_class %}{% endblock %}">
+  {% if tt_banco_teste %}<div class="tt-faixa-teste" aria-hidden="true">BANCO DE TESTE</div>{% endif %}
 
   {# ✅ Shell “cara de app” (sidebar + topbar). Só aparece quando estiver logado #}
   {% if 'usuario_id' in session %}

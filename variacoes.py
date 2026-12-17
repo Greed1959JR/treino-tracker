@@ -65,7 +65,9 @@ FAMILIAS: dict[str, list[tuple[str, str]]] = {
     "Tríceps na polia": [
         ("triceps corda", "Corda"),
         ("triceps corda na polia de costa", "Corda de costas"),
+        ("triceps corda na polia de costas", "Corda de costas"),
         ("tripecs unilateral na polia", "Unilateral"),
+        ("triceps unilateral na polia", "Unilateral"),
     ],
     "Panturrilha": [
         ("panturrilha em pe", "Em pé"),

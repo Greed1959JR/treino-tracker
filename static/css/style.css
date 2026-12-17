@@ -3392,3 +3392,66 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 .tt-zoom-cap{ color:#fff; text-align:center; padding:12px 16px 18px; }
 .tt-zoom-cap b{ display:block; font-size:17px; }
 .tt-zoom-cap span{ font-size:12px; opacity:.6; }
+
+/* ===== Primeiro uso guiado (boas_vindas.html) ===== */
+.tt-ob{ max-width:520px; margin:0 auto; padding:8px 0 24px; }
+.tt-ob-prog{ display:flex; gap:6px; margin:4px 0 22px; }
+.tt-ob-prog span{ flex:1; height:5px; border-radius:99px; background:var(--tt-border, #e5e1ee); transition:background .2s; }
+.tt-ob-prog span.on{ background:var(--tt-purple, #7b2cbf); }
+.tt-ob-ic{ margin-bottom:12px; }
+.tt-ob-tit{ font-size:24px; font-weight:800; line-height:1.2; margin:0 0 6px; }
+.tt-ob-opcoes{ display:grid; gap:10px; margin-top:18px; }
+.tt-ob-op, .tt-ob-dia{ position:relative; display:block; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.tt-ob-op input, .tt-ob-dia input{ position:absolute; opacity:0; pointer-events:none; }
+.tt-ob-op span{
+  display:block; padding:16px 18px; border-radius:16px; font-weight:700; font-size:16px;
+  border:2px solid var(--tt-border, #e5e1ee); background:var(--tt-pop-bg, #fff);
+  transition:border-color .12s, background .12s, transform .08s;
+}
+.tt-ob-op small{ display:block; font-weight:500; font-size:13px; opacity:.65; margin-top:2px; }
+.tt-ob-op:active span, .tt-ob-dia:active span{ transform:scale(.98); }
+.tt-ob-op input:checked + span, .tt-ob-dia input:checked + span{ border-color:var(--tt-purple, #7b2cbf); background:rgba(123,44,191,.08); }
+.tt-ob-op input:focus-visible + span, .tt-ob-dia input:focus-visible + span{ outline:2px solid var(--tt-purple, #7b2cbf); outline-offset:2px; }
+.tt-ob-dias{ display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-top:18px; }
+.tt-ob-dia span{
+  display:flex; align-items:center; justify-content:center; aspect-ratio:1; border-radius:16px;
+  font-size:24px; font-weight:800; border:2px solid var(--tt-border, #e5e1ee); background:var(--tt-pop-bg, #fff);
+}
+.tt-ob-nav{ display:flex; align-items:center; justify-content:space-between; margin-top:26px; }
+.tt-ob-pular{ margin-left:auto; font-weight:700; font-size:14px; opacity:.65; text-decoration:none; color:inherit; }
+.tt-ob.is-enviando{ opacity:.6; pointer-events:none; }
+.tt-ob-fim{ text-align:left; }
+.tt-ob-sug{ margin-top:16px; border:2px solid var(--tt-purple, #7b2cbf); }
+.tt-ob-dica{ display:flex; gap:8px; align-items:flex-start; font-size:13px; padding:10px 12px; border-radius:12px;
+  background:rgba(249,115,22,.10); margin:12px 0 0; }
+.tt-ob-alt{ display:grid; gap:10px; margin-top:16px; text-align:center; }
+.tt-ob-alt .tt-ob-pular{ margin:6px auto 0; }
+
+/* cartão "Comece por aqui" no Início (quem ainda não tem treino) */
+.tt-comece{ display:flex; align-items:center; gap:12px; padding:14px 16px; margin:0 0 12px; text-decoration:none; color:inherit;
+  border:2px solid rgba(249,115,22,.45); }
+.tt-comece b{ display:block; font-size:15px; }
+.tt-comece span:not(.tt-ic-badge){ font-size:13px; opacity:.75; }
+
+/* painel "Evolução" na tela de treino (evolucao_sheet.js) */
+.tt-evo-btn{ margin-left:auto; border:1px solid rgba(124,58,237,.35); background:transparent; color:#7c3aed;
+  border-radius:999px; padding:3px 10px; font-weight:700; font-size:12px; display:inline-flex; align-items:center; gap:4px; }
+[data-theme="dark"] .tt-evo-btn{ color:#c4b5fd; }
+.tt-evo .tt-plates-card{ max-height:88vh; overflow:auto; }
+.tt-evo-tit{ font-size:17px; }
+.tt-evo-kpis{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+.tt-evo-kpis div{ padding:8px 10px; border-radius:12px; background:rgba(124,58,237,.07); }
+.tt-evo-kpis span{ display:block; font-size:11px; opacity:.7; }
+.tt-evo-kpis b{ font-size:16px; }
+.tt-evo-kpis b.is-up{ color:#16a34a; }
+.tt-evo-box{ margin-top:10px; min-height:190px; }
+.tt-evo-mais{ display:block; text-align:center; margin-top:8px; font-weight:700; }
+
+/* aviso de sem internet (app_ui.js) */
+.tt-offline{ position:fixed; left:0; right:0; top:0; z-index:10200; padding:calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+  background:#374151; color:#fff; font-size:13px; font-weight:600; text-align:center; }
+.tt-offline[hidden]{ display:none; }
+
+/* faixa quando o app roda com o banco de teste (TT_ENV_FILE) */
+.tt-faixa-teste{ position:fixed; z-index:10300; top:10px; left:-34px; transform:rotate(-45deg); width:150px; text-align:center;
+  background:#f59e0b; color:#111; font:800 10px/20px system-ui,sans-serif; letter-spacing:.5px; pointer-events:none; }

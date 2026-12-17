@@ -1,0 +1,48 @@
+{#
+  Busca por nome + barra fixa "Adicionar ao treino" com contador.
+  Usada nas telas de adicionar exercícios (aluno e personal).
+    {% from "_add_barra.html" import add_busca, add_barra %}
+    {{ add_busca() }}  … cards com class="tt-add-item" data-busca="nomes"  …  {{ add_barra() }}
+#}
+{% macro add_busca() -%}
+<div class="tt-add-busca mb-3">
+  {{ icon('search','tt-ic-sm') }}
+  <input type="search" id="ttBusca" class="form-control" placeholder="Buscar exercício (ex.: supino, rosca)" autocomplete="off" enterkeyhint="search">
+</div>
+<p class="text-muted small d-none" id="ttBuscaVazia">Nenhum exercício com esse nome.</p>
+{%- endmacro %}
+
+{% macro add_barra(rotulo='Adicionar ao treino') -%}
+  <div class="tt-add-bar" id="ttAddBar" hidden>
+    <span id="ttAddTxt">1 selecionado</span>
+    <button class="tt-add-btn" type="submit">{{ icon('plus','tt-ic-sm') }} {{ rotulo }}</button>
+  </div>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var bar = document.getElementById('ttAddBar'), txt = document.getElementById('ttAddTxt');
+  function conta() {
+    var n = document.querySelectorAll('input[name=exercicios]:checked').length;
+    bar.hidden = n === 0;
+    txt.textContent = n === 1 ? '1 selecionado' : n + ' selecionados';
+  }
+  document.addEventListener('change', function (e) { if (e.target.name === 'exercicios') conta(); });
+  window.addEventListener('pageshow', conta);
+
+  // busca: tira acento e compara pedaços do nome
+  var busca = document.getElementById('ttBusca'), vazio = document.getElementById('ttBuscaVazia');
+  if (!busca) return;
+  function norm(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  var itens = Array.prototype.map.call(document.querySelectorAll('.tt-add-item'), function (el) {
+    return { el: el, txt: norm(el.getAttribute('data-busca')) };
+  });
+  busca.addEventListener('input', function () {
+    var partes = norm(busca.value).split(/\s+/).filter(Boolean), achou = 0;
+    itens.forEach(function (it) {
+      var ok = partes.every(function (p) { return it.txt.indexOf(p) !== -1; });
+      it.el.classList.toggle('d-none', !ok); if (ok) achou++;
+    });
+    vazio.classList.toggle('d-none', achou > 0);
+  });
+})();
+</script>
+{%- endmacro %}

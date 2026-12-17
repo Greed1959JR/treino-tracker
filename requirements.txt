@@ -11,3 +11,4 @@ gunicorn==22.0.0
 tzdata
 python-dotenv
 pywebpush==2.5.0
+sentry-sdk[flask]==2.19.2

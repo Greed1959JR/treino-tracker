@@ -5,8 +5,14 @@ from zoneinfo import ZoneInfo
 # Desenvolvimento local: carrega as variáveis do arquivo .env (se existir).
 # Precisa vir ANTES de importar supabase_client, que lê as chaves na importação.
 # No Render o .env não existe e as variáveis vêm do painel — nada muda lá.
+# Banco de TESTE: rode com a variável TT_ENV_FILE=.env.teste para usar outro arquivo de chaves
+# (outro projeto Supabase). Ver tools/BANCO_DE_TESTE.md.
 try:
     from dotenv import load_dotenv
+    import os as _os_env
+    _env_alt = (_os_env.environ.get("TT_ENV_FILE") or "").strip()
+    if _env_alt:
+        load_dotenv(_env_alt, override=True)
     load_dotenv()
 except ImportError:
     pass
@@ -478,6 +484,34 @@ def assert_sessao_exercicio_owner(sxe_id: str):
 
 
 
+# Alerta de erros (Sentry): só liga se SENTRY_DSN estiver configurada (painel do Render).
+# Não envia dados pessoais: nada de nome, e-mail, cookies ou corpo dos formulários.
+if os.getenv("SENTRY_DSN"):
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.flask import FlaskIntegration
+
+        def _sentry_limpa(event, hint):
+            req = event.get("request") or {}
+            for k in ("cookies", "data", "env"):
+                req.pop(k, None)
+            hdr = req.get("headers") or {}
+            for k in list(hdr):
+                if k.lower() in ("cookie", "authorization", "x-csrf-token"):
+                    hdr.pop(k, None)
+            return event
+
+        sentry_sdk.init(
+            dsn=os.getenv("SENTRY_DSN"),
+            integrations=[FlaskIntegration()],
+            send_default_pii=False,
+            traces_sample_rate=0.0,
+            environment=os.getenv("SENTRY_ENV", "producao"),
+            before_send=_sentry_limpa,
+        )
+    except Exception as _e:  # sem o pacote ou DSN inválida: o app segue normal
+        print("Sentry não iniciou:", _e)
+
 app = Flask(__name__)
 
 # =========================
@@ -552,6 +586,12 @@ def _get_csrf_token() -> str:
         token = secrets.token_urlsafe(32)
         session['csrf_token'] = token
     return token
+
+@app.context_processor
+def _inject_ambiente():
+    # faixa "BANCO DE TESTE" quando o app roda com outro arquivo de chaves (TT_ENV_FILE)
+    return {"tt_banco_teste": bool((os.getenv("TT_ENV_FILE") or "").strip())}
+
 
 @app.context_processor
 def _inject_csrf():
@@ -2442,7 +2482,7 @@ def cadastro():
         session["nome"] = nome
 
         flash("Conta criada com sucesso!", "success")
-        return redirect(url_for("perfil")) if _is_admin() else redirect("/menu")
+        return redirect(url_for("perfil")) if _is_admin() else redirect(url_for("boas_vindas"))
 
     return render_template("cadastro.html")
 
@@ -2532,15 +2572,21 @@ def usar_programa(slug):
     if not prog:
         abort(404)
     uid = session["usuario_id"]
-    nomes = {e[0] for t_ in prog["treinos"] for e in t_["exercicios"]}
+    # Compara nomes normalizados (sem acento/maiúscula/pontuação) e ignora cópias antigas
+    # já unificadas: "Ombro maquina" e "Ombro máquina" acham o mesmo exercício.
+    from variacoes import normalizar as _norm
     try:
-        rows = (get_supabase_client(use_service_role=True).table("exercicios").select("id,nome")
-                .in_("nome", list(nomes)).execute().data) or []
+        rows = (get_supabase_client(use_service_role=True).table("exercicios")
+                .select("id,nome,status,is_global").execute().data) or []
     except Exception:
         rows = []
-    por_nome = {}
+    rows.sort(key=lambda r: (0 if r.get("is_global", True) else 1))  # globais primeiro
+    por_norm = {}
     for r in rows:
-        por_nome.setdefault(r["nome"], r["id"])  # se houver repetido, fica o primeiro
+        if (r.get("status") or "") == "merged":
+            continue
+        por_norm.setdefault(_norm(r.get("nome")), r["id"])
+    por_nome = {e[0]: por_norm.get(_norm(e[0])) for t_ in prog["treinos"] for e in t_["exercicios"]}
     try:
         ult = (supabase.table("treinos").select("ordem").eq("usuario_id", uid)
                .order("ordem", desc=True).limit(1).execute().data) or []
@@ -2601,6 +2647,54 @@ def salvar_meta_semanal():
         salvo = False  # sem a coluna no banco: vale só nesta sessão
     session["meta_semanal"] = meta
     return jsonify({"ok": True, "salvo": salvo})
+
+
+_OBJETIVOS = {
+    "massa": "Ganhar massa muscular",
+    "emagrecer": "Emagrecer e definir",
+    "forca": "Ficar mais forte",
+    "saude": "Saúde e disposição",
+}
+_NIVEIS = {"iniciante": "Iniciante", "intermediario": "Intermediário", "avancado": "Avançado"}
+
+
+def _programa_recomendado(nivel: str, dias: int) -> str:
+    """Escolhe um dos programas prontos (conteudo_treino.PROGRAMAS) pelas respostas."""
+    if nivel == "iniciante" or dias <= 2:
+        return "iniciante-full-body"
+    if dias == 4:
+        return "superior-inferior-4x"
+    return "abc-push-pull-legs"  # 3, 5 ou 6 dias (ABC 1x ou 2x na semana)
+
+
+@app.route("/boas-vindas", methods=["GET", "POST"])
+@login_required
+def boas_vindas():
+    """Primeiro uso: 3 perguntas rápidas e a sugestão de um programa pronto."""
+    if request.method == "POST":
+        objetivo = request.form.get("objetivo") if request.form.get("objetivo") in _OBJETIVOS else "massa"
+        nivel = request.form.get("nivel") if request.form.get("nivel") in _NIVEIS else "iniciante"
+        try:
+            dias = min(6, max(2, int(request.form.get("dias") or 3)))
+        except ValueError:
+            dias = 3
+        session["meta_semanal"] = dias
+        try:  # guarda a meta (se a coluna já existir no banco)
+            get_supabase_client(use_service_role=True).table("perfis").update(
+                {"meta_semanal": dias}).eq("id", session["usuario_id"]).execute()
+        except Exception:
+            pass
+        session["onboarding"] = {"objetivo": objetivo, "nivel": nivel, "dias": dias}
+        return redirect(url_for("boas_vindas", passo="sugestao"))
+
+    resp = session.get("onboarding")
+    if request.args.get("passo") == "sugestao" and resp:
+        prog = conteudo_treino.programa(_programa_recomendado(resp["nivel"], resp["dias"]))
+        return render_template("boas_vindas.html", sugestao=prog, resp=resp,
+                               objetivo_txt=_OBJETIVOS.get(resp["objetivo"], ""),
+                               nivel_txt=_NIVEIS.get(resp["nivel"], ""),
+                               outros=[p_ for p_ in conteudo_treino.PROGRAMAS if p_["slug"] != prog["slug"]])
+    return render_template("boas_vindas.html", sugestao=None, objetivos=_OBJETIVOS, niveis=_NIVEIS)
 
 
 @app.route('/menu')
@@ -4188,18 +4282,9 @@ def analytics():
     return render_template('analytics.html', exercicios=exs)
 
 
-@app.route("/analytics/exercicio/<exercicio_id>")
-@login_required
-def analytics_exercicio(exercicio_id):
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
-
-    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif").eq("id", exercicio_id).limit(1).execute()
-    if not ex_res.data:
-        abort(404)
-    exercicio = ex_res.data[0]
-
+def _evolucao_exercicio(usuario_id, exercicio_id):
+    """Um ponto por treino finalizado (carga máx., 1RM estimado, volume) + resumo.
+    Usado na página de gráfico do exercício e no painel "Evolução" da tela de treino."""
     tz_br = ZoneInfo("America/Sao_Paulo")
     sessoes = (supabase.table("treino_sessoes").select("id, finalizado_em")
                .eq("usuario_id", usuario_id).not_.is_("finalizado_em", "null")
@@ -4249,8 +4334,36 @@ def analytics_exercicio(exercicio_id):
             "ultima": ult["carga"], "vezes": len(pontos),
             "evolucao": round(ult["carga"] - pri["carga"], 1) if len(pontos) > 1 else None,
         }
+    return pontos, resumo
+
+
+@app.route("/analytics/exercicio/<exercicio_id>")
+@login_required
+def analytics_exercicio(exercicio_id):
+    usuario_id = session.get("usuario_id")
+    if not usuario_id:
+        return redirect(url_for("login"))
+
+    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif").eq("id", exercicio_id).limit(1).execute()
+    if not ex_res.data:
+        abort(404)
+    exercicio = ex_res.data[0]
+
+    pontos, resumo = _evolucao_exercicio(usuario_id, exercicio_id)
     return render_template("analytics_exercicio.html", exercicio=exercicio, pontos=pontos, resumo=resumo,
                            instrucao=conteudo_treino.instrucao_para(exercicio.get("nome")))
+
+
+@app.get("/api/exercicio/<exercicio_id>/evolucao")
+@login_required
+def api_evolucao_exercicio(exercicio_id):
+    """Pontos do gráfico de um exercício (só do próprio usuário) para o painel da tela de treino."""
+    try:
+        pontos, resumo = _evolucao_exercicio(session["usuario_id"], exercicio_id)
+    except Exception:
+        app.logger.exception("evolucao do exercicio")
+        return jsonify({"ok": False, "error": "Não foi possível carregar agora."}), 500
+    return jsonify({"ok": True, "pontos": pontos[-30:], "resumo": resumo})
 
 
 @app.route("/checkins", methods=["GET", "POST"])
@@ -6311,451 +6424,15 @@ def logout():
 
 
 # =========================
-# Notificações (Sino / Drawer)
+# Notificações (Sino / Drawer) -> notificacoes.py
 # =========================
+import notificacoes  # noqa: E402
 
-def _safe_table_exists(table_name: str) -> bool:
-    """Verifica se uma tabela existe (tentativa leve)."""
-    try:
-        supabase.table(table_name).select("id").limit(1).execute()
-        return True
-    except Exception:
-        return False
-
-
-def _get_notification_state(uid: str) -> dict:
-    """Estado do usuário: last_seen_at e afins.
-    Usa uma tabela leve 'notification_state'. Se não existir, retorna defaults.
-    """
-    if not uid:
-        return {"last_seen_at": None}
-
-    try:
-        row = (
-            supabase.table("notification_state")
-            .select("usuario_id,last_seen_at")
-            .eq("usuario_id", uid)
-            .single()
-            .execute()
-        ).data
-        if row:
-            return row
-    except Exception:
-        pass
-    return {"last_seen_at": None}
-
-
-def _set_last_seen(uid: str):
-    if not uid:
-        return
-    _NOTIF_CACHE.pop(uid, None)  # badge precisa refletir "visto" na hora
-    try:
-        supabase.table("notification_state").upsert(
-            {"usuario_id": uid, "last_seen_at": datetime.utcnow().isoformat()},
-            on_conflict="usuario_id",
-        ).execute()
-    except Exception:
-        # tabela pode não existir — ignora
-        return
-
-
-def _dismissed_set(uid: str) -> set:
-    """Todas as notificações dispensadas do usuário, numa consulta só por request
-    (antes era 1 consulta por notificação)."""
-    cached = getattr(g, "_tt_dismissed", None)
-    if cached is not None and cached[0] == uid:
-        return cached[1]
-    try:
-        rows = (
-            supabase.table("notification_dismissals")
-            .select("notif_id")
-            .eq("usuario_id", uid)
-            .execute()
-        ).data or []
-        s = {r.get("notif_id") for r in rows if r.get("notif_id")}
-    except Exception:
-        s = set()
-    g._tt_dismissed = (uid, s)
-    return s
-
-
-def _is_dismissed(uid: str, notif_id: str) -> bool:
-    if not uid or not notif_id:
-        return False
-    return notif_id in _dismissed_set(uid)
-
-
-def _dismiss(uid: str, notif_id: str):
-    if not uid or not notif_id:
-        return
-    _NOTIF_CACHE.pop(uid, None)
-    try:
-        supabase.table("notification_dismissals").upsert(
-            {"usuario_id": uid, "notif_id": notif_id, "dismissed_at": datetime.utcnow().isoformat()},
-            on_conflict="usuario_id,notif_id",
-        ).execute()
-    except Exception:
-        return
-    # mantém o conjunto do request atual coerente
-    cached = getattr(g, "_tt_dismissed", None)
-    if cached is not None and cached[0] == uid:
-        cached[1].add(notif_id)
-
-
-def _notif_prefetch(uid: str) -> dict:
-    """Todas as leituras do sininho em paralelo. Falha em uma = lista vazia (como antes)."""
-    def q_dismissed():
-        rows = (supabase.table("notification_dismissals").select("notif_id")
-                .eq("usuario_id", uid).execute()).data or []
-        return {r.get("notif_id") for r in rows if r.get("notif_id")}
-
-    def q_abertas():
-        return (supabase.table("treino_sessoes").select("id,treino_id,iniciado_em,finalizado_em")
-                .eq("usuario_id", uid).is_("finalizado_em", "null")
-                .order("iniciado_em", desc=True).limit(10).execute()).data or []
-
-    def q_convites():
-        return (supabase.table("personal_invites").select("id,personal_id,student_id,status,created_at")
-                .eq("student_id", uid).eq("status", "pending")
-                .order("created_at", desc=True).limit(10).execute()).data or []
-
-    def q_checkin():
-        return (supabase.table("checkins").select("data").eq("usuario_id", uid)
-                .order("data", desc=True).limit(1).execute()).data or []
-
-    def q_finalizadas():
-        return (supabase.table("treino_sessoes").select("id,treino_id,finalizado_em")
-                .eq("usuario_id", uid).not_.is_("finalizado_em", "null")
-                .order("finalizado_em", desc=True).limit(12).execute()).data or []
-
-    def q_estado():
-        return _get_notification_state(uid)
-
-    r = _em_paralelo(dismissed=q_dismissed, abertas=q_abertas, convites=q_convites,
-                     checkin=q_checkin, finalizadas=q_finalizadas, estado=q_estado)
-    return {
-        "dismissed": r["dismissed"] or set(),
-        "abertas": r["abertas"] or [],
-        "convites": r["convites"] or [],
-        "checkin": r["checkin"] or [],
-        "finalizadas": r["finalizadas"] or [],
-        "estado": r["estado"] or {"last_seen_at": None},
-    }
-
-
-def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[dict]:
-    """Monta notificações dinâmicas.
-    Retorna lista de dicts: {id, title, body, created_at, actions[]}
-    """
-    notifs: list[dict] = []
-    if not uid:
-        return notifs
-
-    now = datetime.utcnow()
-
-    # As consultas abaixo não dependem uma da outra: rodam juntas (antes eram 6 em fila,
-    # ~1,5 s a cada vez que o cache do servidor esvaziava — no Render grátis, toda hora).
-    pre = _notif_prefetch(uid)
-    if _prefetch_out is not None:
-        _prefetch_out.update(pre)
-    g._tt_dismissed = (uid, pre["dismissed"])
-
-    # A) Treino esquecido (>= 2h)
-    sessoes = pre["abertas"]
-
-    for s in sessoes:
-        iniciado = s.get("iniciado_em")
-        if not iniciado:
-            continue
-        try:
-            dt = datetime.fromisoformat(iniciado.replace("Z","+00:00")).replace(tzinfo=None)
-        except Exception:
-            continue
-        if (now - dt) >= timedelta(hours=2):
-            nid = f"unfinished:{s.get('id')}"
-            if _is_dismissed(uid, nid):
-                continue
-            notifs.append({
-                "id": nid,
-                "created_at": (dt + timedelta(hours=2)).isoformat(),
-                "title": "Treino não finalizado",
-                "body": "Você iniciou um treino e não finalizou. Quer retomar ou finalizar?",
-                "actions": [
-                    {"label": "Retomar", "action": "/treino_sessao/"+str(s.get("id")), "type": "link"},
-                    {"label": "Finalizar agora", "action": "/notificacoes/finalizar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}, "primary": True},
-                    {"label": "Descartar", "action": "/notificacoes/descartar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}},
-                ]
-            })
-
-    # D) Convites pendentes (aluno)
-    convites = pre["convites"]
-
-    for c in convites:
-        nid = f"invite:{c.get('id')}"
-        if _is_dismissed(uid, nid):
-            continue
-        notifs.append({
-            "id": nid,
-            "created_at": (c.get("created_at") or now.isoformat()),
-            "title": "Convite de personal",
-            "body": "Você recebeu um convite de acompanhamento.",
-            "actions": [
-                {"label": "Aceitar", "action": "/convite/aceitar", "type": "post", "payload": {"invite_id": c.get("id")}, "primary": True},
-                {"label": "Recusar", "action": "/convite/recusar", "type": "post", "payload": {"invite_id": c.get("id")}},
-            ]
-        })
-
-    # E) Check-in atrasado (7 dias)
-    last = pre["checkin"]
-    if last:
-        try:
-            last_dt = datetime.fromisoformat(str(last[0].get("data")))
-            if (now.date() - last_dt.date()).days >= 7:
-                nid = "checkin:late"
-                if not _is_dismissed(uid, nid):
-                    notifs.append({
-                        "id": nid,
-                        "created_at": now.isoformat(),
-                        "title": "Check-in atrasado",
-                        "body": "Você está há alguns dias sem registrar peso/medidas.",
-                        "actions": [{"label": "Fazer check-in", "action": "/checkins", "type": "link", "primary": True}],
-                    })
-        except Exception:
-            pass
-    else:
-        # sem nenhum check-in ainda
-        nid = "checkin:first"
-        if not _is_dismissed(uid, nid):
-            notifs.append({
-                "id": nid,
-                "created_at": now.isoformat(),
-                "title": "Primeiro check-in",
-                "body": "Registre seu peso e medidas para acompanhar sua evolução.",
-                "actions": [{"label": "Registrar", "action": "/checkins", "type": "link", "primary": True}],
-            })
-
-    # B) Progressão travada (mesma carga por 3 sessões) -> +10%
-    # Heurística simples: usa treino_sessao_series.
-    ult_sessoes = pre["finalizadas"]
-
-    sessao_ids = [x.get("id") for x in ult_sessoes if x.get("id")]
-    if sessao_ids:
-        try:
-            # pega exercícios e suas séries das últimas sessões
-            ex_rows = (
-                supabase.table("treino_sessao_exercicios")
-                .select("id,sessao_id,exercicio_id,ordem")
-                .in_("sessao_id", sessao_ids)
-                .execute()
-            ).data or []
-            ex_by_sess = {}
-            for r in ex_rows:
-                ex_by_sess.setdefault(r.get("sessao_id"), []).append(r)
-
-            # séries
-            tse_ids = [r.get("id") for r in ex_rows if r.get("id")]
-            series_rows = []
-            if tse_ids:
-                series_rows = (
-                    supabase.table("treino_sessao_series")
-                    .select("treino_sessao_exercicio_id,carga,repeticoes,concluida")
-                    .in_("treino_sessao_exercicio_id", tse_ids)
-                    .execute()
-                ).data or []
-        except Exception:
-            ex_rows = []
-            series_rows = []
-
-        series_by_tse={}
-        for s in series_rows:
-            series_by_tse.setdefault(s.get("treino_sessao_exercicio_id"), []).append(s)
-
-        # agrupa por exercicio_id nas últimas sessões
-        history={}
-        for sess in ult_sessoes:
-            sid=sess.get("id")
-            for ex in ex_by_sess.get(sid, []):
-                eid=ex.get("exercicio_id")
-                if not eid: 
-                    continue
-                sets=series_by_tse.get(ex.get("id"), [])
-                if not sets:
-                    continue
-                # max carga concluída
-                cargas=[float(x.get("carga") or 0) for x in sets if x.get("concluida") is True]
-                reps=[int(x.get("repeticoes") or 0) for x in sets if x.get("concluida") is True]
-                if not cargas:
-                    continue
-                history.setdefault(eid, []).append({
-                    "sessao_id": sid,
-                    "treino_id": sess.get("treino_id"),
-                    "max_carga": max(cargas),
-                    "avg_reps": (sum(reps)/len(reps)) if reps else 0
-                })
-
-        for eid, h in history.items():
-            if len(h) < 3:
-                continue
-            last3=h[:3]
-            c0=last3[0]["max_carga"]; c1=last3[1]["max_carga"]; c2=last3[2]["max_carga"]
-            if c0>0 and c0==c1==c2:
-                # reps não caíram (heurística)
-                if last3[0]["avg_reps"] >= last3[1]["avg_reps"] - 0.5:
-                    sug=round(c0*1.10, 2)
-                    treino_id=last3[0].get("treino_id")
-                    nid=f"prog:{eid}:{treino_id}:{c0}"
-                    if _is_dismissed(uid, nid):
-                        continue
-                    notifs.append({
-                        "id": nid,
-                        "created_at": now.isoformat(),
-                        "title": "Hora de aumentar a carga",
-                        "body": f"Você repetiu {c0:g}kg por 3 sessões. Sugestão: {sug:g}kg (+10%).",
-                        "actions": [
-                            {"label": "Aplicar sugestão", "action": "/notificacoes/aplicar_progressao", "type": "post", "payload": {"treino_id": treino_id, "exercicio_id": eid, "nova_carga": sug}, "primary": True}
-                        ]
-                    })
-
-    # Ordena: mais recente primeiro
-    def _sort_key(n):
-        try:
-            return n.get("created_at") or ""
-        except Exception:
-            return ""
-    notifs.sort(key=_sort_key, reverse=True)
-    return notifs
-
-
-@app.context_processor
-def _inject_notification_badge():
-    uid = session.get("usuario_id")
-    if not uid or _skip_user_context():
-        return {"has_new_notifications": False, "notifications_count": 0}
-
-    cached = _NOTIF_CACHE.get(uid)
-    if _cache_fresh(cached):
-        return dict(cached[1])
-
-    result = _compute_notification_badge(uid)
-    _NOTIF_CACHE[uid] = (_time.time(), dict(result))
-    return result
-
-
-def _compute_notification_badge(uid: str) -> dict:
-    pre: dict = {}
-    notifs = _build_notifications(uid, pre)
-    count = len(notifs)
-
-    # tem "novas" se count > 0 e last_seen_at é anterior a alguma created_at
-    st = pre.get("estado") or {"last_seen_at": None}
-    last_seen = st.get("last_seen_at")
-    has_new = False
-    if count > 0:
-        if not last_seen:
-            has_new = True
-        else:
-            try:
-                last_dt = datetime.fromisoformat(str(last_seen).replace("Z","+00:00")).replace(tzinfo=None)
-                # se qualquer notif for posterior ao last_seen
-                for n in notifs:
-                    try:
-                        ndt = datetime.fromisoformat(str(n.get("created_at")).replace("Z","+00:00")).replace(tzinfo=None)
-                        if ndt > last_dt:
-                            has_new = True
-                            break
-                    except Exception:
-                        continue
-            except Exception:
-                has_new = True
-
-    return {"has_new_notifications": has_new, "notifications_count": count}
-
-
-@app.get("/notificacoes/painel")
-@login_required
-def notificacoes_painel():
-    uid = session.get("usuario_id")
-    # ao abrir, marca como visto
-    _set_last_seen(uid)
-    notifs = _build_notifications(uid)
-    return render_template("_notificacoes_panel.html", notifs=notifs)
-
-
-@app.post("/notificacoes/dismiss")
-@login_required
-def notificacoes_dismiss():
-    uid = session.get("usuario_id")
-    data = request.get_json(silent=True) or {}
-    nid = (data.get("id") or "").strip()
-    if nid:
-        _dismiss(uid, nid)
-    return jsonify({"ok": True})
-
-
-@app.post("/notificacoes/clear_all")
-@login_required
-def notificacoes_clear_all():
-    uid = session.get("usuario_id")
-    _set_last_seen(uid)
-    # Não precisamos gravar todos como "dismiss" — last_seen resolve a bolinha.
-    return jsonify({"ok": True})
-
-
-@app.post("/notificacoes/finalizar_sessao")
-@login_required
-def notificacoes_finalizar_sessao():
-    uid = session.get("usuario_id")
-    data = request.get_json(silent=True) or {}
-    sid = data.get("sessao_id")
-    if sid:
-        try:
-            supabase.table("treino_sessoes").update(
-                {"finalizado_em": datetime.utcnow().isoformat()}
-            ).eq("id", sid).eq("usuario_id", uid).execute()
-        except Exception:
-            pass
-    return jsonify({"ok": True})
-
-
-@app.post("/notificacoes/descartar_sessao")
-@login_required
-def notificacoes_descartar_sessao():
-    uid = session.get("usuario_id")
-    data = request.get_json(silent=True) or {}
-    sid = data.get("sessao_id")
-    if sid:
-        try:
-            # apaga séries + exercícios + sessão (best effort)
-            exs = supabase.table("treino_sessao_exercicios").select("id").eq("sessao_id", sid).execute().data or []
-            ex_ids = [x.get("id") for x in exs if x.get("id")]
-            if ex_ids:
-                supabase.table("treino_sessao_series").delete().in_("treino_sessao_exercicio_id", ex_ids).execute()
-                supabase.table("treino_sessao_exercicios").delete().in_("id", ex_ids).execute()
-            supabase.table("treino_sessoes").delete().eq("id", sid).eq("usuario_id", uid).execute()
-        except Exception:
-            pass
-    return jsonify({"ok": True})
-
-
-@app.post("/notificacoes/aplicar_progressao")
-@login_required
-def notificacoes_aplicar_progressao():
-    uid = session.get("usuario_id")
-    data = request.get_json(silent=True) or {}
-    treino_id = data.get("treino_id")
-    exercicio_id = data.get("exercicio_id")
-    nova_carga = data.get("nova_carga")
-
-    if treino_id and exercicio_id and nova_carga is not None:
-        try:
-            # aplica no treino-modelo do usuário
-            supabase.table("treinos_exercicios").update(
-                {"carga": nova_carga}
-            ).eq("treino_id", treino_id).eq("exercicio_id", exercicio_id).execute()
-        except Exception:
-            pass
-
-    return jsonify({"ok": True})
+notificacoes.instalar(app, supabase_proxy=supabase, login_required_dec=login_required,
+                      em_paralelo=_em_paralelo, cache_fresh=_cache_fresh,
+                      skip_user_context=_skip_user_context, notif_cache=_NOTIF_CACHE)
+_compute_notification_badge = notificacoes._compute_notification_badge
+_build_notifications = notificacoes._build_notifications
 
 
 # =========================
