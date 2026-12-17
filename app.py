@@ -2653,7 +2653,13 @@ def menu():
         return (supabase.table("checkins").select("data,peso").eq("usuario_id", usuario_id)
                 .order("data", desc=True).limit(1).execute()).data or []
 
-    _r = _em_paralelo(treinos=_q_treinos, sessoes=_q_sessoes, checkin=_q_checkin)
+    def _q_notif():
+        # já deixa o sininho pronto enquanto o resto carrega (senão ele consulta depois, em fila)
+        if not _cache_fresh(_NOTIF_CACHE.get(usuario_id)):
+            _NOTIF_CACHE[usuario_id] = (_time.time(), dict(_compute_notification_badge(usuario_id)))
+
+    _r = _em_paralelo(treinos=_q_treinos, sessoes=_q_sessoes, checkin=_q_checkin,
+                      meta=lambda: _meta_semanal(usuario_id), notif=_q_notif)
     treinos = _r["treinos"] or []
 
     total_treinos = len(treinos)
@@ -2752,7 +2758,7 @@ def menu():
     # Meta semanal e sequência (usa as sessões já carregadas: nenhuma consulta extra)
     _tz_br = ZoneInfo("America/Sao_Paulo")
     _datas_fin = [estatisticas.data_local(s.get("finalizado_em"), _tz_br) for s in sessoes if s.get("finalizado_em")]
-    semana = estatisticas.semanas(_datas_fin, _meta_semanal(usuario_id), datetime.now(_tz_br).date())
+    semana = estatisticas.semanas(_datas_fin, _r["meta"] or _meta_semanal(usuario_id), datetime.now(_tz_br).date())
 
     return render_template(
         "menu.html",
@@ -4886,6 +4892,17 @@ def editar_treino(id):
 
 from concurrent.futures import ThreadPoolExecutor as _TPE
 _POOL = _TPE(max_workers=8, thread_name_prefix="tt-sb")
+# Lote paralelo aberto DE DENTRO de outro (ex.: sininho junto com o Início) usa outras vagas:
+# se dividisse as mesmas, várias telas ao mesmo tempo podiam ficar esperando umas às outras.
+_POOL_INTERNO = _TPE(max_workers=8, thread_name_prefix="tt-sb2")
+
+
+def _rodar_seguro(nome, fn):
+    try:
+        return fn()
+    except Exception:
+        app.logger.exception("consulta falhou: %s", nome)
+        return None
 
 
 def _em_paralelo(**tarefas):
@@ -4903,7 +4920,13 @@ def _em_paralelo(**tarefas):
             return fn()
         return rodar
 
-    futuros = {k: _POOL.submit(preparar(fn)) for k, fn in tarefas.items()}
+    import threading
+    nome = threading.current_thread().name
+    if nome.startswith("tt-sb2"):
+        # já é o segundo nível: roda em sequência (não abre um terceiro)
+        return {k: _rodar_seguro(k, preparar(fn)) for k, fn in tarefas.items()}
+    pool = _POOL_INTERNO if nome.startswith("tt-sb") else _POOL
+    futuros = {k: pool.submit(preparar(fn)) for k, fn in tarefas.items()}
     out = {}
     for k, fu in futuros.items():
         try:
@@ -6379,7 +6402,48 @@ def _dismiss(uid: str, notif_id: str):
         cached[1].add(notif_id)
 
 
-def _build_notifications(uid: str) -> list[dict]:
+def _notif_prefetch(uid: str) -> dict:
+    """Todas as leituras do sininho em paralelo. Falha em uma = lista vazia (como antes)."""
+    def q_dismissed():
+        rows = (supabase.table("notification_dismissals").select("notif_id")
+                .eq("usuario_id", uid).execute()).data or []
+        return {r.get("notif_id") for r in rows if r.get("notif_id")}
+
+    def q_abertas():
+        return (supabase.table("treino_sessoes").select("id,treino_id,iniciado_em,finalizado_em")
+                .eq("usuario_id", uid).is_("finalizado_em", "null")
+                .order("iniciado_em", desc=True).limit(10).execute()).data or []
+
+    def q_convites():
+        return (supabase.table("personal_invites").select("id,personal_id,student_id,status,created_at")
+                .eq("student_id", uid).eq("status", "pending")
+                .order("created_at", desc=True).limit(10).execute()).data or []
+
+    def q_checkin():
+        return (supabase.table("checkins").select("data").eq("usuario_id", uid)
+                .order("data", desc=True).limit(1).execute()).data or []
+
+    def q_finalizadas():
+        return (supabase.table("treino_sessoes").select("id,treino_id,finalizado_em")
+                .eq("usuario_id", uid).not_.is_("finalizado_em", "null")
+                .order("finalizado_em", desc=True).limit(12).execute()).data or []
+
+    def q_estado():
+        return _get_notification_state(uid)
+
+    r = _em_paralelo(dismissed=q_dismissed, abertas=q_abertas, convites=q_convites,
+                     checkin=q_checkin, finalizadas=q_finalizadas, estado=q_estado)
+    return {
+        "dismissed": r["dismissed"] or set(),
+        "abertas": r["abertas"] or [],
+        "convites": r["convites"] or [],
+        "checkin": r["checkin"] or [],
+        "finalizadas": r["finalizadas"] or [],
+        "estado": r["estado"] or {"last_seen_at": None},
+    }
+
+
+def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[dict]:
     """Monta notificações dinâmicas.
     Retorna lista de dicts: {id, title, body, created_at, actions[]}
     """
@@ -6389,19 +6453,15 @@ def _build_notifications(uid: str) -> list[dict]:
 
     now = datetime.utcnow()
 
+    # As consultas abaixo não dependem uma da outra: rodam juntas (antes eram 6 em fila,
+    # ~1,5 s a cada vez que o cache do servidor esvaziava — no Render grátis, toda hora).
+    pre = _notif_prefetch(uid)
+    if _prefetch_out is not None:
+        _prefetch_out.update(pre)
+    g._tt_dismissed = (uid, pre["dismissed"])
+
     # A) Treino esquecido (>= 2h)
-    try:
-        sessoes = (
-            supabase.table("treino_sessoes")
-            .select("id,treino_id,iniciado_em,finalizado_em")
-            .eq("usuario_id", uid)
-            .is_("finalizado_em", "null")
-            .order("iniciado_em", desc=True)
-            .limit(10)
-            .execute()
-        ).data or []
-    except Exception:
-        sessoes = []
+    sessoes = pre["abertas"]
 
     for s in sessoes:
         iniciado = s.get("iniciado_em")
@@ -6428,18 +6488,7 @@ def _build_notifications(uid: str) -> list[dict]:
             })
 
     # D) Convites pendentes (aluno)
-    try:
-        convites = (
-            supabase.table("personal_invites")
-            .select("id,personal_id,student_id,status,created_at")
-            .eq("student_id", uid)
-            .eq("status", "pending")
-            .order("created_at", desc=True)
-            .limit(10)
-            .execute()
-        ).data or []
-    except Exception:
-        convites = []
+    convites = pre["convites"]
 
     for c in convites:
         nid = f"invite:{c.get('id')}"
@@ -6457,17 +6506,7 @@ def _build_notifications(uid: str) -> list[dict]:
         })
 
     # E) Check-in atrasado (7 dias)
-    try:
-        last = (
-            supabase.table("checkins")
-            .select("data")
-            .eq("usuario_id", uid)
-            .order("data", desc=True)
-            .limit(1)
-            .execute()
-        ).data or []
-    except Exception:
-        last = []
+    last = pre["checkin"]
     if last:
         try:
             last_dt = datetime.fromisoformat(str(last[0].get("data")))
@@ -6497,18 +6536,7 @@ def _build_notifications(uid: str) -> list[dict]:
 
     # B) Progressão travada (mesma carga por 3 sessões) -> +10%
     # Heurística simples: usa treino_sessao_series.
-    try:
-        ult_sessoes = (
-            supabase.table("treino_sessoes")
-            .select("id,treino_id,finalizado_em")
-            .eq("usuario_id", uid)
-            .not_.is_("finalizado_em", "null")
-            .order("finalizado_em", desc=True)
-            .limit(12)
-            .execute()
-        ).data or []
-    except Exception:
-        ult_sessoes = []
+    ult_sessoes = pre["finalizadas"]
 
     sessao_ids = [x.get("id") for x in ult_sessoes if x.get("id")]
     if sessao_ids:
@@ -6614,11 +6642,12 @@ def _inject_notification_badge():
 
 
 def _compute_notification_badge(uid: str) -> dict:
-    notifs = _build_notifications(uid)
+    pre: dict = {}
+    notifs = _build_notifications(uid, pre)
     count = len(notifs)
 
     # tem "novas" se count > 0 e last_seen_at é anterior a alguma created_at
-    st = _get_notification_state(uid)
+    st = pre.get("estado") or {"last_seen_at": None}
     last_seen = st.get("last_seen_at")
     has_new = False
     if count > 0:

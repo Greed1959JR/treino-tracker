@@ -171,11 +171,31 @@
         </div>
       </div>
 
+      <div class="d-flex align-items-center justify-content-between mt-3">
+        <div class="pe-2">
+          <div style="font-weight:900;">Modo leve</div>
+          <div class="tt-subtle small">Tira efeitos de vidro e sombras para o app rodar liso em celulares mais simples. Já vem ligado no Android.</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="liteModeToggle" aria-label="Modo leve">
+        </div>
+      </div>
+
       <script nonce="{{ csp_nonce }}">
         (function () {
           document.addEventListener("DOMContentLoaded", function () {
             const el = document.getElementById("darkModeToggle");
             if (window.syncThemeToggle) window.syncThemeToggle(el);
+
+            const lite = document.getElementById("liteModeToggle");
+            if (!lite) return;
+            const html = document.documentElement;
+            lite.checked = html.classList.contains("tt-lite");
+            lite.addEventListener("change", function () {
+              html.classList.toggle("tt-lite", lite.checked);
+              try { localStorage.setItem("tt_lite", lite.checked ? "1" : "0"); } catch (_) {}
+              if (window.ttToast) window.ttToast(lite.checked ? "Modo leve ligado" : "Modo leve desligado");
+            });
           });
         })();
       </script>
@@ -268,11 +288,31 @@
         </div>
       </div>
 
+      <div class="d-flex align-items-center justify-content-between mt-3">
+        <div class="pe-2">
+          <div style="font-weight:900;">Modo leve</div>
+          <div class="tt-subtle small">Tira efeitos de vidro e sombras para o app rodar liso em celulares mais simples. Já vem ligado no Android.</div>
+        </div>
+        <div class="form-check form-switch m-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="liteModeToggle" aria-label="Modo leve">
+        </div>
+      </div>
+
       <script nonce="{{ csp_nonce }}">
         (function () {
           document.addEventListener("DOMContentLoaded", function () {
             const el = document.getElementById("darkModeToggle");
             if (window.syncThemeToggle) window.syncThemeToggle(el);
+
+            const lite = document.getElementById("liteModeToggle");
+            if (!lite) return;
+            const html = document.documentElement;
+            lite.checked = html.classList.contains("tt-lite");
+            lite.addEventListener("change", function () {
+              html.classList.toggle("tt-lite", lite.checked);
+              try { localStorage.setItem("tt_lite", lite.checked ? "1" : "0"); } catch (_) {}
+              if (window.ttToast) window.ttToast(lite.checked ? "Modo leve ligado" : "Modo leve desligado");
+            });
           });
         })();
       </script>
