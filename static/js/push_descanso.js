@@ -33,28 +33,42 @@
     btn.querySelector("span").textContent = on ? "Notificação ligada: você será avisado" : "Avisar com notificação quando acabar";
   }
 
-  async function ativar() {
+  // Pede a permissão e inscreve este aparelho. dizer(texto) mostra o motivo quando não dá. Devolve true se ligou.
+  async function inscrever(dizer) {
     if (isIOS && !instalado) {
-      if (hint) hint.textContent = "No iPhone, instale o app (Compartilhar → Adicionar à Tela de Início) e abra por lá para receber o aviso.";
-      return;
+      dizer("No iPhone, instale o app (Compartilhar → Adicionar à Tela de Início) e abra por lá para receber o aviso.");
+      return false;
     }
+    if (!suporta) { dizer("Este navegador não recebe notificações."); return false; }
     const perm = await Notification.requestPermission();
     if (perm !== "granted") {
-      if (hint) hint.textContent = "Permissão negada. Dá para liberar nos Ajustes do celular → Notificações.";
-      return;
+      dizer("Permissão negada. Dá para liberar nos Ajustes do celular → Notificações.");
+      return false;
     }
+    if (!chave) chave = (await (await fetch("/push/chave", { credentials: "same-origin" })).json()).chave;
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(chave) });
     const r = await post("/push/inscrever", sub.toJSON());
     if (!r.ok) {
-      if (hint) hint.textContent = "Não consegui ligar agora. Tente de novo mais tarde.";
-      return;
+      dizer("Não consegui ligar agora. Tente de novo mais tarde.");
+      return false;
     }
+    return true;
+  }
+
+  async function ativar() {
+    if (!(await inscrever((t) => { if (hint) hint.textContent = t; }))) return;
     localStorage.setItem(ON_KEY, "1");
     pintar();
     try { ttToast("Pronto! Você será avisado quando o descanso acabar."); } catch (_) {}
   }
+
+  // usado no Perfil (avisos.js)
+  window.ttPushLigar = (dizer) => inscrever(dizer).catch(() => {
+    dizer("Não consegui ligar as notificações neste aparelho.");
+    return false;
+  });
 
   // chamados pelo cronômetro (treino_sessao.html)
   window.ttPushDescanso = function (segundos) {

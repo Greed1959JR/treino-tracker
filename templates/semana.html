@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Resumo da semana · Treino Tracker{% endblock %}
+{% block topbar_title %}Sua semana{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Resumo da semana</h1>
+    <div class="tt-subtle">{{ periodo }}{% if esta %} · em andamento{% endif %}</div>
+  </div>
+  <div class="tt-page-actions">
+    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('avisos.semana', inicio=anterior) }}">{{ icon('arrow-left','tt-ic-sm') }} Anterior</a>
+    {% if proxima %}<a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('avisos.semana', inicio=proxima) }}">Próxima {{ icon('chevron-right','tt-ic-sm') }}</a>{% endif %}
+  </div>
+</div>
+
+{% if not r.treinos %}
+  <div class="tt-card p-3 text-center">
+    <div class="tt-empty-icon" aria-hidden="true">{{ icon('dumbbell','tt-ic-xl') }}</div>
+    <b>Nenhum treino finalizado {{ 'ainda nesta' if esta else 'nessa' }} semana.</b>
+    {% if esta %}<a class="tt-btn tt-btn-primary tt-btn-block mt-3" href="{{ url_for('ver_treinos') }}">Ver meus treinos</a>{% endif %}
+  </div>
+{% else %}
+  <div class="tt-fim-hero">
+    <div class="tt-meta-days justify-content-center" aria-label="Dias treinados">
+      {% for d in ['S','T','Q','Q','S','S','D'] %}<span class="{% if r.dias_semana[loop.index0] %}on{% endif %}">{{ d }}</span>{% endfor %}
+    </div>
+    <div class="tt-pr-nums tt-fim-nums">
+      <div><b>{{ r.treinos }}</b><span>{{ 'treino' if r.treinos == 1 else 'treinos' }}</span></div>
+      <div><b>{{ r.volume_txt }}</b><span>kg de volume</span></div>
+      <div><b>{{ r.series }}</b><span>séries</span></div>
+      <div><b>{{ r.recordes|length }}</b><span>{{ 'recorde' if r.recordes|length == 1 else 'recordes' }}</span></div>
+    </div>
+    {% if r.recordes %}
+      <div class="tt-fim-prs">
+        {% for x in r.recordes %}
+          <div>{{ icon('medal','tt-ic-sm') }} <p class="m-0"><b>{{ x.nome }}</b>: {{ x.carga }} kg <span>(antes {{ x.antes }} kg)</span></p></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% include "_compartilhar.html" %}
+  </div>
+
+  {% if r.grupos %}
+    <h2 class="tt-section-h">Séries por músculo</h2>
+    <div class="tt-card p-3 tt-barras">
+      {% for nome, n in r.grupos %}
+        <div><span>{{ nome }}</span><i style="--w: {{ (100 * n / r.grupos[0][1])|round|int }}%"></i><b>{{ n }}</b></div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

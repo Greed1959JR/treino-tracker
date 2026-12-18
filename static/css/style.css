@@ -3477,3 +3477,12 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 .tt-rank-pos{ min-width:34px; font-weight:800; opacity:.7; }
 .tt-rank-pos.is-top{ color:#ea580c; opacity:1; }
 .tt-rank-nome{ flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
+
+/* ===== Imagem para postar + resumo da semana ===== */
+.tt-share-fmt{ display:inline-flex; gap:4px; margin-top:14px; padding:4px; border-radius:999px; background:rgba(124,58,237,.12); }
+.tt-share-fmt button{ border:0; background:none; color:inherit; min-height:40px; padding:0 22px; border-radius:999px; font-weight:700; }
+.tt-share-fmt button[aria-pressed="true"]{ background:#7b2cbf; color:#fff; }
+.tt-barras{ display:grid; gap:10px; }
+.tt-barras div{ display:grid; grid-template-columns:90px 1fr 28px; align-items:center; gap:10px; font-size:14px; }
+.tt-barras i{ height:10px; border-radius:99px; background:linear-gradient(90deg,#7b2cbf,#a78bfa); width:var(--w); min-width:6px; }
+.tt-barras b{ text-align:right; }

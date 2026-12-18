@@ -24,7 +24,7 @@ werkzeug.__version__ = getattr(werkzeug, "__version__", "3")
 TABELAS = ("perfis usuarios exercicios exercise_aliases treinos treinos_exercicios treino_sessoes "
            "treino_sessao_exercicios treino_sessao_series checkins notification_dismissals notification_state "
            "password_resets personal_notes personal_invites personal_student_links push_subscriptions "
-           "fotos_progresso desafios desafio_participantes").split()
+           "fotos_progresso desafios desafio_participantes avisos_preferencias avisos_enviados").split()
 # (filha, coluna) -> mãe: apagar a mãe antes da filha dá erro, como no banco de verdade
 FKS = {("treino_sessao_series", "treino_sessao_exercicio_id"): "treino_sessao_exercicios",
        ("treino_sessao_exercicios", "sessao_id"): "treino_sessoes",
@@ -45,11 +45,13 @@ class Erro(Exception):
 def colunas_do_sql():
     """{tabela: colunas} lido dos arquivos de estrutura em tools/sql."""
     pasta, achou = os.path.join(os.path.dirname(__file__), "..", "tools", "sql"), {}
-    for arq in ("schema_banco_teste.sql", "2026-12-series-e-premium.sql", "2026-12-desafios.sql"):
+    for arq in ("schema_banco_teste.sql", "2026-12-series-e-premium.sql", "2026-12-desafios.sql", "2026-12-avisos.sql"):
         with open(os.path.join(pasta, arq), encoding="utf-8") as f:
             sql = f.read()
         for nome, corpo in re.findall(r'create table if not exists public\."?(\w+)"? \((.*?)\n\);', sql, re.S):
             achou[nome] = {m for m in re.findall(r'^\s+"?(\w+)"?\s', corpo, re.M) if m != "primary"}
+        for nome, coluna in re.findall(r"alter table public\.(\w+)\s+add column if not exists (\w+)", sql):
+            achou[nome].add(coluna)
     return achou
 
 

@@ -73,7 +73,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     svc = A.get_supabase_client(use_service_role=True)
-    A.get_supabase_client = lambda *a, **k: svc  # lê tudo com a chave de serviço (só leitura, ver acima)
+    for modulo in (A, A.coach, A.admin):
+        modulo.get_supabase_client = lambda *a, **k: svc  # lê tudo com a chave de serviço (só leitura, ver acima)
 
     if args.usuario:
         p = svc.table("perfis").select("id").eq("nome", args.usuario).limit(1).execute().data
@@ -96,11 +97,11 @@ def main(argv=None) -> int:
 
     telas = ["/menu", "/ver_treinos", "/historico", "/analytics", "/prs", "/checkins", "/programas",
              "/perfil", "/boas-vindas", "/criar_treino", "/push/chave", "/notificacoes/painel",
-             "/exportar/historico.csv", "/privacidade", "/apagar-conta", "/desafios"]
+             "/exportar/historico.csv", "/privacidade", "/apagar-conta", "/desafios", "/semana", "/ia_treinos"]
     if treino:
         telas += [f"/treino/{treino}", f"/treino/{treino}/editar", f"/treino/{treino}/adicionar_exercicios"]
     if sessao:
-        telas += [f"/sessao/{sessao}"]
+        telas += [f"/sessao/{sessao}", f"/sessao/{sessao}/finalizado_v2"]
     if ex:
         telas += [f"/analytics/exercicio/{ex}", f"/api/exercicio/{ex}/evolucao"]
 
@@ -136,11 +137,16 @@ def main(argv=None) -> int:
     # 3) telas do coach, com um vínculo SIMULADO (o usuário de teste como aluno dele mesmo)
     if treino:
         A._is_coach_mode = lambda: True
-        A._coach_has_permission = lambda *a, **k: True
+        A._coach_has_permission = A.coach._coach_has_permission = lambda *a, **k: True
         for url in ("/coach", "/coach/notas", f"/coach/aluno/{uid}", f"/coach/aluno/{uid}/criar-treino",
                     f"/coach/aluno/{uid}/treino/{treino}", f"/coach/aluno/{uid}/treino/{treino}/adicionar"):
             telas.append(url)
             falhas += not abrir(c, url)
+
+    # 4) tela do admin, com o acesso SIMULADO
+    A._is_admin = lambda: True
+    telas.append("/admin/exercicios")
+    falhas += not abrir(c, "/admin/exercicios")
 
     print()
     if _tentativas:

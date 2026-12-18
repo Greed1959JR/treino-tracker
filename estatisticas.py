@@ -166,3 +166,59 @@ def conquistas(ctx):
                     "atual": min(atual, alvo), "alvo": alvo, "pct": int(min(100, 100 * atual / alvo)) if alvo else 100})
     out.sort(key=lambda x: (not x["ok"], -x["pct"]))
     return out
+
+
+def precisa_lembrar(datas_treino, hoje):
+    """Hoje é dia de lembrar a pessoa de treinar?
+
+    - já treinou hoje: não;
+    - costuma treinar neste dia da semana (2 ou mais vezes nas últimas 4 semanas): sim;
+    - ainda não tem dias fixos: só quando completa 3 ou 7 dias parada (para não incomodar).
+    """
+    dias = {d for d in datas_treino if d and d <= hoje}
+    if not dias or hoje in dias:
+        return False
+    costume = {}
+    for d in dias:
+        if 0 < (hoje - d).days <= 28:
+            costume[d.weekday()] = costume.get(d.weekday(), 0) + 1
+    fixos = {w for w, n in costume.items() if n >= 2}
+    if fixos:
+        return hoje.weekday() in fixos
+    return (hoje - max(dias)).days in (3, 7)
+
+
+def resumo_semana(execucoes, sessao_data, ex_map, inicio):
+    """Números da semana que começa em `inicio` (segunda). Mesmo formato de execucoes do recordes()."""
+    fim = inicio + timedelta(days=6)
+    na_semana = {s for s, d in sessao_data.items() if d and inicio <= d <= fim}
+    dias = {sessao_data[s] for s in na_semana}
+
+    def feitas(e):
+        lst = e.get("series_lista") or []
+        if any(s.get("concluida") for s in lst):
+            return [(_f(s.get("carga")) or 0, _i(s.get("repeticoes")) or 0) for s in lst
+                    if s.get("concluida") and (s.get("tipo") or "N") != "A"]
+        return [(_f(e.get("carga")) or 0, _i(e.get("repeticoes")) or 0)] * (_i(e.get("series")) or 0)
+
+    volume, series, antes, agora, grupos = 0.0, 0, {}, {}, {}
+    for e in execucoes:
+        d, ex = sessao_data.get(e.get("sessao_id")), e.get("exercicio_id")
+        if not d or not ex or d > fim:
+            continue
+        pares = feitas(e)
+        top = max([c for c, _ in pares] or [0])
+        if d < inicio:
+            antes[ex] = max(antes.get(ex, 0), top)
+            continue
+        agora[ex] = max(agora.get(ex, 0), top)
+        volume += sum(c * r for c, r in pares)
+        series += len(pares)
+        g = (ex_map.get(ex) or {}).get("grupo") or "Outros"
+        grupos[g] = grupos.get(g, 0) + len(pares)
+    recs = [{"exercicio_id": ex, "nome": (ex_map.get(ex) or {}).get("nome") or "Exercício",
+             "carga": c, "antes": antes[ex]} for ex, c in agora.items() if antes.get(ex) and c > antes[ex]]
+    recs.sort(key=lambda r: r["carga"] / r["antes"], reverse=True)
+    return {"inicio": inicio, "fim": fim, "treinos": len(na_semana), "dias": len(dias), "volume": int(round(volume)),
+            "series": series, "recordes": recs, "grupos": sorted(grupos.items(), key=lambda g: -g[1]),
+            "exercicios": list(agora), "dias_semana": [(inicio + timedelta(days=i)) in dias for i in range(7)]}
