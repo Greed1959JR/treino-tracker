@@ -3031,7 +3031,6 @@ html.tt-lite *::after{
 html.tt-lite .tt-topbar,
 html.tt-lite .tt-bottomnav,
 html.tt-lite .tt-bottom-nav,
-html.tt-lite .tt-notif-drawer,
 html.tt-lite .tt-sidebar{
   background: var(--tt-card, #fff) !important;
 }
@@ -3581,3 +3580,25 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 .tt-perg-figs label{ position:relative; padding:6px 0; border:2px solid transparent; border-radius:14px; }
 .tt-perg-figs label:has(:checked){ border-color:#7c3aed; background:rgba(124,58,237,.1); }
 .tt-perg-op input:focus-visible + span, .tt-perg-figs label:has(:focus-visible){ outline:3px solid #a78bfa; outline-offset:2px; }
+
+/* ===== Painel de notificações: fundo sólido e cores do tema ===== */
+.tt-notif-drawer{
+  background: var(--tt-pop-bg); color: var(--tt-text);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  height: 100dvh; border-left: 1px solid var(--tt-border);
+  visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s;
+}
+.tt-notif-drawer.open{ visibility: visible; transition: transform .22s ease; }
+.tt-notif-overlay{ background: rgba(0,0,0,.5); }
+.tt-notif-head{ padding-top: calc(14px + env(safe-area-inset-top, 0px)); border-bottom-color: var(--tt-border); }
+.tt-notif-title{ color: var(--tt-text); }
+.tt-notif-loading{ color: var(--tt-muted); }
+.tt-notif-body{ flex: 1; min-height: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.tt-notif-item{ background: rgba(124,58,237,.07); border-color: var(--tt-border); color: var(--tt-text); }
+.tt-notif-item .tt-notif-p{ color: var(--tt-muted); }
+.tt-notif-clear, .tt-notif-actions button{ background: rgba(124,58,237,.12); color: #6d28d9; min-height: 40px; }
+.tt-notif-empty{ background: rgba(124,58,237,.06); border-color: var(--tt-border); color: var(--tt-muted); }
+:root[data-theme="dark"] .tt-notif-item{ background: rgba(255,255,255,.06); }
+:root[data-theme="dark"] .tt-notif-clear,
+:root[data-theme="dark"] .tt-notif-actions button{ background: rgba(255,255,255,.12); color: #fff; }
+.tt-notif-actions .tt-notif-go, .tt-notif-actions .tt-notif-go:hover{ background: #6d28d9 !important; color: #fff !important; border: 0; min-height: 40px; }

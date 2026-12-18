@@ -8,7 +8,7 @@
         <div class="tt-notif-actions">
           {% for a in n.actions %}
             {% if a.type == 'link' %}
-              <a class="btn btn-sm btn-light" href="{{ a.action }}" style="text-decoration:none; border-radius:10px; padding:8px 10px; font-weight:700;">
+              <a class="btn btn-sm tt-notif-go" href="{{ a.action }}" style="text-decoration:none; border-radius:10px; padding:8px 10px; font-weight:700;">
                 {{ a.label }}
               </a>
             {% else %}
