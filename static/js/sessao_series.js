@@ -6,6 +6,8 @@
    - recorde (PR) comemorado na hora
    - "Usar" sugestão de progressão
    - calculadora de anilhas
+   - "Aquecer": cria as séries de aquecimento a partir da carga do dia
+   - mantém a tela do celular acesa durante o treino (pode desligar)
    - bi-set (2 exercícios seguidos sem descanso)
    Usa funções da página: setTimer, openPanel, startTimer, setConcluido,
    ttToast, timerPreset (definidas no script de treino_sessao.html).
@@ -32,7 +34,8 @@
     return r.json().catch(() => ({}));
   }
 
-  async function salvarSerie(card, row) {
+  // guarda a série no celular antes de enviar; só sai da fila quando o servidor confirmar
+  function enfileirar(card, row) {
     const sxe = card.dataset.sxe;
     const body = {
       numero: +row.dataset.n,
@@ -42,7 +45,12 @@
       tipo: row.dataset.tipo || "N",
     };
     const key = sxe + ":" + body.numero;
-    const q = readQ(); q[key] = { sxe, body }; writeQ(q);   // guarda antes; tira só se der certo
+    const q = readQ(); q[key] = { sxe, body }; writeQ(q);
+    return { sxe, body, key };
+  }
+
+  async function salvarSerie(card, row) {
+    const { sxe, body, key } = enfileirar(card, row);
     espelharResumo(card);
     try {
       await post(`/sessao_exercicio/${sxe}/serie`, body);
@@ -69,7 +77,7 @@
   function espelharResumo(card) {
     const rows = $$(".tt-set", card);
     const ser = $('input[data-field="series"]', card);
-    if (ser) ser.value = String(rows.length);
+    if (ser) ser.value = String(rows.filter((r) => r.dataset.tipo !== "A").length || 1); // aquecimento não entra no plano
     const feitas = rows.filter((r) => r.classList.contains("is-done") && r.dataset.tipo !== "A");
     const base = feitas.length ? feitas : rows.filter((r) => r.dataset.tipo !== "A");
     let best = null;
@@ -153,6 +161,75 @@
     } else if (pr === null) {
       w.dataset.pr = String(c);
     }
+  }
+
+  // ---------------- aquecimento automático ----------------
+  // Sobe até a carga do dia: 40% × 10, 60% × 6, 80% × 3. Carga leve pede menos séries.
+  function seriesAquecimento(carga) {
+    const plano = carga < 20 ? [[0.5, 10]] : carga < 40 ? [[0.5, 10], [0.75, 5]] : [[0.4, 10], [0.6, 6], [0.8, 3]];
+    const passo = carga < 20 ? 1 : 2.5;
+    const out = [];
+    plano.forEach(([p, reps]) => {
+      const kg = Math.round((carga * p) / passo) * passo;
+      if (kg > 0 && kg < carga && !out.some((s) => s.kg === kg)) out.push({ kg, reps });
+    });
+    return out;
+  }
+  async function aquecer(card, btn) {
+    const rows = $$(".tt-set", card);
+    if (rows.some((r) => r.dataset.tipo === "A")) { toast("O aquecimento já está na lista"); return; }
+    if (rows.some((r) => r.classList.contains("is-done"))) { toast("O aquecimento entra antes da primeira série"); return; }
+    const carga = Math.max(0, ...rows.map((r) => num($('[data-set="carga"]', r).value) || 0));
+    if (!carga) { toast("Escreva primeiro o peso que vai usar hoje"); return; }
+    const novas = seriesAquecimento(carga);
+    if (!novas.length || rows.length + novas.length > 30) { toast("Com esse peso não precisa de aquecimento"); return; }
+    btn.disabled = true;
+    const primeira = rows[0];
+    novas.forEach((s) => {
+      const nova = primeira.cloneNode(true);
+      nova.dataset.tipo = "A";
+      nova.classList.remove("is-pr", "is-pending", "is-drop");
+      $('[data-set="carga"]', nova).value = fmt(s.kg);
+      $('[data-set="reps"]', nova).value = String(s.reps);
+      $(".tt-set-prev", nova).textContent = "—";
+      primeira.before(nova);
+    });
+    const todas = $$(".tt-set", card);
+    todas.forEach((r, i) => { r.dataset.n = String(i + 1); });
+    renumerar(card);
+    toast(`Aquecimento pronto: ${novas.map((s) => fmt(s.kg) + " kg × " + s.reps).join(", ")}`);
+    // todas mudaram de número: guarda tudo já (se fechar o app agora, nada se perde) e envia uma por vez
+    todas.forEach((r) => enfileirar(card, r));
+    for (const r of todas) if (r.isConnected) await salvarSerie(card, r);
+    btn.disabled = false;
+  }
+
+  // ---------------- tela acesa ----------------
+  const TELA_KEY = "tt_tela_acesa";
+  let trava = null;
+  const querTela = () => { try { return localStorage.getItem(TELA_KEY) !== "0"; } catch (_) { return true; } };
+  async function acenderTela() {
+    if (!navigator.wakeLock || !querTela() || document.hidden || (trava && !trava.released)) return;
+    try { trava = await navigator.wakeLock.request("screen"); } catch (_) {} // economia de bateria pode negar
+  }
+  function iniciarTela() {
+    const b = $("#ttTelaAcesa");
+    if (!navigator.wakeLock) return; // celular antigo: o botão continua escondido
+    const pintar = () => { b.setAttribute("aria-checked", String(querTela())); };
+    if (b) {
+      b.hidden = false;
+      pintar();
+      b.addEventListener("click", () => {
+        const liga = !querTela();
+        try { localStorage.setItem(TELA_KEY, liga ? "1" : "0"); } catch (_) {}
+        pintar();
+        if (liga) acenderTela(); else if (trava) { trava.release().catch(() => {}); trava = null; }
+        toast(liga ? "A tela fica acesa durante o treino" : "A tela vai apagar normalmente");
+      });
+    }
+    document.addEventListener("visibilitychange", acenderTela); // o celular solta a trava ao trocar de app
+    document.addEventListener("click", acenderTela, { passive: true });
+    acenderTela();
   }
 
   // ---------------- bi-set ----------------
@@ -339,6 +416,8 @@
       return;
     }
 
+    const aq = e.target.closest(".tt-warm-btn");
+    if (aq) { aquecer(card, aq); return; }
     if (e.target.closest(".tt-plates-btn")) { abrirAnilhas(card); return; }
     if (e.target.closest(".tt-biset-btn")) { alternarBiset(card); return; }
   });
@@ -347,6 +426,7 @@
   function init() {
     cards().forEach((c) => { renumerar(c); pintarBiset(c); try { setSeriesDone(c); } catch (_) {} });
     flushFila();
+    iniciarTela();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

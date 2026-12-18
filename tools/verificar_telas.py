@@ -60,6 +60,8 @@ def abrir(c, url) -> bool:
         ok, info = r.status_code == 200, f"{r.status_code}"
         if url == "/desafios" and r.status_code == 503:
             ok, info = True, "falta rodar o SQL dos desafios"
+        if url == "/corpo/perguntas" and r.status_code == 302:
+            ok, info = True, "falta rodar o SQL 2026-12-corpo.sql"
     except Exception as e:  # noqa: BLE001
         ok, info = False, f"erro: {e}"
     ms = int((time.perf_counter() - t0) * 1000)
@@ -97,7 +99,7 @@ def main(argv=None) -> int:
 
     telas = ["/menu", "/ver_treinos", "/historico", "/analytics", "/prs", "/checkins", "/programas",
              "/perfil", "/boas-vindas", "/criar_treino", "/push/chave", "/notificacoes/painel",
-             "/exportar/historico.csv", "/privacidade", "/apagar-conta", "/desafios", "/semana", "/ia_treinos"]
+             "/exportar/historico.csv", "/privacidade", "/apagar-conta", "/desafios", "/semana", "/corpo", "/mes", "/corpo/perguntas", "/ia_treinos"]
     if treino:
         telas += [f"/treino/{treino}", f"/treino/{treino}/editar", f"/treino/{treino}/adicionar_exercicios"]
     if sessao:

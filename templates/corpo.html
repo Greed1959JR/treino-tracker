@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_corpo.html" import corpo, legenda_volume, barras %}
+{% block title %}Seu corpo · Treino Tracker{% endblock %}
+{% block topbar_title %}Seu corpo{% endblock %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Seu corpo</h1>
+    <div class="tt-subtle">O que você treinou e o que já pode treinar de novo.</div>
+  </div>
+</div>
+
+<a class="tt-btn tt-btn-ghost tt-btn-block tt-press mb-3" href="{{ url_for('checkins') }}">{{ icon('scale','tt-ic-sm') }} Ver meu corpo mudando</a>
+
+{% if vazio %}
+  <div class="tt-card p-3 text-center">
+    {{ corpo({}, 'Desenho do corpo, ainda sem treinos') }}
+    <b>O desenho ganha cor quando você finaliza um treino.</b>
+    <a class="tt-btn tt-btn-primary tt-btn-block mt-3" href="{{ url_for('ver_treinos') }}">Ver meus treinos</a>
+  </div>
+{% else %}
+  <div class="tt-share-fmt tt-corpo-abas" role="group" aria-label="O que mostrar">
+    <button type="button" data-aba="rec" aria-pressed="true">Recuperação</button>
+    <button type="button" data-aba="vol" aria-pressed="false">Últimos 7 dias</button>
+  </div>
+
+  <section data-painel="rec">
+    <div class="tt-card p-3 mt-3">
+      {{ corpo(cores_rec, 'Recuperação de cada músculo. A lista abaixo tem os detalhes.') }}
+      <div class="tt-corpo-leg"><i class="cansado"></i><span>Descanse</span><i class="quase"></i><span>Quase</span><i class="pronto"></i><span>Pronto</span><i class="parado"></i><span>Parado</span></div>
+    </div>
+    <ul class="tt-card tt-rec-lista mt-3">
+      {% for x in estados %}<li><i class="{{ x.cor }}"></i><b>{{ x.nome }}</b><span>{{ x.txt }}</span></li>{% endfor %}
+    </ul>
+    <p class="tt-subtle small mt-2">É uma estimativa pelo número de dias. Se ainda estiver dolorido, descanse mais.</p>
+  </section>
+
+  <section data-painel="vol" hidden>
+    <div class="tt-card p-3 mt-3">
+      {{ corpo(cores, 'Séries por músculo nos últimos 7 dias. A lista abaixo tem os números.') }}
+      {{ legenda_volume() }}
+    </div>
+    <h2 class="tt-section-h">Séries por músculo</h2>
+    <div class="tt-card p-3">{{ barras(lista) }}</div>
+    <p class="tt-subtle small mt-2">Quando o músculo só ajuda no exercício, a série vale meia. Exemplo: tríceps no supino.</p>
+  </section>
+
+  <script nonce="{{ csp_nonce }}">
+    (function () {
+      var abas = document.querySelectorAll('[data-aba]');
+      abas.forEach(function (b) {
+        b.addEventListener('click', function () {
+          abas.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          document.querySelectorAll('[data-painel]').forEach(function (p) { p.hidden = p.dataset.painel !== b.dataset.aba; });
+        });
+      });
+    })();
+  </script>
+{% endif %}
+{% endblock %}

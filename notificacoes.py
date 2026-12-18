@@ -222,7 +222,7 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                         "id": nid,
                         "created_at": now.isoformat(),
                         "title": "Check-in atrasado",
-                        "body": "Você está há alguns dias sem registrar peso/medidas.",
+                        "body": "Registre seu peso e veja o que mudou no desenho do seu corpo.",
                         "actions": [{"label": "Fazer check-in", "action": "/checkins", "type": "link", "primary": True}],
                     })
         except Exception:
@@ -235,7 +235,7 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                 "id": nid,
                 "created_at": now.isoformat(),
                 "title": "Primeiro check-in",
-                "body": "Registre seu peso e medidas para acompanhar sua evolução.",
+                "body": "Responda 5 perguntas e veja um desenho do seu corpo mudar com o treino.",
                 "actions": [{"label": "Registrar", "action": "/checkins", "type": "link", "primary": True}],
             })
 

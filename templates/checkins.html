@@ -13,6 +13,8 @@
   </div>
 </div>
 
+{% if vivo %}{% include "_corpo_vivo.html" %}{% endif %}
+
 <div class="row g-3">
   <div class="col-lg-5">
     <div class="tt-card p-3">
@@ -39,6 +41,14 @@
           <div class="col-6"><label class="form-label">Quadril (cm)</label>
             <input type="text" inputmode="decimal" name="quadril" class="form-control" placeholder="ex: 98"></div>
         </div>
+        {% if vivo and vivo.passos %}
+          <fieldset class="tt-perg-roupa">
+            <legend class="form-label">Como estão as roupas na cintura? <span class="tt-subtle">Se não mediu</span></legend>
+            <div class="tt-perg-linha">
+              {% for k, t in [(-1, 'Mais folgadas'), (0, 'Iguais'), (1, 'Mais justas')] %}<label class="tt-perg-op"><input type="radio" name="roupa" value="{{ k }}"><span>{{ t }}</span></label>{% endfor %}
+            </div>
+          </fieldset>
+        {% endif %}
         <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press mt-3">Salvar check-in</button>
       </form>
 

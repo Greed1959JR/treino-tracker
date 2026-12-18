@@ -588,7 +588,11 @@
     </label>
   </div>
 
-  <a class="tt-btn tt-btn-ghost tt-btn-block tt-press mt-2 mb-3" href="{{ url_for('avisos.semana') }}">{{ icon('calendar','tt-ic-sm') }} Ver resumo da semana</a>
+  <div class="tt-atalhos-3">
+    <a class="tt-press" href="{{ url_for('relatorios.corpo') }}">{{ icon('user') }}<span>Seu corpo</span></a>
+    <a class="tt-press" href="{{ url_for('avisos.semana') }}">{{ icon('calendar') }}<span>Semana</span></a>
+    <a class="tt-press" href="{{ url_for('relatorios.mes') }}">{{ icon('chart') }}<span>Mês</span></a>
+  </div>
 
   <div class="section-title">Acessos rápidos</div>
 

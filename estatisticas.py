@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import date, datetime, timedelta
 
 
@@ -188,25 +190,33 @@ def precisa_lembrar(datas_treino, hoje):
     return (hoje - max(dias)).days in (3, 7)
 
 
+def series_feitas(e):
+    """[(carga, reps)] das séries de trabalho feitas num exercício (sem aquecimento)."""
+    lst = e.get("series_lista") or []
+    if any(s.get("concluida") for s in lst):
+        return [(_f(s.get("carga")) or 0, _i(s.get("repeticoes")) or 0) for s in lst
+                if s.get("concluida") and (s.get("tipo") or "N") != "A"]
+    return [(_f(e.get("carga")) or 0, _i(e.get("repeticoes")) or 0)] * (_i(e.get("series")) or 0)
+
+
 def resumo_semana(execucoes, sessao_data, ex_map, inicio):
     """Números da semana que começa em `inicio` (segunda). Mesmo formato de execucoes do recordes()."""
-    fim = inicio + timedelta(days=6)
-    na_semana = {s for s, d in sessao_data.items() if d and inicio <= d <= fim}
-    dias = {sessao_data[s] for s in na_semana}
+    r = resumo_periodo(execucoes, sessao_data, ex_map, inicio, inicio + timedelta(days=6))
+    r["dias_semana"] = [(inicio + timedelta(days=i)) in r["datas"] for i in range(7)]
+    return r
 
-    def feitas(e):
-        lst = e.get("series_lista") or []
-        if any(s.get("concluida") for s in lst):
-            return [(_f(s.get("carga")) or 0, _i(s.get("repeticoes")) or 0) for s in lst
-                    if s.get("concluida") and (s.get("tipo") or "N") != "A"]
-        return [(_f(e.get("carga")) or 0, _i(e.get("repeticoes")) or 0)] * (_i(e.get("series")) or 0)
 
-    volume, series, antes, agora, grupos = 0.0, 0, {}, {}, {}
+def resumo_periodo(execucoes, sessao_data, ex_map, inicio, fim):
+    """Números entre `inicio` e `fim` (dias inclusos). Recorde = carga maior que tudo antes de `inicio`."""
+    no_periodo = {s for s, d in sessao_data.items() if d and inicio <= d <= fim}
+    dias = {sessao_data[s] for s in no_periodo}
+
+    volume, series, antes, agora, grupos, musc, por_ex = 0.0, 0, {}, {}, {}, {}, {}
     for e in execucoes:
         d, ex = sessao_data.get(e.get("sessao_id")), e.get("exercicio_id")
         if not d or not ex or d > fim:
             continue
-        pares = feitas(e)
+        pares = series_feitas(e)
         top = max([c for c, _ in pares] or [0])
         if d < inicio:
             antes[ex] = max(antes.get(ex, 0), top)
@@ -214,11 +224,95 @@ def resumo_semana(execucoes, sessao_data, ex_map, inicio):
         agora[ex] = max(agora.get(ex, 0), top)
         volume += sum(c * r for c, r in pares)
         series += len(pares)
-        g = (ex_map.get(ex) or {}).get("grupo") or "Outros"
+        info = ex_map.get(ex) or {}
+        g = info.get("grupo") or "Outros"
         grupos[g] = grupos.get(g, 0) + len(pares)
+        por_ex[ex] = por_ex.get(ex, 0) + len(pares)
+        somar_musculos(musc, info, len(pares))
     recs = [{"exercicio_id": ex, "nome": (ex_map.get(ex) or {}).get("nome") or "Exercício",
              "carga": c, "antes": antes[ex]} for ex, c in agora.items() if antes.get(ex) and c > antes[ex]]
     recs.sort(key=lambda r: r["carga"] / r["antes"], reverse=True)
-    return {"inicio": inicio, "fim": fim, "treinos": len(na_semana), "dias": len(dias), "volume": int(round(volume)),
+    return {"inicio": inicio, "fim": fim, "treinos": len(no_periodo), "dias": len(dias), "datas": dias, "volume": int(round(volume)),
             "series": series, "recordes": recs, "grupos": sorted(grupos.items(), key=lambda g: -g[1]),
-            "exercicios": list(agora), "dias_semana": [(inicio + timedelta(days=i)) in dias for i in range(7)]}
+            "musculos": musc, "exercicios": list(agora),
+            "mais_feitos": sorted(por_ex.items(), key=lambda x: -x[1])}
+
+
+# ---------------- mapa muscular ----------------
+MUSCULOS = {"peito": "Peito", "ombro": "Ombros", "triceps": "Tríceps", "biceps": "Bíceps", "antebraco": "Antebraços",
+            "abdomen": "Abdômen", "trapezio": "Trapézio", "costas": "Costas", "gluteo": "Glúteos",
+            "quadriceps": "Quadríceps", "adutor": "Parte interna da coxa", "posterior": "Posterior de coxa",
+            "panturrilha": "Panturrilhas"}
+
+# Vale a primeira linha desta lista que aparecer no nome do exercício (por isso as mais específicas vêm
+# antes). 1 = músculo principal, 0.5 = ajuda. Sem nenhuma, usa o grupo do exercício (_POR_GRUPO).
+_POR_NOME = [
+    ("crucifixo invertido", {"ombro": 1, "costas": .5}),
+    ("pull over", {"costas": 1, "peito": .5}),
+    ("crucifixo", {"peito": 1}), ("crossover", {"peito": 1}),
+    ("supino fechado", {"triceps": 1, "peito": .5}),
+    ("supino", {"peito": 1, "triceps": .5, "ombro": .5}), ("flexao", {"peito": 1, "triceps": .5, "ombro": .5}),
+    ("encolhimento", {"trapezio": 1}),
+    ("remada alta", {"ombro": 1, "trapezio": .5}),
+    ("remada", {"costas": 1, "biceps": .5}), ("puxada", {"costas": 1, "biceps": .5}),
+    ("barra fixa", {"costas": 1, "biceps": .5}),
+    ("rosca inversa", {"antebraco": 1, "biceps": .5}), ("rosca martelo", {"biceps": 1, "antebraco": .5}),
+    ("panturrilha", {"panturrilha": 1}),
+    ("adutora", {"adutor": 1}), ("abdutora", {"gluteo": 1}), ("abducao", {"gluteo": 1}),
+    ("flexora", {"posterior": 1}), ("extensora", {"quadriceps": 1}),
+    ("stiff", {"posterior": 1, "gluteo": .5}), ("terra", {"posterior": 1, "gluteo": .5, "costas": .5}),
+    ("sumo", {"quadriceps": 1, "adutor": .5, "gluteo": .5}),
+    ("agachamento", {"quadriceps": 1, "gluteo": .5}), ("leg press", {"quadriceps": 1, "gluteo": .5}),
+    ("bulgaro", {"quadriceps": 1, "gluteo": .5}), ("passada", {"quadriceps": 1, "gluteo": .5}),
+    ("afundo", {"quadriceps": 1, "gluteo": .5}), ("hack", {"quadriceps": 1, "gluteo": .5}),
+]
+_POR_GRUPO = {"peito": {"peito": 1}, "ombro": {"ombro": 1}, "triceps": {"triceps": 1}, "biceps": {"biceps": 1},
+              "antebraco": {"antebraco": 1}, "abdomen": {"abdomen": 1}, "trapezio": {"trapezio": 1},
+              "costas": {"costas": 1}, "gluteo": {"gluteo": 1}, "panturrilha": {"panturrilha": 1},
+              "perna": {"quadriceps": 1, "posterior": .5}}
+
+
+def _simples(txt):
+    t = unicodedata.normalize("NFD", str(txt or "").lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn").replace("-", " ").strip()
+
+
+def musculos_de(info):
+    """{músculo: peso} trabalhados por um exercício {nome, grupo}."""
+    nome, grupo = _simples(info.get("nome")), _simples(info.get("grupo"))
+    for chave, pesos in _POR_NOME:
+        if re.search(r"\b" + chave + r"\b", nome):
+            return pesos
+    return _POR_GRUPO.get(grupo) or _POR_GRUPO.get(grupo.rstrip("s")) or {}
+
+
+def somar_musculos(acum, info, n):
+    for m, peso in musculos_de(info).items():
+        acum[m] = acum.get(m, 0) + n * peso
+
+
+def nivel_volume(series, semanas=1):
+    """Séries no período -> intensidade da cor: 0 (nada) a 4 (10+ por semana)."""
+    n = series / max(semanas, 1e-9)
+    return 0 if n <= 0 else 1 if n < 4 else 2 if n < 7 else 3 if n < 10 else 4
+
+
+def volume_na_tela(musc, semanas=1):
+    """(classes de cor para o desenho, lista da maior para a menor)."""
+    lista = [{"id": m, "nome": nome, "n": musc.get(m, 0), "txt": f"{musc.get(m, 0):g}".replace(".", ",")}
+             for m, nome in MUSCULOS.items()]
+    lista.sort(key=lambda x: -x["n"])
+    return {m: f"v{nivel_volume(n, semanas)}" for m, n in musc.items()}, lista
+
+
+def recuperacao(execucoes, sessao_data, ex_map, hoje):
+    """Dias desde que cada músculo foi o principal de algum exercício: {músculo: dias}."""
+    out = {}
+    for e in execucoes:
+        d = sessao_data.get(e.get("sessao_id"))
+        if not d or d > hoje or not series_feitas(e):
+            continue
+        for m, peso in musculos_de(ex_map.get(e.get("exercicio_id")) or {}).items():
+            if peso >= 1:
+                out[m] = min(out.get(m, 9999), (hoje - d).days)
+    return out

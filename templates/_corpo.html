@@ -1,0 +1,57 @@
+{# Desenho próprio do corpo (frente e costas). `cores`: {músculo: classe de cor}. Ver .tt-corpo no CSS.
+   Cada lado é desenhado uma vez (x >= 100) e espelhado. `forma` estica o desenho (js/corpo_vivo.js);
+   data-p diz a que parte cada pedaço pertence. #}
+{% macro corpo(cores, rotulo, so_frente=False, forma=None) -%}
+{% set c = cores or {} %}
+{% set base = [
+  ('cabeca', 'M100 7C112 7 117 17 116 29C115 39 112 45 109 49L109 54L100 54Z'),
+  ('braco', 'M130 66C150 70 157 84 156 102C160 115 162 127 164 138C169 154 171 168 170 184C174 194 172 207 166 211C159 209 155 200 157 186C151 170 147 154 145 140C141 130 139 120 136 102Z'),
+  ('tronco', 'M100 44L109 46L110 57C117 63 129 65 138 68L142 84C141 96 138 104 138 108C136 126 136 142 138 160C143 174 147 190 147 208C148 234 143 258 137 276C141 300 139 326 130 356C130 364 137 372 141 378C137 385 122 384 118 378C117 362 115 340 112 318C111 300 112 288 112 276C106 256 102 232 100 208Z'),
+] %}
+{% set ombro = 'M127 69C145 69 155 82 153 102C147 99 141 92 137 85C134 79 130 74 125 71Z' %}
+{% set braco = 'M140 97C146 101 151 104 153 106C157 118 156 129 152 138C147 138 143 132 141 124C139 114 139 105 140 97Z' %}
+{% set antebraco = 'M145 138C151 141 156 138 158 130C164 146 168 164 167 182L159 184C153 170 147 154 145 138Z' %}
+{% set frente = [
+  ('trapezio', 'M109 57L126 67L112 71L103 65Z'),
+  ('ombro', ombro),
+  ('peito', 'M101 76C109 71 121 71 127 76C134 82 138 91 137 99C132 109 118 113 108 110C103 108 101 103 101 97Z'),
+  ('biceps', braco),
+  ('antebraco', antebraco),
+  ('abdomen', 'M101 115L115 117L115 128L101 128ZM101 131L116 131L116 142L101 142ZM101 145L116 145L116 157L101 157ZM101 160L116 160C115 174 109 186 101 192ZM119 116C126 114 132 110 135 105C133 124 133 142 135 158C131 167 125 173 118 178Z'),
+  ('adutor', 'M102 201L108 196C107 218 110 242 114 264C107 250 102 228 102 201Z'),
+  ('quadriceps', 'M111 194C120 187 132 181 138 173C146 198 146 232 138 262C134 273 127 277 121 273C113 258 109 230 111 194Z'),
+  ('panturrilha', 'M117 294C112 312 114 338 120 358L127 358C136 336 139 312 134 292C129 300 122 301 117 294Z'),
+] %}
+{% set costas = [
+  ('trapezio', 'M101 50L108 57L128 69L113 80L105 112L101 120Z'),
+  ('ombro', ombro),
+  ('costas', 'M115 83C122 79 130 80 135 88C139 104 136 126 127 142C119 149 110 153 102 155L102 126L108 112ZM102 159L117 152L122 172L102 182Z'),
+  ('triceps', braco),
+  ('antebraco', antebraco),
+  ('gluteo', 'M101 187C112 178 128 175 137 180C145 195 143 211 133 217C120 222 106 220 101 212Z'),
+  ('posterior', 'M103 221C114 226 130 226 141 216C144 236 141 258 134 275L113 275C107 258 102 240 103 221Z'),
+  ('panturrilha', 'M113 283C107 303 111 328 119 346C124 350 129 348 131 342C139 320 141 300 135 283C128 290 120 290 113 283Z'),
+] %}
+<svg class="tt-corpo{{ ' so-frente' if so_frente }}" viewBox="{{ '6 0 188 392' if so_frente else '16 0 368 392' }}" {% if rotulo %}role="img" aria-label="{{ rotulo }}"{% else %}aria-hidden="true"{% endif %}{% if forma %} data-forma='{{ forma|tojson }}'{% endif %}>
+  {% for lado in ((frente,) if so_frente else (frente, costas)) %}
+  <g transform="translate({{ 200 * loop.index0 }} 0)">
+    {% for giro in ('', 'translate(200 0) scale(-1 1)') %}
+    <g{% if giro %} transform="{{ giro }}"{% endif %}>
+      {% for p, d in base %}<path class="base" data-p="{{ p }}" d="{{ d }}"/>{% endfor %}
+      {% for m, d in lado %}<path class="m {{ c.get(m, '') }}" data-p="{{ 'braco' if m in ('ombro', 'biceps', 'triceps', 'antebraco') else 'tronco' }}" d="{{ d }}"/>{% endfor %}
+    </g>
+    {% endfor %}
+  </g>
+  {% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro legenda_volume() -%}
+<div class="tt-corpo-leg"><span>Menos</span><i class="v0"></i><i class="v1"></i><i class="v2"></i><i class="v3"></i><i class="v4"></i><span>Mais séries</span></div>
+{%- endmacro %}
+
+{% macro barras(lista) -%}
+<div class="tt-barras tt-barras-m">
+  {% for x in lista %}<div><span>{{ x.nome }}</span><i style="--w: {{ (100 * x.n / lista[0].n)|round|int if lista[0].n else 0 }}%"></i><b>{{ x.txt }}</b></div>{% endfor %}
+</div>
+{%- endmacro %}

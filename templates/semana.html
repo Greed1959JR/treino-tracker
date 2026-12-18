@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_corpo.html" import corpo, legenda_volume, barras %}
 {% block title %}Resumo da semana · Treino Tracker{% endblock %}
 {% block topbar_title %}Sua semana{% endblock %}
 
@@ -41,12 +42,13 @@
     {% include "_compartilhar.html" %}
   </div>
 
-  {% if r.grupos %}
+  {% if musculos %}
     <h2 class="tt-section-h">Séries por músculo</h2>
-    <div class="tt-card p-3 tt-barras">
-      {% for nome, n in r.grupos %}
-        <div><span>{{ nome }}</span><i style="--w: {{ (100 * n / r.grupos[0][1])|round|int }}%"></i><b>{{ n }}</b></div>
-      {% endfor %}
+    <div class="tt-card p-3">
+      {{ corpo(cores, 'Séries por músculo na semana. A lista abaixo tem os números.') }}
+      {{ legenda_volume() }}
+      <div class="mt-3">{{ barras(musculos) }}</div>
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press mt-3" href="{{ url_for('relatorios.corpo') }}">Ver o que já posso treinar</a>
     </div>
   {% endif %}
 {% endif %}

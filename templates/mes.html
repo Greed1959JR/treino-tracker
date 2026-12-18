@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_corpo.html" import corpo, legenda_volume, barras %}
+{% block title %}Relatório do mês · Treino Tracker{% endblock %}
+{% block topbar_title %}Seu mês{% endblock %}
+
+{% macro numero(valor, nome, comp) %}
+  <div><b>{{ valor }}</b><span>{{ nome }}</span>{% if comp %}<em class="{{ 'sobe' if comp.subiu else 'desce' }}">{{ comp.txt }}</em>{% endif %}</div>
+{% endmacro %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">{{ titulo }}</h1>
+    <div class="tt-subtle">Relatório do mês{% if esta %} · em andamento{% endif %}</div>
+  </div>
+  <div class="tt-page-actions">
+    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('relatorios.mes', m=anterior) }}">{{ icon('arrow-left','tt-ic-sm') }} Anterior</a>
+    {% if proxima %}<a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('relatorios.mes', m=proxima) }}">Próximo {{ icon('chevron-right','tt-ic-sm') }}</a>{% endif %}
+  </div>
+</div>
+
+{% if not r.treinos %}
+  <div class="tt-card p-3 text-center">
+    <div class="tt-empty-icon" aria-hidden="true">{{ icon('dumbbell','tt-ic-xl') }}</div>
+    <b>Nenhum treino finalizado {{ 'ainda neste' if esta else 'nesse' }} mês.</b>
+    {% if esta %}<a class="tt-btn tt-btn-primary tt-btn-block mt-3" href="{{ url_for('ver_treinos') }}">Ver meus treinos</a>{% endif %}
+  </div>
+{% else %}
+  <div class="tt-fim-hero">
+    <div class="tt-pr-nums tt-fim-nums">
+      {{ numero(r.treinos, 'treino' if r.treinos == 1 else 'treinos', r.comp.treinos) }}
+      {{ numero(r.volume_txt, 'kg de volume', r.comp.volume) }}
+      {{ numero(r.series, 'séries', r.comp.series) }}
+      {{ numero(r.recordes|length, 'recorde' if r.recordes|length == 1 else 'recordes', None) }}
+    </div>
+    {% if r.comp.treinos %}<div class="tt-fim-sub mt-2">Comparado com {{ 'os mesmos dias do' if esta else 'o' }} mês anterior</div>{% endif %}
+    {% if r.recordes %}
+      <div class="tt-fim-prs">
+        {% for x in r.recordes[:5] %}
+          <div>{{ icon('medal','tt-ic-sm') }} <p class="m-0"><b>{{ x.nome }}</b>: {{ x.carga }} kg <span>(antes {{ x.antes }} kg)</span></p></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% include "_compartilhar.html" %}
+  </div>
+
+  {% if lista %}
+  <h2 class="tt-section-h">Músculos do mês</h2>
+  <div class="tt-card p-3">
+    {{ corpo(cores, 'Séries por músculo no mês. A lista abaixo tem os números.') }}
+    {{ legenda_volume() }}
+    <div class="mt-3">{{ barras(lista) }}</div>
+  </div>
+  {% endif %}
+
+  <h2 class="tt-section-h">Exercícios que você mais fez</h2>
+  <ul class="tt-card tt-rec-lista">
+    {% for nome, n in r.mais_feitos %}<li><b>{{ nome }}</b><span>{{ n }} série{{ '' if n == 1 else 's' }}</span></li>{% endfor %}
+  </ul>
+{% endif %}
+
+<h2 class="tt-section-h">Seu ano de {{ ano }}</h2>
+<div class="tt-card p-3">
+  <div class="tt-ano" role="img" aria-label="{{ r.ano_dias|length }} dias treinados em {{ ano }}">
+    {% for d in grade %}{% if d %}<i class="{{ 'on' if d.on }}{{ ' futuro' if d.futuro }}" title="{{ d.txt }}"></i>{% else %}<i class="vazio"></i>{% endif %}{% endfor %}
+  </div>
+  <div class="tt-ano-meses" aria-hidden="true"><span>Jan</span><span>Abr</span><span>Jul</span><span>Out</span><span>Dez</span></div>
+  <p class="m-0 mt-2"><b>{{ r.ano_dias|length }}</b> dia{{ '' if r.ano_dias|length == 1 else 's' }} de treino em {{ ano }}. Cada quadradinho é um dia.</p>
+</div>
+{% endblock %}
