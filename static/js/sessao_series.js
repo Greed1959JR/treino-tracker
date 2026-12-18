@@ -30,7 +30,7 @@
 
   async function post(url, body) {
     const r = await fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body || {}), credentials: "same-origin" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
     return r.json().catch(() => ({}));
   }
 
@@ -49,26 +49,43 @@
     return { sxe, body, key };
   }
 
+  // só tira da fila se a série não mudou enquanto o servidor respondia
+  function tirarDaFila(key, body) {
+    const q = readQ();
+    if (q[key] && JSON.stringify(q[key].body) === JSON.stringify(body)) { delete q[key]; writeQ(q); }
+  }
+  // o servidor respondeu que a série não vale (exercício removido, carga impossível): insistir não adianta.
+  // 400 fica de fora na fila antiga: pode ser só a tela velha, e a série ainda pode ser salva depois.
+  function recusada(err) { return err && (err.status === 404 || err.status === 400); }
+
   async function salvarSerie(card, row) {
     const { sxe, body, key } = enfileirar(card, row);
     espelharResumo(card);
     try {
       await post(`/sessao_exercicio/${sxe}/serie`, body);
-      const q2 = readQ(); delete q2[key]; writeQ(q2);
-    } catch (_) {
-      row.classList.add("is-pending");
+      tirarDaFila(key, body);
+      row.classList.remove("is-pending");
+    } catch (err) {
+      if (recusada(err)) {
+        tirarDaFila(key, body);
+        toast("Confira a carga e as repetições desta série", true);
+      } else row.classList.add("is-pending");
     }
   }
 
   async function flushFila() {
-    const q = readQ();
-    for (const [key, it] of Object.entries(q)) {
+    for (const [key, it] of Object.entries(readQ())) {
       try {
         await post(`/sessao_exercicio/${it.sxe}/serie`, it.body);
-        delete q[key]; writeQ(q);
+        tirarDaFila(key, it.body);
         const row = $(`[data-sxe="${it.sxe}"] .tt-set[data-n="${it.body.numero}"]`);
         if (row) row.classList.remove("is-pending");
-      } catch (_) { break; }
+      } catch (err) {
+        // uma série que não existe mais não pode travar as outras que estão esperando
+        if (err.status === 404) { tirarDaFila(key, it.body); continue; }
+        if (err.status === 400) continue;
+        break;
+      }
     }
   }
   window.addEventListener("online", flushFila);
@@ -116,6 +133,12 @@
         const inp = $(`[data-set="${f}"]`, row);
         if (!inp.value.trim() && prev) inp.value = $(`[data-set="${f}"]`, prev).value;
       });
+      // erro de digitação (ex.: 800 no lugar de 80 passa, 99999 não): não marca nem vira recorde
+      const c = num($('[data-set="carga"]', row).value), p = num($('[data-set="reps"]', row).value);
+      if ((c !== null && (c < 0 || c > 2000)) || (p !== null && (p < 0 || p > 1000))) {
+        toast("Confira a carga e as repetições desta série", true);
+        return;
+      }
     }
     row.classList.toggle("is-done", feito);
     $(".tt-set-check", row).setAttribute("aria-pressed", feito ? "true" : "false");

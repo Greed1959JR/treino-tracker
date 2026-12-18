@@ -62,7 +62,7 @@
 
           <form method="POST"
                 action="{{ url_for('excluir_treino', id=t.id) }}"
-                onsubmit="return confirm('Excluir este treino?')"
+                onsubmit="return confirm('Excluir este treino da sua lista? Os treinos que você já fez continuam no histórico.')"
                 class="m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
             <button type="submit" class="tt-menu-item danger">{{ icon('trash','tt-ic-sm') }} Excluir</button>

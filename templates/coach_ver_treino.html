@@ -9,7 +9,7 @@
     <h2 class="mb-0 text-purple fw-semibold">Treino: {{ treino.nome }}</h2>
     <div class="text-muted">Aluno: <b>{{ aluno.nome }}</b></div>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary" href="{{ url_for('coach_aluno', student_id=aluno.id) }}">← Voltar</a>
     <a class="btn btn-purple" href="{{ url_for('coach_adicionar_exercicios_treino', student_id=aluno.id, treino_id=treino.id) }}">+ Adicionar exercícios</a>
 

@@ -2,6 +2,7 @@
 
 Faz parte do app.py (que importa este arquivo no final); ficou separado para ser mais fácil de achar.
 """
+import re
 from datetime import datetime, timezone
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from supabase_client import get_supabase_client
@@ -11,8 +12,11 @@ from app import (
     _coach_has_permission,
     _current_profile,
     _get_grupos_cached,
+    _ids_validos,
     _sem_mesclados,
+    _texto,
     _todos_exercicios_cached,
+    _validate_exec_fields,
     app,
     coach_mode_required,
     login_required,
@@ -309,7 +313,7 @@ def coach_invite_student():
         res = (
             admin_sb.table("perfis")
             .select("id,nome")
-            .eq("nome", student_name)
+            .ilike("nome", re.sub(r"([%_\\])", r"\\\1", student_name))  # "maria" acha "Maria"
             .limit(1)
             .execute()
         )
@@ -438,7 +442,7 @@ def coach_criar_treino(student_id):
     )
 
     if request.method == "POST":
-        nome = (request.form.get("nome") or "").strip()
+        nome = _texto(request.form.get("nome"), 80)
         if not nome:
             flash("Nome do treino é obrigatório.", "warning")
             return render_template("coach_criar_treino.html", aluno=aluno), 400
@@ -470,8 +474,9 @@ def coach_criar_treino(student_id):
         try:
             treino = supabase.table("treinos").insert(payload).execute().data
             treino_id = (treino or [{}])[0].get("id")
-        except Exception as e:
-            flash(f"Erro ao criar treino: {e}", "danger")
+        except Exception:
+            app.logger.exception("coach: criar treino")
+            flash("Não consegui criar o treino agora. Tente de novo.", "danger")
             return render_template("coach_criar_treino.html", aluno=aluno), 400
 
         flash("Treino criado! Agora adicione exercícios.", "success")
@@ -544,7 +549,13 @@ def coach_adicionar_exercicios_treino_post(student_id, treino_id):
         abort(404)
 
     exercicios_ids = request.form.getlist("exercicios") or []
-    exercicios_ids = [e for e in exercicios_ids if (e or "").strip()]
+    ja_tem = {r["exercicio_id"] for r in (supabase.table("treinos_exercicios").select("exercicio_id")
+                                          .eq("treino_id", treino_id).execute().data or [])}
+    marcados = _ids_validos(exercicios_ids)
+    exercicios_ids = [e for e in marcados if e not in ja_tem]
+    if marcados and not exercicios_ids:
+        flash("Esses exercícios já estavam no treino.", "info")
+        return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
     if not exercicios_ids:
         flash("Selecione pelo menos um exercício.", "warning")
         return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
@@ -578,8 +589,9 @@ def coach_adicionar_exercicios_treino_post(student_id, treino_id):
     try:
         supabase.table("treinos_exercicios").insert(rows).execute()
         flash(f"{len(rows)} exercício(s) adicionados!", "success")
-    except Exception as e:
-        flash(f"Erro ao adicionar exercícios: {e}", "danger")
+    except Exception:
+        app.logger.exception("coach: adicionar exercícios")
+        flash("Não consegui adicionar os exercícios agora. Tente de novo.", "danger")
 
     return redirect(url_for("coach_adicionar_exercicios_treino", student_id=student_id, treino_id=treino_id))
 
@@ -992,7 +1004,7 @@ def coach_ver_sessao(student_id, sessao_id):
 
     itens = (
         supabase.table("treino_sessao_exercicios")
-        .select("id, exercicio_id, carga, repeticoes, comentario, ordem, concluido, exercicios!fk_exercicio(nome,grupo)")
+        .select("id, exercicio_id, carga, repeticoes, comentario, ordem, concluido, exercicios(nome,grupo)")
         .eq("sessao_id", sessao_id)
         .order("ordem")
         .execute()
@@ -1100,35 +1112,24 @@ def coach_atualizar_treino_exercicio(te_id):
     if not t or t.get("usuario_id") != student_id:
         abort(403)
 
-    def _to_int(v):
-        try:
-            return int(v)
-        except Exception:
-            return None
-
-    carga = (request.form.get("carga") or "").strip()
-    repeticoes = _to_int((request.form.get("repeticoes") or "").strip())
-    series = _to_int((request.form.get("series") or "").strip())
-    comentario = (request.form.get("comentario") or "").strip()
-
-    # normaliza carga: se vazio, salva null
-    carga_val = None
-    if carga != "":
-        # mantém string (pode ser "40" ou "40kg" dependendo de como você usa)
-        carga_val = carga
-
+    ok, carga, series, repeticoes, msg = _validate_exec_fields(
+        request.form.get("carga"), request.form.get("series"), request.form.get("repeticoes"))
+    if not ok:
+        flash(msg, "warning")
+        return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
     update = {
-        "carga": carga_val,
+        "carga": carga,
         "repeticoes": repeticoes,
         "series": series,
-        "comentario": comentario if comentario != "" else None,
+        "comentario": _texto(request.form.get("comentario"), 500) or None,
     }
 
     try:
         supabase.table("treinos_exercicios").update(update).eq("id", te_id).execute()
         flash("Exercício atualizado!", "success")
-    except Exception as e:
-        flash(f"Erro ao atualizar: {e}", "danger")
+    except Exception:
+        app.logger.exception("coach: atualizar")
+        flash("Não consegui atualizar agora. Tente de novo.", "danger")
 
     return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
 
@@ -1170,10 +1171,14 @@ def coach_remover_treino_exercicio(te_id):
         abort(403)
 
     try:
-        supabase.table("treinos_exercicios").delete().eq("id", te_id).execute()
+        # service_role: a regra do banco só deixa o aluno apagar (dizia "removido" sem remover).
+        # O vínculo, o treino e o aluno já foram conferidos acima.
+        get_supabase_client(use_service_role=True).table("treinos_exercicios").delete() \
+            .eq("id", te_id).eq("treino_id", treino_id).execute()
         flash("Exercício removido.", "success")
-    except Exception as e:
-        flash(f"Erro ao remover: {e}", "danger")
+    except Exception:
+        app.logger.exception("coach: remover exercicio")
+        flash("Não consegui remover agora. Tente de novo.", "danger")
 
     return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
 
@@ -1235,8 +1240,9 @@ def coach_mover_exercicio_treino(treino_id):
     try:
         supabase.table("treinos_exercicios").update({"ordem": ordem_b}).eq("id", a["id"]).execute()
         supabase.table("treinos_exercicios").update({"ordem": ordem_a}).eq("id", b["id"]).execute()
-    except Exception as e:
-        flash(f"Erro ao reordenar: {e}", "danger")
+    except Exception:
+        app.logger.exception("coach: reordenar")
+        flash("Não consegui mudar a ordem agora. Tente de novo.", "danger")
 
     return redirect(url_for("coach_ver_treino", student_id=student_id, treino_id=treino_id))
 
@@ -1272,11 +1278,14 @@ def accept_invite(invite_id):
     # cria vínculo (permissions padrão)
     default_perms = {"manage_workouts": True, "view_history": False, "coach_notes": True}
     try:
-        supabase.table("personal_student_links").insert({
+        # upsert: quem já foi aluno e saiu tem um vínculo antigo, que volta a valer.
+        # service_role: o aluno não pode mexer em vínculo existente; aqui o convite dele já foi conferido.
+        get_supabase_client(use_service_role=True).table("personal_student_links").upsert({
             "personal_id": personal_id,
             "student_id": student_id,
             "permissions": default_perms,
-        }).execute()
+            "revoked_at": None,
+        }, on_conflict="personal_id,student_id").execute()
         supabase.table("personal_invites").update({
             "status": "accepted",
             "responded_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()

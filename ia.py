@@ -3,6 +3,7 @@
 Faz parte do app.py (que importa este arquivo no final); ficou separado para ser mais fácil de achar.
 """
 from ai_coach import ai_extract_count_from_text, ai_generate_workouts
+from supabase_client import get_supabase_client
 from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
 from app import (
@@ -82,7 +83,8 @@ def _ensure_alias(exercise_id: str, alias_text: str, created_by: str = "ai") -> 
     if not an:
         return
     try:
-        supabase.table("exercise_aliases").insert({
+        # service_role: a tabela é só de leitura para quem usa o app
+        get_supabase_client(use_service_role=True).table("exercise_aliases").insert({
             "exercise_id": exercise_id,
             "alias": alias_text,
             "alias_normalizado": an,
@@ -319,11 +321,16 @@ def _save_ia_preview_to_db(preview):
             saved_count += 1
 
         _invalidate_treinos_cache(session.get("usuario_id"))
-        session.pop("ia_workouts_preview", None)
+        _PREVIAS.pop(session.get("usuario_id"), None)
         return {"ok": True, "saved": saved_count, "redirect": url_for("ver_treinos")}
     except Exception as e:
         app.logger.exception("Erro ao salvar prévia da IA")
         return {"ok": False, "error": str(e), "saved": 0}
+
+
+# Última prévia de cada pessoa (no servidor: dentro do cookie ela passava do tamanho
+# que o navegador aceita, e aí o login renovado na mesma resposta se perdia).
+_PREVIAS: dict = {}
 
 
 @app.route("/ia_treinos", methods=["GET", "POST"])
@@ -398,14 +405,20 @@ def ia_treinos():
                 continue
             allowed.append({"id": e["id"], "nome": e["nome"], "grupo": e.get("grupo")})
 
-        result = ai_generate_workouts(
-            pedido=pedido,
-            perfil=perfil,
-            allowed_exercises=allowed,
-            quantidade=qtd,
-        )
+        try:
+            result = ai_generate_workouts(
+                pedido=pedido[:2000],
+                perfil=perfil,
+                allowed_exercises=allowed,
+                quantidade=qtd,
+            )
+        except Exception:
+            app.logger.exception("ia: gerar treinos")
+            result = {"type": "non_workout", "message": "A IA não respondeu agora. Tente de novo em alguns minutos."}
 
-        session["ia_workouts_preview"] = result
+        if len(_PREVIAS) > 200:
+            _PREVIAS.clear()
+        _PREVIAS[session["usuario_id"]] = result
 
         is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json"
         if is_ajax:
@@ -426,14 +439,14 @@ def ia_treinos():
         return render_template("ia_treinos.html", preview=result)
 
     # GET
-    session.pop("ia_workouts_preview", None)
+    _PREVIAS.pop(session["usuario_id"], None)
     return render_template("ia_treinos.html", preview=None)
 
 
 @app.route("/ia_treinos/salvar", methods=["POST"])
 @login_required
 def ia_treinos_salvar():
-    preview = session.get("ia_workouts_preview") or {}
+    preview = _PREVIAS.get(session["usuario_id"]) or {}
     save_res = _save_ia_preview_to_db(preview)
     if save_res.get("ok"):
         flash(f"{save_res.get('saved', 0)} treino(s) criado(s) com a ajuda da IA!", "success")

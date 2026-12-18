@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 
 import estatisticas
+import lotes
 
 bp = Blueprint("avisos", __name__)
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -53,30 +54,16 @@ def _plural(n, um, varios):
 
 
 # ---------------- dados ----------------
-def _tudo(consulta):
-    """Busca todas as páginas (o Supabase devolve no máximo 1000 linhas por vez)."""
-    linhas, ini = [], 0
-    while True:
-        r = consulta().range(ini, ini + 999).execute().data or []
-        linhas += r
-        if len(r) < 1000:
-            return linhas
-        ini += 1000
-
-
 def _sessoes(uid):
     """{id da sessão: dia em que terminou} (horário de Brasília)."""
     sb = _servico()
-    rows = _tudo(lambda: sb.table("treino_sessoes").select("id,finalizado_em").eq("usuario_id", uid).order("id"))
+    rows = lotes.todas(lambda: sb.table("treino_sessoes").select("id,finalizado_em").eq("usuario_id", uid).order("id"))
     return {r["id"]: estatisticas.data_local(r["finalizado_em"], TZ) for r in rows if r.get("finalizado_em")}
 
 
 def _por_lotes(tabela, campos, coluna, ids, ordem):
-    sb, achou, ids = _servico(), [], list(ids)
-    for i in range(0, len(ids), 100):
-        lote = ids[i:i + 100]
-        achou += _tudo(lambda: sb.table(tabela).select(campos).in_(coluna, lote).order(ordem))
-    return achou
+    sb = _servico()
+    return lotes.por_lotes(lambda p: sb.table(tabela).select(campos).in_(coluna, p).order(ordem), ids)
 
 
 def execucoes_de(sessoes):

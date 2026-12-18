@@ -22,7 +22,7 @@
   </div>
 {% endif %}
 
-<form method="POST" action="{{ url_for('criar_treino_grupos') }}">
+<form method="POST" action="{{ url_for('criar_treino_grupos', grupos=grupos|join(',')) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
 
   <div class="tt-card p-3 mb-3">

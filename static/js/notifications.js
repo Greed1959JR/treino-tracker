@@ -72,6 +72,7 @@
       },
       body: JSON.stringify(data || {})
     });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
     return res;
   }
 
@@ -134,9 +135,14 @@
           const action = btn.getAttribute('data-notif-action');
           const payload = JSON.parse(btn.getAttribute('data-notif-payload') || '{}');
           try{
+            btn.disabled = true;
             await post(action, payload);
             await dismiss(id, el);
-          }catch(e){}
+          }catch(e){
+            // antes o botão não fazia nada e a pessoa não sabia que tinha falhado
+            btn.disabled = false;
+            btn.textContent = 'Não deu. Tentar de novo';
+          }
         });
       });
 

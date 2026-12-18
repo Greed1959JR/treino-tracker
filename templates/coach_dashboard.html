@@ -28,7 +28,7 @@
       <form method="POST" action="{{ url_for('coach_invite_student') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
         <div class="mb-3">
-          <label class="form-label">Nome do aluno (exato)</label>
+          <label class="form-label">Nome do aluno</label>
           <input class="form-control" name="student_name" placeholder="Ex: maria" required>
           <div class="form-text">O aluno precisa ter se cadastrado com esse nome.</div>
         </div>
