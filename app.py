@@ -21,9 +21,12 @@ from supabase_client import get_supabase_client
 from variacoes import agrupar as agrupar_variacoes, familia_de as familia_variacao
 import sys
 import estatisticas
+import lotes
 import conteudo_treino
 import os
+import math
 import secrets
+import threading
 import re
 from functools import wraps
 from flask_compress import Compress
@@ -40,13 +43,16 @@ _RATE_BUCKETS = defaultdict(deque)
 def _client_ip() -> str:
     xff = request.headers.get('X-Forwarded-For', '')
     if xff:
-        return xff.split(',')[0].strip()
+        return xff.split(',')[0].strip()[:64]
     return request.remote_addr or 'unknown'
 
 
 def _rate_limit(bucket: str, limit: int, window_seconds: int):
     """Retorna (allowed: bool, retry_after: int)."""
     now = datetime.now(timezone.utc).timestamp()
+    if len(_RATE_BUCKETS) > 2000:  # não deixa a memória crescer para sempre
+        for k in [k for k, v in list(_RATE_BUCKETS.items()) if not v or v[-1] < now - 3600]:
+            _RATE_BUCKETS.pop(k, None)
     q = _RATE_BUCKETS[bucket]
     # drop old
     cutoff = now - window_seconds
@@ -64,10 +70,13 @@ from werkzeug.local import LocalProxy
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import cm
-from reportlab.lib.utils import ImageReader
+from reportlab.lib.utils import simpleSplit
 from io import BytesIO
 from PIL import Image
+import httpx
 import requests
+from postgrest.exceptions import APIError
+from werkzeug.exceptions import HTTPException
 import bcrypt
 import hashlib
 import base64
@@ -220,11 +229,17 @@ def _auth_refresh(refresh_token: str):
     return r
 
 
-def _ensure_fresh_session_tokens():
-    """Renova tokens se estiverem perto de expirar.
+# Várias telas renovando o login no mesmo instante usam a mesma resposta
+# (o código de renovação só vale uma vez: a segunda tentativa podia derrubar o login).
+_REFRESH_LOCK = threading.Lock()
+_REFRESH_FEITO: dict = {}   # refresh antigo -> (quando, tokens novos)
 
-    - Se faltar <= 2 minutos para expirar, tenta refresh.
-    - Se falhar, limpa a sessão (força login).
+
+def _ensure_fresh_session_tokens():
+    """Renova tokens se estiverem perto de expirar (faltando 2 minutos ou menos).
+
+    Só encerra a sessão se o Supabase recusar a renovação. Se ele estiver fora do ar,
+    mantém o login e tenta de novo na próxima tela.
     """
     access_token = session.get('access_token')
     refresh_token = session.get('refresh_token')
@@ -235,25 +250,34 @@ def _ensure_fresh_session_tokens():
     if not exp:
         return
 
-    now = int(datetime.now(timezone.utc).timestamp())
-    # renova se estiver para expirar nos próximos 120s
+    now = datetime.now(timezone.utc).timestamp()
     if exp - now > 120:
         return
 
-    r = _auth_refresh(refresh_token)
-    if r.status_code >= 400:
-        # sessão inválida/expirada -> força login
-        session.clear()
-        return
+    with _REFRESH_LOCK:
+        for k in [k for k, v in _REFRESH_FEITO.items() if v[0] < now - 120]:
+            _REFRESH_FEITO.pop(k, None)
+        feito = _REFRESH_FEITO.get(refresh_token)
+        if feito:
+            payload = feito[1]
+        else:
+            try:
+                r = _auth_refresh(refresh_token)
+            except requests.RequestException:
+                return
+            if r.status_code == 429 or r.status_code >= 500:
+                return
+            if r.status_code >= 400:
+                # sessão inválida/expirada -> força login
+                session.clear()
+                return
+            payload = r.json() or {}
+            if payload.get('access_token'):
+                _REFRESH_FEITO[refresh_token] = (now, payload)
 
-    payload = r.json() or {}
-    new_access = payload.get('access_token')
-    new_refresh = payload.get('refresh_token') or refresh_token
-    if new_access:
-        session['access_token'] = new_access
-        session['refresh_token'] = new_refresh
-
-
+    if payload.get('access_token'):
+        session['access_token'] = payload['access_token']
+        session['refresh_token'] = payload.get('refresh_token') or refresh_token
 
 
 def _auth_recover(email: str):
@@ -379,21 +403,11 @@ def assert_treino_owner(treino_id: str):
     if not usuario_id:
         return redirect(url_for("login"))
 
-    try:
-        row = (
-            supabase.table("treinos")
-            .select("id,usuario_id")
-            .eq("id", treino_id)
-            .single()
-            .execute()
-        ).data
-    except Exception:
-        row = None
-
+    row = supabase.table("treinos").select("id,usuario_id").eq("id", treino_id).limit(1).execute().data
     if not row:
         abort(404)
 
-    owner_id = row.get("usuario_id")
+    owner_id = row[0].get("usuario_id")
     if owner_id == usuario_id:
         return
 
@@ -413,21 +427,11 @@ def assert_te_owner(te_id: str):
     if not usuario_id:
         return redirect(url_for("login"))
 
-    try:
-        te = (
-            supabase.table("treinos_exercicios")
-            .select("treino_id")
-            .eq("id", te_id)
-            .single()
-            .execute()
-        ).data
-    except Exception:
-        te = None
-
+    te = supabase.table("treinos_exercicios").select("treino_id").eq("id", te_id).limit(1).execute().data
     if not te:
         abort(404)
 
-    treino_id = te.get("treino_id")
+    treino_id = te[0].get("treino_id")
     if not treino_id:
         abort(404)
 
@@ -436,53 +440,30 @@ def assert_te_owner(te_id: str):
 
 
 def assert_sessao_owner(sessao_id: str):
-    """
-    Garante que a sessão pertence ao usuário logado.
-    """
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
+    """Garante que a sessão pertence ao usuário logado (404 se não existe ou é de outra pessoa)."""
+    s = (supabase.table("treino_sessoes").select("id").eq("id", sessao_id)
+         .eq("usuario_id", session.get("usuario_id")).limit(1).execute().data)
+    if not s:
+        abort(404)
 
-    s = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute()
 
-    if not s or not s.data:
-        abort(403)
+# Cada série marcada no treino confere o dono do exercício. O dono nunca muda,
+# então a resposta fica guardada por alguns minutos (menos espera a cada toque).
+_DONO_SXE: dict = {}   # (usuario, exercício da sessão) -> quando conferiu
 
 
 def assert_sessao_exercicio_owner(sxe_id: str):
-    """
-    Garante que um item de treino_sessao_exercicios pertence a uma sessão do usuário.
-    """
-    usuario_id = session.get("usuario_id")
-    if not usuario_id:
-        return redirect(url_for("login"))
-
-    sxe = supabase.table("treino_sessao_exercicios") \
-        .select("sessao_id") \
-        .eq("id", sxe_id) \
-        .single() \
-        .execute()
-
-    if not sxe or not sxe.data:
+    """Garante que um item de treino_sessao_exercicios pertence a uma sessão do usuário."""
+    chave = (session.get("usuario_id"), str(sxe_id))
+    if _time.time() - _DONO_SXE.get(chave, 0) < 600:
+        return
+    sxe = supabase.table("treino_sessao_exercicios").select("sessao_id").eq("id", sxe_id).limit(1).execute().data
+    if not sxe:
         abort(404)
-
-    sessao_id = sxe.data["sessao_id"]
-
-    s = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute()
-
-    if not s or not s.data:
-        abort(403)
-
+    assert_sessao_owner(sxe[0]["sessao_id"])
+    if len(_DONO_SXE) > 5000:
+        _DONO_SXE.clear()
+    _DONO_SXE[chave] = _time.time()
 
 
 # Alerta de erros (Sentry): só liga se SENTRY_DSN estiver configurada (painel do Render).
@@ -613,9 +594,76 @@ def _csrf_validate_or_400():
 
 @app.before_request
 def _csrf_protect():
+    if len(request.path) > 500:  # nenhum endereço do app chega perto disso
+        abort(404)
     # Protege qualquer request que muda estado
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
         _csrf_validate_or_400()
+        # toda rota que recebe JSON espera um objeto {...}; lista ou texto solto é pedido inválido
+        if request.is_json and not isinstance(request.get_json(silent=True) or {}, dict):
+            abort(400)
+
+
+# =========================
+# Telas de erro: em português e com saída, no lugar da página branca em inglês
+# =========================
+_ERROS = {
+    400: ("Não deu para concluir", "Abra a tela de novo e repita a ação."),
+    403: ("Sem acesso", "Esta parte não está disponível para a sua conta."),
+    404: ("Não encontrado", "Isto não existe mais ou não é da sua conta."),
+    405: ("Não encontrado", "Esta tela não existe."),
+    413: ("Arquivo muito grande", "Envie um arquivo menor."),
+    500: ("Algo deu errado", "O erro foi registrado. Tente de novo em instantes."),
+    503: ("Sem resposta agora", "Seus dados estão guardados. Espere alguns segundos e tente de novo."),
+}
+
+
+def _resposta_erro(codigo):
+    titulo, texto = _ERROS.get(codigo, _ERROS[500])
+    g.tela_de_erro = True  # a tela de erro não busca perfil nem sininho (o banco pode estar fora)
+    aceita = request.accept_mimetypes
+    if (request.is_json or request.headers.get("X-Requested-With") or request.path.startswith("/api/")
+            or aceita["application/json"] > aceita["text/html"]):
+        return jsonify({"ok": False, "error": texto}), codigo
+    tentar = request.full_path.rstrip("?") if request.method == "GET" and codigo in (500, 503) else ""
+    if tentar.startswith("//"):  # endereço que sairia do app
+        tentar = ""
+    return render_template("erro.html", titulo=titulo, texto=texto, tentar=tentar), codigo
+
+
+@app.errorhandler(HTTPException)
+def _erro_http(e):
+    return _resposta_erro(e.code) if e.code in _ERROS else e
+
+
+@app.errorhandler(APIError)
+def _erro_do_banco(e):
+    cod = str(getattr(e, "code", "") or "")
+    if cod in ("PGRST116", "22P02"):           # nada encontrado / endereço com id inválido
+        return _resposta_erro(404)
+    if cod == "PGRST301" or "JWT expired" in str(e):   # login vencido
+        session.clear()
+        return redirect(url_for("login")) if request.method == "GET" else _resposta_erro(400)
+    if cod == "42501":
+        return _resposta_erro(403)
+    if cod[:2] in ("22", "23"):                # valor que o banco não aceita
+        app.logger.warning("banco recusou um valor em %s %s: %s", request.method, request.path, cod)
+        return _resposta_erro(400)
+    app.logger.error("erro do banco em %s %s", request.method, request.path, exc_info=e)
+    return _resposta_erro(503)
+
+
+@app.errorhandler(httpx.HTTPError)
+@app.errorhandler(requests.RequestException)
+def _erro_de_rede(e):
+    app.logger.error("sem resposta do banco em %s %s", request.method, request.path, exc_info=e)
+    return _resposta_erro(503)
+
+
+@app.errorhandler(Exception)
+def _erro_inesperado(e):
+    app.logger.error("erro em %s %s", request.method, request.path, exc_info=e)
+    return _resposta_erro(500)
 
 
 # =========================
@@ -706,7 +754,8 @@ def _cache_static_versionado(resp):
 
 @app.after_request
 def _invalidate_user_cache_on_write(resp):
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+    # marcar série não muda perfil nem sininho: não precisa refazer essas buscas a cada toque
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.path.startswith("/sessao_exercicio/"):
         _invalidate_user_cache(session.get("usuario_id"))
     return resp
 
@@ -714,7 +763,7 @@ def _invalidate_user_cache_on_write(resp):
 def _skip_user_context() -> bool:
     """Requests que não renderizam páginas não precisam de perfil/notificações."""
     p = request.path or ""
-    return p.startswith("/static/") or p in ("/sw.js", "/favicon.ico", "/manifest.webmanifest")
+    return bool(g.get("tela_de_erro")) or p.startswith("/static/") or p in ("/sw.js", "/favicon.ico", "/manifest.webmanifest")
 
 
 @app.before_request
@@ -785,6 +834,12 @@ def _inject_current_profile():
 # Filtros/Jinja: datas no padrão BR (DD/MM/AAAA HH:MM) e fuso de São Paulo
 # =========================
 _SP_TZ = ZoneInfo("America/Sao_Paulo")
+
+
+def _hoje() -> date:
+    """Hoje no Brasil (o servidor usa o horário de Londres: depois das 21h ele já está em amanhã)."""
+    return datetime.now(_SP_TZ).date()
+
 
 def _dt_br(value) -> str:
     """Converte string ISO (Supabase) / datetime para 'DD/MM/AAAA HH:MM' em America/Sao_Paulo."""
@@ -1018,7 +1073,7 @@ def _get_grupos_cached():
     if _GRUPOS_CACHE["data"] is not None and (now - _GRUPOS_CACHE.get("ts", 0.0)) <= GRUPOS_CACHE_TTL:
         return _GRUPOS_CACHE["data"]
 
-    rows = supabase.table("exercicios").select("grupo").execute().data or []
+    rows = lotes.todas(lambda: supabase.table("exercicios").select("id,grupo").order("id"))
 
     mapa = {}  # key: casefold -> valor bonito
     for r in rows:
@@ -1084,7 +1139,8 @@ def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, gr
 
     missing = [i for i in ids if i not in _EX_CACHE["by_id"]]
     if missing:
-        rows = (supabase.table("exercicios").select(cols).in_("id", missing).execute().data) or []
+        sb = g.sb
+        rows = lotes.por_lotes(lambda p: sb.table("exercicios").select(cols).in_("id", p).order("id"), missing)
         for r in rows:
             _EX_CACHE["by_id"][r["id"]] = _completar_gif(r)
 
@@ -1216,13 +1272,7 @@ def _get_last_exec_for_exercicio(usuario_id: str, exercicio_id: str):
 # Validação simples (para evitar 500 quando você ativar CHECK constraints no banco)
 # =========================
 def _parse_float_or_none(v: str):
-    v = (v or "").strip().replace(",", ".")
-    if v == "":
-        return None
-    try:
-        return float(v)
-    except ValueError:
-        return None
+    return _num(v)
 
 
 def _get_last_execs_for_exercicios(usuario_id: str, exercicio_ids: list[str], *, per_ex_buffer: int = 25) -> dict:
@@ -1330,13 +1380,8 @@ def _get_last_execs_for_exercicios(usuario_id: str, exercicio_ids: list[str], *,
 
 
 def _parse_int_or_none(v: str):
-    v = (v or "").strip()
-    if v == "":
-        return None
-    try:
-        return int(v)
-    except ValueError:
-        return None
+    n = _num(v)
+    return int(n) if n is not None else None
 
 
 def _validate_exec_fields(carga_raw: str | None, series_raw: str | None, repeticoes_raw: str | None):
@@ -1345,17 +1390,17 @@ def _validate_exec_fields(carga_raw: str | None, series_raw: str | None, repetic
     series = _parse_int_or_none(series_raw)
     reps = _parse_int_or_none(repeticoes_raw)
 
-    if carga is not None and carga < 0:
-        return False, None, None, None, "A carga não pode ser negativa."
-    if series is not None and series <= 0:
-        return False, None, None, None, "Séries precisa ser maior que 0."
-    if reps is not None and reps <= 0:
-        return False, None, None, None, "Repetições precisa ser maior que 0."
+    if carga is not None and not 0 <= carga <= CARGA_MAX:
+        return False, None, None, None, f"A carga precisa ficar entre 0 e {CARGA_MAX} kg."
+    if series is not None and not 1 <= series <= SERIES_MAX:
+        return False, None, None, None, f"Séries precisa ficar entre 1 e {SERIES_MAX}."
+    if reps is not None and not 1 <= reps <= REPS_MAX:
+        return False, None, None, None, f"Repetições precisa ficar entre 1 e {REPS_MAX}."
 
     return True, carga, series, reps, ""
 
 
-def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: str | None = None, limit: int = 2000):
+def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: str | None = None):
     """Busca historico (finalizado) do usuario para uma lista de exercicios.
 
     Observacao importante:
@@ -1376,32 +1421,27 @@ def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: st
 
     try:
         # 1) sessoes finalizadas do usuario
-        q_s = (
-            supabase.table('treino_sessoes')
-            .select('id,iniciado_em,finalizado_em')
-            .eq('usuario_id', usuario_id)
-            .not_.is_('finalizado_em', 'null')
-            .order('iniciado_em', desc=True)
-        )
-        if before_iso:
-            q_s = q_s.lt('iniciado_em', before_iso)
+        sb = g.sb
 
-        sessoes = (q_s.limit(min(max(limit, 1), 5000)).execute().data) or []
+        def q_s():
+            q = (sb.table('treino_sessoes').select('id,iniciado_em,finalizado_em')
+                 .eq('usuario_id', usuario_id).not_.is_('finalizado_em', 'null'))
+            if before_iso:
+                q = q.lt('iniciado_em', before_iso)
+            return q.order('iniciado_em', desc=True).order('id')
+
+        sessoes = lotes.todas(q_s)
         sessao_map = {s['id']: s for s in sessoes if s.get('id')}
         sessao_ids = list(sessao_map.keys())
         if not sessao_ids:
             return []
 
         # 2) exercicios executados nessas sessoes
-        rows = (
-            supabase.table('treino_sessao_exercicios')
-            .select('sessao_id,exercicio_id,carga,series,repeticoes')
-            .in_('sessao_id', sessao_ids)
-            .in_('exercicio_id', exercicio_ids)
-            .order('criado_em', desc=True)
-            .limit(limit)
-            .execute().data
-        ) or []
+        rows = lotes.por_lotes(
+            lambda p: (sb.table('treino_sessao_exercicios').select('id,sessao_id,exercicio_id,carga,series,repeticoes')
+                       .in_('sessao_id', p).in_('exercicio_id', exercicio_ids).order('id')), sessao_ids)
+        ordem = {sid: i for i, sid in enumerate(sessao_ids)}
+        rows.sort(key=lambda r: ordem.get(r.get('sessao_id'), 0))  # da mais nova para a mais antiga
 
         # injeta dados da sessao no mesmo formato esperado pelo resto do codigo
         for r in rows:
@@ -1416,13 +1456,60 @@ def _get_exercise_history_rows(usuario_id: str, exercicio_ids, *, before_iso: st
         return []
 
 
+CARGA_MAX, SERIES_MAX, REPS_MAX = 2000, 30, 1000
+_UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
 def _num(v):
+    """Número digitado ("37,5") ou None. Recusa "nan", "inf" e texto."""
     try:
-        if v is None or v == "":
+        if v is None or v == "" or isinstance(v, bool):
             return None
-        return float(str(v).replace(",", "."))  # aceita "37,5"
-    except Exception:
+        n = float(str(v).strip().replace(",", "."))
+        return n if math.isfinite(n) else None
+    except (TypeError, ValueError):
         return None
+
+
+def _texto(v, maximo):
+    """Texto digitado, sem espaços sobrando e com tamanho limitado ("" se vier outra coisa)."""
+    return " ".join(v.replace("\x00", "").split())[:maximo] if isinstance(v, str) else ""
+
+
+def _ids_validos(ids):
+    """Ids de exercícios marcados numa tela: sem repetidos, e só os globais ou da própria pessoa."""
+    ids = [str(i) for i in dict.fromkeys(ids or []) if _UUID.fullmatch(str(i))]
+    sb, uid = g.sb, session.get("usuario_id")
+    ok = {r["id"] for r in lotes.por_lotes(
+        lambda p: sb.table("exercicios").select("id,is_global,owner_id").in_("id", p).order("id"), ids)
+        if r.get("is_global") or r.get("owner_id") == uid}
+    return [i for i in ids if i in ok]
+
+
+def _exercicios_para_escolher():
+    """Lista de escolha, em ordem alfabética: os globais e os que a própria pessoa criou."""
+    uid = session.get("usuario_id")
+    rows = lotes.todas(lambda: supabase.table("exercicios").select("*").order("nome").order("id"))
+    return [r for r in _sem_mesclados(rows) if r.get("is_global") or r.get("owner_id") == uid]
+
+
+def _criar_treino_com(nome, linhas):
+    """Cria o treino no fim da lista, já com os exercícios (na ordem em que vieram)."""
+    uid = session["usuario_id"]
+    ult = (supabase.table("treinos").select("ordem").eq("usuario_id", uid).not_.is_("ordem", "null")
+           .order("ordem", desc=True).limit(1).execute().data) or []
+    novo = supabase.table("treinos").insert(
+        {"nome": nome, "usuario_id": uid, "ordem": int(ult[0]["ordem"]) + 1 if ult else 1}).execute().data[0]
+    try:
+        supabase.table("treinos_exercicios").insert(
+            [{"treino_id": novo["id"], "ordem": i, **x} for i, x in enumerate(linhas, start=1)]).execute()
+    except Exception:
+        supabase.table("treinos").delete().eq("id", novo["id"]).execute()  # não deixa treino vazio para trás
+        raise
+    finally:
+        _invalidate_treinos_cache(uid)
+    return novo["id"]
+
 
 @app.route("/")
 def home():
@@ -1668,9 +1755,10 @@ def resetar_senha():
             admin_sb.table("password_resets")
             .select("user_id, expires_at")
             .eq("token", _hash_reset_token(token))
-            .single()
+            .limit(1)
             .execute()
         ).data
+        row = row[0] if row else None
 
         if not row:
             flash("Token inválido ou já utilizado.", "danger")
@@ -1893,79 +1981,29 @@ def atualizar_treino_exercicio(te_id):
             "repeticoes": repeticoes,
             "comentario": comentario
         }).eq("id", te_id).execute()
-    except Exception as e:
-        return jsonify({"ok": False, "error": f"Erro ao salvar: {e}"}), 400
+    except Exception:
+        app.logger.exception("salvar exercicio")
+        return jsonify({"ok": False, "error": "Não consegui salvar agora. Tente de novo."}), 400
 
     if hasattr(resp, "error") and resp.error:
         return jsonify({"ok": False, "error": str(resp.error)}), 400
 
     return jsonify({"ok": True})
 
-@app.post("/sessao_serie/<serie_id>/concluir")
+@app.post("/sessao_serie/<uuid:serie_id>/concluir")
+@login_required
 def concluir_sessao_serie(serie_id):
-    """Marca/desmarca uma série como concluída.
-    Espera JSON: {"concluida": true/false} (se não vier, faz toggle).
-    Retorna JSON: {ok:true, concluida:true/false}
-    """
-    try:
-        # Segurança: confere se essa série pertence ao usuário logado
-        usuario_id = session["usuario_id"]
-
-        serie_row = (
-            supabase.table("treino_sessao_series")
-            .select("treino_sessao_exercicio_id")
-            .eq("id", serie_id)
-            .single()
-            .execute()
-            .data
-        )
-        if not serie_row or not serie_row.get("treino_sessao_exercicio_id"):
-            return jsonify({"ok": False, "error": "Série não encontrada."}), 404
-
-        sxe_id = serie_row["treino_sessao_exercicio_id"]
-
-        sxe_row = (
-            supabase.table("treino_sessao_exercicios")
-            .select("sessao_id")
-            .eq("id", sxe_id)
-            .single()
-            .execute()
-            .data
-        )
-        if not sxe_row or not sxe_row.get("sessao_id"):
-            return jsonify({"ok": False, "error": "Exercício da sessão não encontrado."}), 404
-
-        sessao_id = sxe_row["sessao_id"]
-
-        sessao_row = (
-            supabase.table("treino_sessoes")
-            .select("usuario_id")
-            .eq("id", sessao_id)
-            .single()
-            .execute()
-            .data
-        )
-        if not sessao_row or sessao_row.get("usuario_id") != usuario_id:
-            return jsonify({"ok": False, "error": "Acesso negado."}), 403
-
-        payload = request.get_json(silent=True) or {}
-        desejado = payload.get("concluida", None)
-
-        cur = supabase.table("treino_sessao_series")             .select("concluida")             .eq("id", serie_id)             .limit(1)             .execute()
-
-        atual = False
-        if getattr(cur, "data", None) and len(cur.data) > 0:
-            atual = bool(cur.data[0].get("concluida", False))
-
-        novo = (not atual) if desejado is None else bool(desejado)
-
-        supabase.table("treino_sessao_series")             .update({"concluida": novo})             .eq("id", serie_id)             .execute()
-
-        return jsonify({"ok": True, "concluida": novo}), 200
-
-    except Exception as e:
-        return jsonify({"ok": False, "error": "Falha ao concluir série"}), 500
-
+    """Marca/desmarca uma série. JSON: {"concluida": true/false} (se não vier, alterna)."""
+    serie_id = str(serie_id)
+    r = (supabase.table("treino_sessao_series").select("treino_sessao_exercicio_id,concluida")
+         .eq("id", serie_id).limit(1).execute().data)
+    if not r:
+        return jsonify({"ok": False, "error": "Série não encontrada."}), 404
+    assert_sessao_exercicio_owner(r[0]["treino_sessao_exercicio_id"])
+    desejado = (request.get_json(silent=True) or {}).get("concluida")
+    novo = (not r[0].get("concluida")) if desejado is None else bool(desejado)
+    supabase.table("treino_sessao_series").update({"concluida": novo}).eq("id", serie_id).execute()
+    return jsonify({"ok": True, "concluida": novo})
 
 
 @app.route("/treino_exercicio/<id>/remover", methods=["POST"])
@@ -2009,8 +2047,9 @@ def exportar_treino_pdf(treino_id):
     itens = (
         supabase
         .table("treinos_exercicios")
-        .select("carga,repeticoes,comentario, exercicios!fk_exercicio(nome,grupo,gif)")
+        .select("carga,series,repeticoes,comentario,ordem, exercicios!fk_exercicio(nome,grupo,gif)")
         .eq("treino_id", treino_id)
+        .order("ordem")
         .execute()
         .data
     )
@@ -2027,34 +2066,35 @@ def exportar_treino_pdf(treino_id):
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
-
     width, height = A4
-    y = height - 40
+    y = height - 50
 
-    pdf.setFont("Helvetica-Bold", 16)
-    pdf.drawString(40, y, treino["nome"])
-    y -= 30
+    def escrever(texto, x, fonte="Helvetica", tamanho=11, depois=15):
+        """Escreve quebrando a linha na margem e passando para a próxima página quando precisa."""
+        nonlocal y
+        for linha in simpleSplit(str(texto), fonte, tamanho, width - x - 40) or [""]:
+            if y < 50:
+                pdf.showPage()
+                y = height - 50
+            pdf.setFont(fonte, tamanho)
+            pdf.drawString(x, y, linha)
+            y -= depois
 
-    pdf.setFont("Helvetica", 11)
-
-    for item in itens:
+    escrever(treino["nome"], 40, "Helvetica-Bold", 16, 20)
+    y -= 10
+    for n, item in enumerate(itens, start=1):
         ex = item["exercicios"]
-
-        nome = ex.get("nome", "Exercício")
-        grupo = ex.get("grupo", "")
-        carga = item.get("carga") or "-"
-        reps = item.get("repeticoes") or "-"
-        comentario = item.get("comentario") or ""
-
-        pdf.drawString(40, y, f"{nome} ({grupo})")
-        y -= 14
-        pdf.drawString(60, y, f"Carga: {carga} | Reps: {reps} | {comentario}")
-        y -= 22
-
-        if y < 60:
+        if y < 80:
             pdf.showPage()
-            pdf.setFont("Helvetica", 11)
-            y = height - 40
+            y = height - 50
+        grupo = f" ({ex['grupo']})" if ex.get("grupo") else ""
+        escrever(f"{n}. {ex.get('nome') or 'Exercício'}{grupo}", 40, "Helvetica-Bold", 11, 14)
+        carga = _num(item.get("carga"))
+        escrever(f"{item.get('series') or '-'} séries x {item.get('repeticoes') or '-'} reps  |  "
+                 + (f"{_fmt_kg(carga)} kg" if carga is not None else "carga livre"), 56, depois=14)
+        if item.get("comentario"):
+            escrever(item["comentario"], 56, "Helvetica-Oblique", 10, 13)
+        y -= 8
 
     pdf.save()
     buffer.seek(0)
@@ -2062,7 +2102,7 @@ def exportar_treino_pdf(treino_id):
     return send_file(
         buffer,
         as_attachment=True,
-        download_name=f"{treino['nome']}.pdf",
+        download_name=(re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", treino["nome"]).strip()[:80] or "treino") + ".pdf",
         mimetype="application/pdf"
     )
 
@@ -2074,7 +2114,7 @@ def reordenar_exercicios_treino(treino_id):
     data = request.get_json(silent=True) or {}
     ids = data.get("ids", [])
 
-    if not isinstance(ids, list) or len(ids) == 0:
+    if not isinstance(ids, list) or not 0 < len(ids) <= 200 or not all(_UUID.fullmatch(str(i)) for i in ids):
         return jsonify({"ok": False, "error": "Lista de ids inválida"}), 400
 
     # Atualiza ordem 1..N
@@ -2131,23 +2171,21 @@ def _sync_sessao_exercicios_ordem(sessao_id: str, treino_id: str):
     except Exception:
         return
 
-def _ensure_sessao_series(sessao_id: str):
+def _ensure_sessao_series(sessao_id: str, itens=None):
     """Garante que existam linhas em treino_sessao_series para cada exercício da sessão.
     Só cria para exercício que ainda não tem nenhuma: quem toca em "Iniciar" de novo no meio do
     treino não pode perder as séries já marcadas.
     """
-    itens = (
-        supabase.table("treino_sessao_exercicios")
-        .select("id, series, carga, repeticoes")
-        .eq("sessao_id", sessao_id)
-        .execute()
-        .data
-    ) or []
+    novos = itens is not None   # acabou de criar: nenhum exercício tem série ainda
+    if not novos:
+        itens = (supabase.table("treino_sessao_exercicios").select("id, series, carga, repeticoes")
+                 .eq("sessao_id", sessao_id).execute().data) or []
 
     ids = [it["id"] for it in itens if it.get("id")]
     if not ids:
         return
-    ja_tem = {s["treino_sessao_exercicio_id"] for s in
+    ja_tem = set() if novos else {
+        s["treino_sessao_exercicio_id"] for s in
               (supabase.table("treino_sessao_series").select("treino_sessao_exercicio_id")
                .in_("treino_sessao_exercicio_id", ids).execute().data or [])}
 
@@ -2180,9 +2218,20 @@ def _ensure_sessao_series(sessao_id: str):
             inserts,
             on_conflict="treino_sessao_exercicio_id,numero_serie",
         ).execute()
+
+
+# Dois toques em "Iniciar" ao mesmo tempo criavam dois treinos abertos: um pedido por pessoa de cada vez.
+_TRAVAS_INICIAR = [threading.Lock() for _ in range(64)]
+
+
 @app.route("/treino/<treino_id>/iniciar", methods=["POST"])
 @login_required
 def iniciar_treino(treino_id):
+    with _TRAVAS_INICIAR[hash(session["usuario_id"]) % len(_TRAVAS_INICIAR)]:
+        return _iniciar_treino(treino_id)
+
+
+def _iniciar_treino(treino_id):
     usuario_id = session["usuario_id"]
     assert_treino_owner(treino_id)
 
@@ -2217,7 +2266,7 @@ def iniciar_treino(treino_id):
     # 3) Busca exercícios do treino (ordenado!)
     associados = (
         supabase.table("treinos_exercicios")
-        .select("id, exercicio_id, series, repeticoes, comentario, ordem")
+        .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem")
         .eq("treino_id", treino_id)
         .order("ordem")
         .execute()
@@ -2237,8 +2286,10 @@ def iniciar_treino(treino_id):
         ex_id = a["exercicio_id"]
         ultimo = last_map.get(ex_id)
 
-        # última carga do histórico (apenas finalizadas)
-        ultima_carga = (ultimo.get("carga") if ultimo else None)
+        # carga: a da última vez ou a que está escrita no treino, a maior das duas
+        # (1º treino usa a do treino; "Aplicar sugestão" e aumentos feitos em Editar também valem)
+        cargas = [c for c in (_num((ultimo or {}).get("carga")), _num(a.get("carga"))) if c is not None]
+        ultima_carga = max(cargas) if cargas else None
 
         # prefere series/reps do último registro; senão usa o treino base
         series_pref = (ultimo.get("series") if (ultimo and ultimo.get("series") is not None) else a.get("series"))
@@ -2262,14 +2313,12 @@ def iniciar_treino(treino_id):
 
     if inserts:
         # UPSERT: depende do UNIQUE(sessao_id, exercicio_id)
-        supabase.table("treino_sessao_exercicios").upsert(
+        itens = supabase.table("treino_sessao_exercicios").upsert(
             inserts,
             on_conflict="sessao_id,exercicio_id",
-        ).execute()
-
-    # Gera (ou garante) as séries por exercício na sessão (idempotente)
-    _ensure_sessao_series(sessao_id)
-
+        ).execute().data or None
+        # Gera as séries de cada exercício
+        _ensure_sessao_series(sessao_id, itens)
 
     return redirect(url_for("treino_em_andamento", sessao_id=sessao_id))
 
@@ -2312,7 +2361,7 @@ def _resumo_sessao(usuario_id, sessao, itens_sessao, nomes_por_id):
             recordes.append({"nome": nome, "carga": _fmt_kg(top), "antes": _fmt_kg(antes)})
     treino = ""
     try:
-        r = (supabase.table("treinos").select("nome").eq("id", sessao.get("treino_id")).limit(1).execute().data) or []
+        r = not sessao.get("treino_id") and [] or (supabase.table("treinos").select("nome").eq("id", sessao["treino_id"]).limit(1).execute().data) or []
         treino = (r[0].get("nome") or "") if r else ""
     except Exception:
         pass
@@ -2332,13 +2381,11 @@ def sessao_finalizada_v2(sessao_id):
         .table("treino_sessoes")
         .select("id, usuario_id, treino_id, iniciado_em, finalizado_em")
         .eq("id", sessao_id)
+        .eq("usuario_id", usuario_id)
         .single()
         .execute()
         .data
     )
-
-    if not sessao or sessao.get("usuario_id") != usuario_id:
-        abort(403)
 
     treino_id = sessao["treino_id"]
 
@@ -2353,7 +2400,7 @@ def sessao_finalizada_v2(sessao_id):
     )
 
     # 2) Treino base (SEM embed, por segurança)
-    itens_treino = (
+    itens_treino = [] if not treino_id else (
         supabase
         .table("treinos_exercicios")
         .select("exercicio_id, carga, series, repeticoes")
@@ -2458,13 +2505,11 @@ def aplicar_sessao_ao_treino_v2(sessao_id):
         .table("treino_sessoes")
         .select("id, usuario_id, treino_id")
         .eq("id", sessao_id)
+        .eq("usuario_id", usuario_id)
         .single()
         .execute()
         .data
     )
-
-    if not sessao or sessao.get("usuario_id") != usuario_id:
-        abort(403)
 
     treino_id = sessao["treino_id"]
 
@@ -2478,11 +2523,11 @@ def aplicar_sessao_ao_treino_v2(sessao_id):
     )
 
     for item in itens_sessao:
-        supabase.table("treinos_exercicios").update({
-            "carga": item.get("carga"),
-            "series": item.get("series"),
-            "repeticoes": item.get("repeticoes"),
-        }).eq("treino_id", treino_id).eq("exercicio_id", item["exercicio_id"]).execute()
+        # campo que ficou vazio no treino de hoje não apaga o que já estava no treino
+        novos = {k: item[k] for k in ("carga", "series", "repeticoes") if item.get(k) is not None}
+        if not novos or not treino_id:
+            continue
+        supabase.table("treinos_exercicios").update(novos).eq("treino_id", treino_id).eq("exercicio_id", item["exercicio_id"]).execute()
 
     return redirect("/menu")
 
@@ -2574,20 +2619,14 @@ def exportar_historico_csv():
     from io import StringIO
     uid = session["usuario_id"]
     tz_br = ZoneInfo("America/Sao_Paulo")
-    sessoes = (supabase.table("treino_sessoes").select("id,treino_id,iniciado_em,finalizado_em,observacao")
-               .eq("usuario_id", uid).not_.is_("finalizado_em", "null")
-               .order("iniciado_em").limit(5000).execute().data) or []
-    t_ids = list({s["treino_id"] for s in sessoes if s.get("treino_id")})
-    nomes_treino = {}
-    for i in range(0, len(t_ids), 150):
-        for r in (supabase.table("treinos").select("id,nome").in_("id", t_ids[i:i + 150]).execute().data) or []:
-            nomes_treino[r["id"]] = r.get("nome") or ""
-    execs = []
-    ids = [s["id"] for s in sessoes]
-    for i in range(0, len(ids), 150):
-        execs += (supabase.table("treino_sessao_exercicios")
-                  .select("id,sessao_id,exercicio_id,carga,series,repeticoes,comentario,ordem")
-                  .in_("sessao_id", ids[i:i + 150]).limit(10000).execute().data) or []
+    sb = g.sb
+    sessoes = lotes.todas(lambda: sb.table("treino_sessoes").select("*").eq("usuario_id", uid)
+                          .not_.is_("finalizado_em", "null").order("iniciado_em").order("id"))
+    _nomear_treinos(sessoes)
+    execs = lotes.por_lotes(
+        lambda p: (sb.table("treino_sessao_exercicios")
+                   .select("id,sessao_id,exercicio_id,carga,series,repeticoes,comentario,ordem")
+                   .in_("sessao_id", p).order("id")), [s["id"] for s in sessoes])
     series = _series_da_sessao([e["id"] for e in execs]) if execs else {}
     ex_map = _get_exercicios_by_ids_cached(list({e["exercicio_id"] for e in execs if e.get("exercicio_id")}),
                                            cols="id, nome, grupo") if execs else {}
@@ -2605,6 +2644,11 @@ def exportar_historico_csv():
         v = _num(v)
         return "" if v is None else _fmt_kg(v)
 
+    def celula(v):
+        """Texto que começa com = + - @ viraria fórmula no Excel: a aspa simples evita."""
+        v = str(v or "")
+        return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
     buf = StringIO()
     w = csv.writer(buf, delimiter=";")   # ";" = Excel em português abre certinho
     w.writerow(["Data", "Hora", "Duração (min)", "Treino", "Exercício", "Grupo", "Série", "Tipo",
@@ -2614,21 +2658,21 @@ def exportar_historico_csv():
         ini, fim = br(s.get("iniciado_em")), br(s.get("finalizado_em"))
         dur = int((fim - ini).total_seconds() // 60) if ini and fim else ""
         base = [ini.strftime("%d/%m/%Y") if ini else "", ini.strftime("%H:%M") if ini else "", dur,
-                nomes_treino.get(s.get("treino_id"), "")]
+                celula(s.get("treino_nome"))]
         for e in sorted(por_sessao.get(s["id"], []), key=lambda x: x.get("ordem") or 0):
             ex = ex_map.get(e.get("exercicio_id")) or {}
-            meio = [ex.get("nome", ""), ex.get("grupo", "")]
+            meio = [celula(ex.get("nome")), celula(ex.get("grupo"))]
             lst = series.get(e["id"]) or []
             if lst:
                 for k in lst:
                     w.writerow(base + meio + [k.get("numero_serie"), tipos.get(k.get("tipo") or "N", ""),
                                               num_br(k.get("carga")), k.get("repeticoes") or "",
-                                              "sim" if k.get("concluida") else "não", e.get("comentario") or "",
-                                              s.get("observacao") or ""])
+                                              "sim" if k.get("concluida") else "não",
+                                              celula(e.get("comentario")), celula(s.get("observacao"))])
             else:
                 w.writerow(base + meio + [f"{e.get('series') or ''} séries", "Normal", num_br(e.get("carga")),
-                                          e.get("repeticoes") or "", "", e.get("comentario") or "", s.get("observacao") or ""])
-    nome = f"treino-tracker-historico-{date.today().isoformat()}.csv"
+                                          e.get("repeticoes") or "", "", celula(e.get("comentario")), celula(s.get("observacao"))])
+    nome = f"treino-tracker-historico-{_hoje().isoformat()}.csv"
     resp = app.response_class("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8")  # BOM: acentos no Excel
     resp.headers["Content-Disposition"] = f'attachment; filename="{nome}"'
     resp.headers["Cache-Control"] = "no-store"
@@ -2653,11 +2697,15 @@ def usar_programa(slug):
     # já unificadas: "Ombro maquina" e "Ombro máquina" acham o mesmo exercício.
     from variacoes import normalizar as _norm
     try:
-        rows = (get_supabase_client(use_service_role=True).table("exercicios")
-                .select("id,nome,status,is_global").execute().data) or []
+        sb_s = get_supabase_client(use_service_role=True)
+        rows = lotes.todas(lambda: sb_s.table("exercicios").select("id,nome,status")
+                           .eq("is_global", True).order("id"))
     except Exception:
+        app.logger.exception("programa: exercicios")
         rows = []
-    rows.sort(key=lambda r: (0 if r.get("is_global", True) else 1))  # globais primeiro
+    if not rows:  # sem a lista, o programa seria criado vazio
+        flash("Não consegui montar o programa agora. Tente de novo em instantes.", "warning")
+        return redirect(url_for("programas"))
     por_norm = {}
     for r in rows:
         if (r.get("status") or "") == "merged":
@@ -2802,7 +2850,7 @@ def menu():
             return None
 
     def _fmt_br_date(value):
-        dt = _parse_iso_dt(value)
+        dt = estatisticas.data_local(value, _SP_TZ) if "T" in str(value) else _parse_iso_dt(value)
         if dt:
             return dt.strftime("%d/%m")
         try:
@@ -2817,8 +2865,8 @@ def menu():
                 .order("ordem").execute()).data or []
 
     def _q_sessoes():
-        return (supabase.table("treino_sessoes").select("id,treino_id,iniciado_em,finalizado_em")
-                .eq("usuario_id", usuario_id).order("iniciado_em", desc=True).execute()).data or []
+        return lotes.todas(lambda: supabase.table("treino_sessoes").select("*").eq("usuario_id", usuario_id)
+                           .order("iniciado_em", desc=True).order("id"))
 
     def _q_checkin():
         return (supabase.table("checkins").select("data,peso").eq("usuario_id", usuario_id)
@@ -2831,33 +2879,22 @@ def menu():
 
     _r = _em_paralelo(treinos=_q_treinos, sessoes=_q_sessoes, checkin=_q_checkin,
                       meta=lambda: _meta_semanal(usuario_id), notif=_q_notif)
-    treinos = _r["treinos"] or []
+    if _r["treinos"] is None or _r["sessoes"] is None:
+        return _resposta_erro(503)  # melhor avisar do que mostrar "0 treinos"
+    treinos = _r["treinos"]
 
     total_treinos = len(treinos)
     if treinos:
         featured_treino_name = (treinos[0].get("nome") or "Meu treino").strip() or "Meu treino"
 
-    sessoes = _r["sessoes"] or []
+    sessoes = _r["sessoes"]
 
     treinos_map = {t.get("id"): (t.get("nome") or "Treino") for t in treinos if t.get("id")}
-    treino_ids = [s.get("treino_id") for s in sessoes if s.get("treino_id") and s.get("treino_id") not in treinos_map]
-    if treino_ids:
-        try:
-            extra_treinos = supabase.table("treinos").select("id,nome").in_("id", treino_ids).execute().data or []
-            for t in extra_treinos:
-                if t.get("id"):
-                    treinos_map[t["id"]] = t.get("nome") or "Treino"
-        except Exception:
-            pass
 
-    today = date.today()
+    # dias em que terminou um treino (treino só aberto não conta), no horário do Brasil
+    today = _hoje()
     recent_days = [today - timedelta(days=i) for i in range(6, -1, -1)]
-    active_days = set()
-    for s in sessoes:
-        raw_dt = s.get("finalizado_em") or s.get("iniciado_em")
-        dt = _parse_iso_dt(raw_dt)
-        if dt:
-            active_days.add(dt.date())
+    active_days = {estatisticas.data_local(s.get("finalizado_em"), _SP_TZ) for s in sessoes if s.get("finalizado_em")}
 
     weekday_labels = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
     last7_days = []
@@ -2872,13 +2909,13 @@ def menu():
     last7_flags = [item["active"] for item in last7_days]
     last7_sessions = sum(last7_flags)
 
-    if sessoes:
-        last_session = sessoes[0]
-        last_workout_name = treinos_map.get(last_session.get("treino_id"), "Ver histórico")
-        raw_last = last_session.get("finalizado_em") or last_session.get("iniciado_em")
-        dt_last = _parse_iso_dt(raw_last)
-        if dt_last:
-            diff = (today - dt_last.date()).days
+    last_session = next((s for s in sessoes if s.get("finalizado_em")), None)
+    if last_session:
+        last_workout_name = treinos_map.get(last_session.get("treino_id")) or last_session.get("treino_nome") or "Ver histórico"
+        raw_last = last_session["finalizado_em"]
+        dia_last = estatisticas.data_local(raw_last, _SP_TZ)
+        if dia_last:
+            diff = (today - dia_last).days
             if diff <= 0:
                 last_workout_sub = "Treinado hoje"
             elif diff == 1:
@@ -2962,25 +2999,15 @@ def prs():
     """Recordes pessoais por exercício + sequência semanal + conquistas."""
     uid = session["usuario_id"]
     tz_br = ZoneInfo("America/Sao_Paulo")
-    try:
-        sessoes = (supabase.table("treino_sessoes").select("id,finalizado_em")
-                   .eq("usuario_id", uid).not_.is_("finalizado_em", "null")
-                   .order("finalizado_em", desc=True).limit(1000).execute().data) or []
-    except Exception:
-        sessoes = []
+    sb = g.sb
+    sessoes = lotes.todas(lambda: sb.table("treino_sessoes").select("id,finalizado_em").eq("usuario_id", uid)
+                          .not_.is_("finalizado_em", "null").order("finalizado_em", desc=True).order("id"))
     sessao_data = {s["id"]: estatisticas.data_local(s.get("finalizado_em"), tz_br) for s in sessoes}
-    ids = list(sessao_data)
-
-    execs = []
-    for i in range(0, len(ids), 150):
-        try:
-            execs += (supabase.table("treino_sessao_exercicios")
-                      .select("id,sessao_id,exercicio_id,carga,series,repeticoes")
-                      .in_("sessao_id", ids[i:i + 150]).limit(5000).execute().data) or []
-        except Exception:
-            app.logger.exception("prs: execucoes")
+    execs = lotes.por_lotes(
+        lambda p: (sb.table("treino_sessao_exercicios").select("id,sessao_id,exercicio_id,carga,series,repeticoes")
+                   .in_("sessao_id", p).order("id")), sessao_data)
     # séries detalhadas (quando existem) para recordes mais precisos
-    por_sxe = _series_da_sessao([e["id"] for e in execs][:3000]) if execs else {}
+    por_sxe = _series_da_sessao([e["id"] for e in execs]) if execs else {}
     for e in execs:
         e["series_lista"] = por_sxe.get(e["id"]) or []
 
@@ -3025,34 +3052,13 @@ def analytics():
     """Dashboard simples de graficos por exercicio."""
     usuario_id = session['usuario_id']
 
-    # pega as sessoes finalizadas do usuario
-    sessoes = (supabase.table('treino_sessoes')
-        .select('id')
-        .eq('usuario_id', usuario_id)
-        .not_.is_('finalizado_em', 'null')
-        .order('finalizado_em', desc=True)
-        .limit(500)
-        .execute().data) or []
-
-    sessao_ids = [s['id'] for s in sessoes if s.get('id')]
-    if not sessao_ids:
-        return render_template('analytics.html', exercicios=[])
-
-    # pega exercicios usados nessas sessoes
-    sxes = (supabase.table('treino_sessao_exercicios')
-        .select('exercicio_id')
-        .in_('sessao_id', sessao_ids)
-        .execute().data) or []
-
-    ex_ids = sorted({r.get('exercicio_id') for r in sxes if r.get('exercicio_id')})
-    if not ex_ids:
-        return render_template('analytics.html', exercicios=[])
-
-    exs = (supabase.table('exercicios')
-        .select('id,nome,grupo')
-        .in_('id', ex_ids)
-        .order('grupo')
-        .execute().data) or []
+    sb = g.sb
+    sessoes = lotes.todas(lambda: sb.table('treino_sessoes').select('id').eq('usuario_id', usuario_id)
+                          .not_.is_('finalizado_em', 'null').order('id'))
+    sxes = lotes.por_lotes(lambda p: sb.table('treino_sessao_exercicios').select('id,exercicio_id')
+                           .in_('sessao_id', p).order('id'), [s['id'] for s in sessoes])
+    exs = lotes.por_lotes(lambda p: sb.table('exercicios').select('id,nome,grupo').in_('id', p).order('id'),
+                          [r.get('exercicio_id') for r in sxes])
 
     # ordena por grupo/nome
     exs.sort(key=lambda e: ((e.get('grupo') or ''), (e.get('nome') or '')))
@@ -3063,17 +3069,13 @@ def _evolucao_exercicio(usuario_id, exercicio_id):
     """Um ponto por treino finalizado (carga máx., 1RM estimado, volume) + resumo.
     Usado na página de gráfico do exercício e no painel "Evolução" da tela de treino."""
     tz_br = ZoneInfo("America/Sao_Paulo")
-    sessoes = (supabase.table("treino_sessoes").select("id, finalizado_em")
-               .eq("usuario_id", usuario_id).not_.is_("finalizado_em", "null")
-               .order("finalizado_em", desc=True).limit(300).execute().data) or []
+    sb = g.sb
+    sessoes = lotes.todas(lambda: sb.table("treino_sessoes").select("id, finalizado_em").eq("usuario_id", usuario_id)
+                          .not_.is_("finalizado_em", "null").order("finalizado_em", desc=True).order("id"))
     sessao_dt = {s["id"]: s.get("finalizado_em") for s in sessoes}
-
-    rows = []
-    if sessao_dt:
-        rows = (supabase.table("treino_sessao_exercicios")
-                .select("id, sessao_id, carga, series, repeticoes")
-                .eq("exercicio_id", exercicio_id).in_("sessao_id", list(sessao_dt))
-                .limit(2000).execute().data) or []
+    rows = lotes.por_lotes(
+        lambda p: (sb.table("treino_sessao_exercicios").select("id, sessao_id, carga, series, repeticoes")
+                   .eq("exercicio_id", exercicio_id).in_("sessao_id", p).order("id")), sessao_dt)
     por_sxe = _series_da_sessao([r["id"] for r in rows]) if rows else {}
 
     # um ponto por treino: carga máxima, melhor 1RM estimado e volume total (sem aquecimento)
@@ -3135,6 +3137,8 @@ def analytics_exercicio(exercicio_id):
 @login_required
 def api_evolucao_exercicio(exercicio_id):
     """Pontos do gráfico de um exercício (só do próprio usuário) para o painel da tela de treino."""
+    if not _UUID.fullmatch(exercicio_id):
+        abort(404)
     try:
         pontos, resumo = _evolucao_exercicio(session["usuario_id"], exercicio_id)
     except Exception:
@@ -3153,8 +3157,14 @@ def checkins():
 
     if request.method == "POST":
         data_str = (request.form.get("data") or "").strip()
-        if not data_str:
-            data_str = date.today().isoformat()
+        try:
+            dia = date.fromisoformat(data_str) if data_str else _hoje()
+        except ValueError:
+            dia = None
+        if not dia or not date(2000, 1, 1) <= dia <= _hoje():
+            flash("Confira a data: ela não pode ser no futuro.", "warning")
+            return redirect(url_for("checkins"))
+        data_str = dia.isoformat()
 
         payload = {
             "usuario_id": usuario_id,
@@ -3244,7 +3254,7 @@ def checkins():
         vivo=corpo_vivo.para_tela(usuario_id, rows),
         pontos=pontos,
         fotos=fotos,
-        hoje=date.today().isoformat(),
+        hoje=_hoje().isoformat(),
         checkins=checkins_desc,
         labels=labels,
         peso=peso,
@@ -3267,8 +3277,9 @@ def grupos():
 
     try:
         grupos_unicos = _get_grupos_cached()
-    except Exception as e:
-        flash(f"Erro ao carregar grupos: {e}", "danger")
+    except Exception:
+        app.logger.exception("grupos")
+        flash("Não consegui carregar os grupos agora. Tente de novo em instantes.", "danger")
         grupos_unicos = []
 
     return render_template('grupos.html', grupos=grupos_unicos)
@@ -3294,14 +3305,17 @@ def exercicio_detalhe(id):
                 "carga": carga,
                 "comentario": (comentario or "").strip() or None,
             }).eq("id", id).execute()
-        except Exception as e:
-            flash(f"Erro ao salvar: {e}", "danger")
+        except Exception:
+            app.logger.exception("detalhe do exercicio")
+            flash("Não consegui salvar agora. Tente de novo.", "danger")
             return redirect(url_for("exercicio_detalhe", id=id))
 
     # Sempre recarrega os dados do exercício após POST ou GET
     ex = supabase.table("treinos_exercicios") \
-        .select("*, exercicio:exercicio_id(*)") \
-        .eq("id", id).execute().data[0]
+        .select("*, exercicio:exercicios!fk_exercicio(*)") \
+        .eq("id", id).single().execute().data
+    if isinstance(ex.get("exercicio"), list):
+        ex["exercicio"] = ex["exercicio"][0]
 
     # Extrai nome e gif da relação com a tabela `exercicios`
     ex["nome"] = ex["exercicio"]["nome"]
@@ -3312,59 +3326,19 @@ def exercicio_detalhe(id):
 @app.route("/sessao_exercicio/<sxe_id>/remover", methods=["POST"])
 @login_required
 def remover_sessao_exercicio(sxe_id):
-    usuario_id = session["usuario_id"]
-
-    # garante que o exercicio pertence a uma sessao do usuario
-    sxe = supabase.table("treino_sessao_exercicios") \
-        .select("sessao_id") \
-        .eq("id", sxe_id) \
-        .single() \
-        .execute().data
-
-    if not sxe:
-        abort(404)
-
-    sessao = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sxe["sessao_id"]) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute().data
-
-    if not sessao:
-        abort(403)
-
-    supabase.table("treino_sessao_exercicios") \
-        .delete() \
-        .eq("id", sxe_id) \
-        .execute()
-
+    assert_sessao_exercicio_owner(sxe_id)
+    supabase.table("treino_sessao_exercicios").delete().eq("id", sxe_id).execute()
     return jsonify({"ok": True})
+
 
 @app.route("/historico/<sessao_id>/remover", methods=["POST"])
 @login_required
 def remover_historico(sessao_id):
-    usuario_id = session["usuario_id"]
-
-    sessao = supabase.table("treino_sessoes") \
-        .select("id") \
-        .eq("id", sessao_id) \
-        .eq("usuario_id", usuario_id) \
-        .single() \
-        .execute().data
-
-    if not sessao:
-        abort(403)
-
-    supabase.table("treino_sessoes") \
-        .delete() \
-        .eq("id", sessao_id) \
-        .execute()
-
+    assert_sessao_owner(sessao_id)
+    supabase.table("treino_sessoes").delete().eq("id", sessao_id).execute()
     return redirect(url_for("historico"))
 
 
-    
 @app.route("/treino/<treino_id>/adicionar_exercicios", methods=["GET", "POST"])
 @login_required
 def adicionar_exercicios_treino(treino_id):
@@ -3416,7 +3390,7 @@ def adicionar_exercicios_treino(treino_id):
                 .data
             ) or []
             set_existentes = {e.get("exercicio_id") for e in existentes if e.get("exercicio_id")}
-            novos_ids = [ex_id for ex_id in selecionados if ex_id and ex_id not in set_existentes]
+            novos_ids = [ex_id for ex_id in _ids_validos(selecionados) if ex_id not in set_existentes]
 
             if novos_ids:
                 # entra no fim do treino (antes ia sem "ordem" e podia aparecer fora do lugar)
@@ -3461,13 +3435,9 @@ def adicionar_exercicios_treino(treino_id):
 
     grupo = (request.args.get("grupo") or "").strip()
 
-    q = supabase.table("exercicios").select("*").order("nome")
-    if grupo:
-        q = q.eq("grupo", grupo)
-
-    exercicios = _sem_mesclados(q.execute().data or [])
-    grupos = supabase.table("exercicios").select("grupo").execute().data or []
-    grupos = sorted(list({g["grupo"] for g in grupos if g.get("grupo")}))
+    todos = _exercicios_para_escolher()
+    grupos = sorted({e["grupo"] for e in todos if e.get("grupo")})
+    exercicios = [e for e in todos if not grupo or e.get("grupo") == grupo]
 
     treino = supabase.table("treinos").select("*").eq("id", treino_id).single().execute().data
 
@@ -3484,10 +3454,12 @@ def adicionar_exercicios_treino(treino_id):
 @app.route('/vincular_exercicio', methods=['POST'])
 @login_required
 def vincular_exercicio():
-    treino_id = request.form['treino_id']
-    exercicio_id = request.form['exercicio_id']
-
+    treino_id = request.form.get('treino_id') or ""
     assert_treino_owner(treino_id)
+    exercicio_id = next(iter(_ids_validos([request.form.get('exercicio_id')])), None)
+    if not exercicio_id:
+        flash("Escolha um exercício da lista.", "warning")
+        return redirect(url_for('editar_treino', id=treino_id))
 
     # Evita adicionar exercício duplicado ao treino
     ja_existe = (
@@ -3600,7 +3572,7 @@ def exercicios_por_grupo(grupo):
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
     grupos_all = [g.get('nome') for g in grupos_all if g.get('nome')]
-    exs = sorted(exs or [], key=lambda e: _normalize_exercise_name(e.get("nome") or ""))
+    exs = sorted(_sem_mesclados(exs), key=lambda e: _normalize_exercise_name(e.get("nome") or ""))
     itens = agrupar_variacoes(exs)   # famílias (Rosca → Direta, Martelo…) + avulsos
     total = sum(len(it["variacoes"]) for it in itens)
     return render_template('exercicios_grupo.html', grupo=grupo, itens=itens, total=total,
@@ -3619,9 +3591,9 @@ def criar_exercicio_usuario():
         return jsonify({"ok": False, "error": "Não autenticado."}), 401
 
     payload = request.get_json(silent=True) or request.form or {}
-    nome = (payload.get("nome") or "").strip()
-    grupo = (payload.get("grupo") or "").strip()
-    instrucoes = (payload.get("instrucoes") or "").strip() or None
+    nome = _texto(payload.get("nome"), 80)
+    grupo = _texto(payload.get("grupo"), 40)
+    instrucoes = _texto(payload.get("instrucoes"), 1000) or None
 
     if not nome:
         return jsonify({"ok": False, "error": "Informe o nome do exercício."}), 400
@@ -3660,8 +3632,9 @@ def criar_exercicio_usuario():
             "gif": created.get("gif"),
             "instrucoes": created.get("instrucoes")
         }})
-    except Exception as e:
-        return jsonify({"ok": False, "error": f"Erro ao criar exercício: {str(e)}"}), 500
+    except Exception:
+        app.logger.exception("criar exercicio")
+        return jsonify({"ok": False, "error": "Não consegui criar o exercício agora. Tente de novo."}), 503
 
 
 @app.route('/ver_treinos')
@@ -3679,7 +3652,7 @@ def reordenar_treinos():
     data = request.get_json(silent=True) or {}
     ordem_ids = data.get("ordem_ids") or []
 
-    if not isinstance(ordem_ids, list) or not ordem_ids:
+    if not isinstance(ordem_ids, list) or not ordem_ids or not all(isinstance(i, str) for i in ordem_ids):
         return jsonify({"ok": False, "error": "Lista vazia"}), 400
 
     # garante que todos os treinos pertencem ao usuário
@@ -3706,11 +3679,21 @@ def reordenar_treinos():
 @app.route('/excluir_treino/<id>', methods=['POST'])
 @login_required
 def excluir_treino(id):
-    assert_treino_owner(id)  # 🔒 valida dono primeiro
-    usuario_id = session.get("usuario_id")
-    supabase.table("treinos_exercicios").delete().eq("treino_id", id).execute()
-    supabase.table("treinos").delete().eq("id", id).execute()
-    _invalidate_treinos_cache(usuario_id)
+    assert_treino_owner(id)  # valida dono primeiro
+    # O histórico é da pessoa: ao apagar o treino, o banco guarda o nome dele em
+    # treino_sessoes.treino_nome (tools/sql/2026-12-estresse.sql). Sem essa coluna, apagar
+    # o treino apagaria junto todos os treinos já feitos: então não apaga.
+    try:
+        supabase.table("treino_sessoes").select("treino_nome").limit(1).execute()
+    except APIError:
+        feitos = (supabase.table("treino_sessoes").select("id").eq("treino_id", id)
+                  .not_.is_("finalizado_em", "null").limit(1).execute().data)
+        if feitos:
+            flash("Este treino tem histórico e não pode ser excluído por enquanto.", "warning")
+            return redirect(url_for("ver_treinos"))
+    supabase.table("treinos").delete().eq("id", id).execute()  # leva junto os exercícios do treino
+    _invalidate_treinos_cache(session.get("usuario_id"))
+    flash("Treino excluído. Os treinos que você já fez continuam no histórico.", "success")
     return redirect(url_for('ver_treinos'))
 
 
@@ -3857,18 +3840,17 @@ def _historico_para_sessao(usuario_id, exercicio_ids, sessao_atual_id):
     if not exercicio_ids:
         return out
     try:
-        sessoes = (supabase.table("treino_sessoes").select("id,iniciado_em")
-                   .eq("usuario_id", usuario_id).not_.is_("finalizado_em", "null")
-                   .neq("id", sessao_atual_id).order("iniciado_em", desc=True)
-                   .limit(300).execute().data) or []
+        sb = g.sb
+        sessoes = lotes.todas(lambda: sb.table("treino_sessoes").select("id,iniciado_em").eq("usuario_id", usuario_id)
+                              .not_.is_("finalizado_em", "null").neq("id", sessao_atual_id)
+                              .order("iniciado_em", desc=True).order("id"))
         if not sessoes:
             return out
         ordem = {s["id"]: i for i, s in enumerate(sessoes)}
         quando = {s["id"]: s.get("iniciado_em") for s in sessoes}
-        rows = (supabase.table("treino_sessao_exercicios")
-                .select("id,sessao_id,exercicio_id,carga,series,repeticoes")
-                .in_("sessao_id", list(ordem)).in_("exercicio_id", exercicio_ids)
-                .limit(3000).execute().data) or []
+        rows = lotes.por_lotes(
+            lambda p: (sb.table("treino_sessao_exercicios").select("id,sessao_id,exercicio_id,carga,series,repeticoes")
+                       .in_("sessao_id", p).in_("exercicio_id", exercicio_ids).order("id")), ordem)
     except Exception:
         app.logger.exception("historico_para_sessao")
         return out
@@ -3880,22 +3862,7 @@ def _historico_para_sessao(usuario_id, exercicio_ids, sessao_atual_id):
             ultimo[ex] = r
 
     # séries detalhadas: da última vez (anterior) e de todas (para o recorde)
-    series_por_sxe = defaultdict(list)
-    try:
-        ids = [r["id"] for r in rows]
-        for i in range(0, len(ids), 200):
-            try:
-                lote = (supabase.table("treino_sessao_series")
-                        .select("treino_sessao_exercicio_id,numero_serie,carga,repeticoes,concluida,tipo")
-                        .in_("treino_sessao_exercicio_id", ids[i:i + 200]).execute().data) or []
-            except Exception:  # coluna "tipo" ainda não criada
-                lote = (supabase.table("treino_sessao_series")
-                        .select("treino_sessao_exercicio_id,numero_serie,carga,repeticoes,concluida")
-                        .in_("treino_sessao_exercicio_id", ids[i:i + 200]).execute().data) or []
-            for s in lote:
-                series_por_sxe[s["treino_sessao_exercicio_id"]].append(s)
-    except Exception:
-        app.logger.exception("historico_para_sessao: series")
+    series_por_sxe = _series_da_sessao([r["id"] for r in rows])
 
     def series_feitas(sxe):
         lst = sorted(series_por_sxe.get(sxe["id"], []), key=lambda s: s.get("numero_serie") or 0)
@@ -3940,15 +3907,12 @@ def _series_da_sessao(sxe_ids):
     res = defaultdict(list)
     if not sxe_ids:
         return res
+    sb = g.sb
     try:
-        try:
-            rows = (supabase.table("treino_sessao_series")
-                    .select("treino_sessao_exercicio_id,numero_serie,carga,repeticoes,concluida,tipo")
-                    .in_("treino_sessao_exercicio_id", sxe_ids).execute().data) or []
-        except Exception:
-            rows = (supabase.table("treino_sessao_series")
-                    .select("treino_sessao_exercicio_id,numero_serie,carga,repeticoes,concluida")
-                    .in_("treino_sessao_exercicio_id", sxe_ids).execute().data) or []
+        rows = lotes.por_lotes(
+            lambda p: (sb.table("treino_sessao_series")
+                       .select("id,treino_sessao_exercicio_id,numero_serie,carga,repeticoes,concluida,tipo")
+                       .in_("treino_sessao_exercicio_id", p).order("id")), sxe_ids)
         for r in rows:
             res[r["treino_sessao_exercicio_id"]].append(r)
         for k in res:
@@ -3972,23 +3936,24 @@ def salvar_serie_sessao(sxe_id):
             raise ValueError
     except Exception:
         return jsonify({"ok": False, "error": "Número da série inválido."}), 400
-    tipo = (d.get("tipo") or "N").upper()[:1]
+    tipo = str(d.get("tipo") or "N").upper()[:1]
     if tipo not in ("N", "A", "D"):
         tipo = "N"
-    reps = d.get("repeticoes")
+    # vazio ou zero = sem repetições; valor impossível é recusado, e não some sem avisar
+    reps, carga = _num(d.get("repeticoes")), _num(d.get("carga"))
+    reps = int(reps) if reps else None
+    if (reps is not None and not 1 <= reps <= REPS_MAX) or (carga is not None and not 0 <= carga <= CARGA_MAX):
+        return jsonify({"ok": False, "error": "Confira a carga e as repetições."}), 400
+    row = {"treino_sessao_exercicio_id": sxe_id, "numero_serie": numero, "carga": carga, "repeticoes": reps,
+           "concluida": bool(d.get("concluida")), "tipo": tipo}
     try:
-        reps = int(reps) if reps not in (None, "") else None
-    except Exception:
-        reps = None
-    row = {"treino_sessao_exercicio_id": sxe_id, "numero_serie": numero,
-           "carga": _num(d.get("carga")), "repeticoes": reps, "concluida": bool(d.get("concluida"))}
-    try:
-        supabase.table("treino_sessao_series").upsert(
-            {**row, "tipo": tipo}, on_conflict="treino_sessao_exercicio_id,numero_serie").execute()
-    except Exception:
-        # banco sem a coluna "tipo" (SQL ainda não rodado): salva sem ela
         supabase.table("treino_sessao_series").upsert(
             row, on_conflict="treino_sessao_exercicio_id,numero_serie").execute()
+    except APIError as e:
+        if str(e.code) != "23503":
+            raise
+        # o exercício saiu do treino enquanto a série esperava a internet voltar
+        return jsonify({"ok": False, "error": "Esse exercício não está mais no treino."}), 404
 
     # resumo do exercício: nº de séries e melhor série feita (sem aquecimento)
     try:
@@ -4044,7 +4009,7 @@ def treino_em_andamento(sessao_id):
 
     def _sessao():
         return (supabase.table("treino_sessoes").select("id, treino_id, usuario_id, iniciado_em, finalizado_em")
-                .eq("id", sessao_id).single().execute().data)
+                .eq("id", sessao_id).eq("usuario_id", usuario_id).limit(1).execute().data or [{}])[0]
 
     def _itens():
         try:
@@ -4058,13 +4023,19 @@ def treino_em_andamento(sessao_id):
         rows = (supabase.table("grupos_musculares").select("nome").order("nome").execute().data) or []
         return [r.get("nome") for r in rows if r.get("nome")]
 
+    if not _UUID.fullmatch(sessao_id):
+        abort(404)
     # Rodada 1 (em paralelo): sessão + itens + grupos + aquece o cache de exercícios (variações)
     r1 = _em_paralelo(sessao=_sessao, itens=_itens, grupos=_grupos, todos=_todos_exercicios_cached)
     sessao = r1["sessao"]
     # (os itens só são usados depois de confirmar que a sessão é do usuário)
-    if not sessao or sessao.get("usuario_id") != usuario_id:
-        abort(403)
-    itens = r1["itens"] or []
+    if sessao is None or r1["itens"] is None:
+        return _resposta_erro(503)
+    if not sessao:
+        abort(404)
+    if sessao.get("finalizado_em"):  # treino já terminado abre no histórico, não volta a ser editado
+        return redirect(url_for("historico_detalhe", sessao_id=sessao_id))
+    itens = r1["itens"]
     grupos_all = r1["grupos"] or []
 
     # Rodada 2 (em paralelo): séries, histórico, detalhes dos exercícios e nome do treino
@@ -4130,17 +4101,16 @@ def criar_exercicio_e_adicionar(sessao_id):
         supabase.table('treino_sessoes')
         .select('id, usuario_id, treino_id')
         .eq('id', sessao_id)
+        .eq('usuario_id', usuario_id)
         .single()
         .execute()
         .data
     )
-    if not sessao or sessao.get('usuario_id') != usuario_id:
-        return jsonify({'ok': False, 'error': 'Sessão inválida.'}), 403
 
     payload = request.get_json(silent=True) or request.form or {}
-    nome = (payload.get('nome') or '').strip()
-    grupo = (payload.get('grupo') or '').strip()
-    instrucoes = (payload.get('instrucoes') or '').strip() or None
+    nome = _texto(payload.get('nome'), 80)
+    grupo = _texto(payload.get('grupo'), 40)
+    instrucoes = _texto(payload.get('instrucoes'), 1000) or None
 
     if not nome:
         return jsonify({'ok': False, 'error': 'Informe o nome do exercício.'}), 400
@@ -4224,8 +4194,9 @@ def criar_exercicio_e_adicionar(sessao_id):
             },
             'sxe_id': (sxe_row or {}).get('id')
         })
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Erro ao criar/adicionar: {str(e)}'}), 500
+    except Exception:
+        app.logger.exception("criar exercicio na sessao")
+        return jsonify({'ok': False, 'error': 'Não consegui criar o exercício agora. Tente de novo.'}), 503
 
 
 # =========================
@@ -4247,7 +4218,7 @@ def _todos_exercicios_cached() -> list[dict]:
     # Cache compartilhado entre usuários → lê com a service_role (só leitura);
     # quem pode ver o quê é filtrado em _variacoes_do_exercicio (global ou dono).
     client = get_supabase_client(use_service_role=True) if _SUPABASE_SERVICE_ROLE_KEY else supabase
-    rows = [_completar_gif(r) for r in client.table("exercicios").select("*").execute().data or []]
+    rows = [_completar_gif(r) for r in lotes.todas(lambda: client.table("exercicios").select("*").order("id"))]
     _ALL_EX_CACHE.update(rows=rows, ts=now)
     return rows
 
@@ -4344,8 +4315,9 @@ def atualizar_sessao_exercicio(sxe_id):
             .eq("id", str(sxe_id))
             .execute()
         )
-    except Exception as e:
-        return jsonify({"ok": False, "error": f"Erro ao salvar: {e}"}), 400
+    except Exception:
+        app.logger.exception("salvar exercicio")
+        return jsonify({"ok": False, "error": "Não consegui salvar agora. Tente de novo."}), 400
 
     if hasattr(resp, "error") and resp.error:
         return jsonify({"ok": False, "error": str(resp.error)}), 400
@@ -4358,40 +4330,33 @@ def atualizar_sessao_exercicio(sxe_id):
 def finalizar_sessao(sessao_id):
     assert_sessao_owner(sessao_id)
 
-    observacao = (request.form.get("observacao") or "").strip() or None
+    observacao = (request.form.get("observacao") or "").replace("\x00", "").strip()[:2000] or None
 
     supabase.table("treino_sessoes").update({
         "finalizado_em": datetime.now(timezone.utc).isoformat(),
         "observacao": observacao
-    }).eq("id", sessao_id).execute()
+    }).eq("id", sessao_id).is_("finalizado_em", "null").execute()  # tocar 2x não muda a hora do fim
 
     return redirect(f"/sessao/{sessao_id}/finalizado_v2")
+
+
+def _nomear_treinos(sessoes):
+    """Põe `treino_nome` em cada sessão (treino já apagado usa o nome que ficou guardado)."""
+    sb = g.sb
+    nomes = {t["id"]: t["nome"] for t in lotes.por_lotes(
+        lambda p: sb.table("treinos").select("id, nome").in_("id", p).order("id"),
+        [s.get("treino_id") for s in sessoes])}
+    for s in sessoes:
+        s["treino_nome"] = nomes.get(s.get("treino_id")) or s.get("treino_nome") or "Treino"
 
 
 @app.route("/historico")
 @login_required
 def historico():
-    try:
-        sessoes = (
-            supabase.table("treino_sessoes")
-            .select("*")
-            .eq("usuario_id", session.get("usuario_id"))
-            .order("iniciado_em", desc=True)
-            .execute()
-        ).data or []
-    except Exception:
-        sessoes = []
-
-    # pegar nomes dos treinos (map)
-    treino_ids = list({s.get("treino_id") for s in sessoes if s.get("treino_id")})
-    treinos_map = {}
-    if treino_ids:
-        treinos = supabase.table("treinos").select("id, nome").in_("id", treino_ids).execute().data or []
-        treinos_map = {t["id"]: t["nome"] for t in treinos}
-
-    for s in sessoes:
-        s["treino_nome"] = treinos_map.get(s["treino_id"], "Treino")
-
+    uid = session["usuario_id"]
+    sessoes = lotes.todas(lambda: supabase.table("treino_sessoes").select("*").eq("usuario_id", uid)
+                          .order("iniciado_em", desc=True).order("id"))
+    _nomear_treinos(sessoes)
     return render_template("historico_lista.html", sessoes=sessoes)
 
 
@@ -4405,7 +4370,8 @@ def historico_detalhe(sessao_id):
     if not sessao:
         abort(404)
 
-    treino = supabase.table("treinos")         .select("*")         .eq("id", sessao["treino_id"])         .single()         .execute().data
+    _nomear_treinos([sessao])
+    treino = {"id": sessao.get("treino_id"), "nome": sessao["treino_nome"]}
 
     itens = supabase.table("treino_sessao_exercicios")         .select("id, exercicio_id, carga, series, repeticoes, comentario, ordem, exercicios(nome, gif, grupo)")         .eq("sessao_id", sessao_id)         .order("ordem")         .execute().data or []
 
@@ -4423,7 +4389,7 @@ def historico_detalhe(sessao_id):
     ex_ids = [it.get('exercicio_id') for it in itens if it.get('exercicio_id')]
     before_iso = sessao.get('iniciado_em')
 
-    hist_rows = _get_exercise_history_rows(usuario_id, ex_ids, before_iso=before_iso, limit=4000)
+    hist_rows = _get_exercise_history_rows(usuario_id, ex_ids, before_iso=before_iso)
 
     # organiza por exercicio_id
     last_by_ex = {}
@@ -4469,7 +4435,7 @@ def historico_detalhe(sessao_id):
     or []
     )
 
-    notas_treino = (
+    notas_treino = [] if not treino["id"] else (
     supabase.table("personal_notes")
     .select("id,note,created_at, personal_id, student_read_at")
     .eq("student_id", usuario_id)
@@ -4580,50 +4546,17 @@ def criar_treino():
 @login_required
 def criar_treino_manual():
     if request.method == "POST":
-        nome_treino = request.form.get("nome_treino")
-        exercicios_ids = request.form.getlist("exercicios")
-
-        if not nome_treino or not exercicios_ids:
+        nome_treino = _texto(request.form.get("nome_treino"), 80)
+        ids = _ids_validos(request.form.getlist("exercicios"))
+        if not nome_treino or not ids:
             flash("Preencha o nome e selecione pelo menos um exercício.", "danger")
-            return redirect(url_for("criar_treino"))
-
-        # 🔢 calcula a próxima ordem
-        last = supabase.table("treinos") \
-            .select("ordem") \
-            .eq("usuario_id", session["usuario_id"]) \
-            .order("ordem", desc=True) \
-            .limit(1) \
-            .execute()
-
-        last_ordem = last.data[0].get("ordem") if last.data else None
-        next_ordem = (last_ordem + 1) if isinstance(last_ordem, int) else 1
-
-        # ➕ cria o treino
-        treino_resp = supabase.table("treinos").insert({
-            "nome": nome_treino,
-            "usuario_id": session["usuario_id"],
-            "ordem": next_ordem
-        }).execute()
-
-        treino = treino_resp.data[0]
-
-        # 🔗 associa exercícios ao treino
-        for exercicio_id in exercicios_ids:
-            supabase.table("treinos_exercicios").insert({
-                "treino_id": treino["id"],
-                "exercicio_id": exercicio_id
-            }).execute()
-
-        _invalidate_treinos_cache(session.get("usuario_id"))
-
+            return redirect(url_for("criar_treino_manual"))
+        _criar_treino_com(nome_treino, [{"exercicio_id": i} for i in ids])
         flash("Treino criado com sucesso!", "success")
         return redirect(url_for("ver_treinos"))
 
     # ===== GET =====
-    exercicios = _sem_mesclados(supabase.table("exercicios") \
-        .select("*") \
-        .order("nome") \
-        .execute().data)
+    exercicios = _exercicios_para_escolher()
 
     return render_template(
         "criar_treino.html",
@@ -4657,89 +4590,29 @@ def _normalize_exercise_name(nome: str) -> str:
 @login_required
 def criar_treino_grupos():
     if request.method == 'POST':
-        nome_treino = request.form.get("nome_treino")
-        exercicios_ids = request.form.getlist("exercicios")
-
-        # Criar treino
-        novo_treino = supabase.table("treinos").insert({
-            "nome": nome_treino,
-            "usuario_id": session["usuario_id"]
-        }).execute()
-
-        treino_id = novo_treino.data[0]["id"]
-
-        # Inserir exercícios vinculados ao treino
-        for ex_id in exercicios_ids:
-            # CARGA
-            carga_raw = (request.form.get(f"carga_{ex_id}", "") or "").strip()
-            carga = None
-            if carga_raw != "":
-                carga = float(carga_raw.replace(",", "."))
-
-            # REPS
-            reps_raw = (request.form.get(f"reps_{ex_id}", "") or "").strip()
-            repeticoes = None
-            if reps_raw != "":
-                repeticoes = int(reps_raw)
-
-            # COMENTÁRIO
-            comentario = (request.form.get(f"comentario_{ex_id}", "") or "").strip() or None
-
-            supabase.table("treinos_exercicios").insert({
-                "treino_id": treino_id,
-                "exercicio_id": ex_id,
-                "carga": carga,
-                "repeticoes": repeticoes,
-                "comentario": comentario
-            }).execute()
-
+        nome_treino = _texto(request.form.get("nome_treino"), 80)
+        ids = _ids_validos(request.form.getlist("exercicios"))
+        de_novo = url_for("criar_treino_grupos", grupos=request.args.get("grupos", ""))
+        if not nome_treino or not ids:
+            flash("Preencha o nome e selecione pelo menos um exercício.", "danger")
+            return redirect(de_novo)
+        linhas = []
+        for ex_id in ids:
+            ok, carga, _, reps, msg = _validate_exec_fields(
+                request.form.get(f"carga_{ex_id}"), None, request.form.get(f"reps_{ex_id}"))
+            if not ok:
+                flash(msg, "warning")
+                return redirect(de_novo)
+            linhas.append({"exercicio_id": ex_id, "carga": carga, "repeticoes": reps,
+                           "comentario": _texto(request.form.get(f"comentario_{ex_id}"), 500) or None})
+        _criar_treino_com(nome_treino, linhas)
         return redirect(url_for("ver_treinos"))
 
     # ===== GET =====
     grupos_param = request.args.get("grupos", "")
     grupos = [g.strip() for g in grupos_param.split(",") if g.strip()]
 
-    usuario_id = session.get("usuario_id")
-
-    # Exercícios: globais + do próprio usuário (se colunas existirem). Fallback para compatibilidade.
-    try:
-        # supabase-py antigo pode não ter .or_(); fazemos duas consultas e unimos
-        exercicios = []
-        seen = set()
-
-        # Globais
-        r1 = (supabase.table("exercicios")
-              .select("*")
-              .in_("grupo", grupos)
-              .eq("is_global", True)
-              .execute())
-        for e in (r1.data or []):
-            eid = e.get("id")
-            if eid is None or eid not in seen:
-                exercicios.append(e)
-                if eid is not None:
-                    seen.add(eid)
-
-        # Do usuário
-        if usuario_id:
-            r2 = (supabase.table("exercicios")
-                  .select("*")
-                  .in_("grupo", grupos)
-                  .eq("owner_id", usuario_id)
-                  .execute())
-            for e in (r2.data or []):
-                eid = e.get("id")
-                if eid is None or eid not in seen:
-                    exercicios.append(e)
-                    if eid is not None:
-                        seen.add(eid)
-    except Exception:
-        exercicios = (supabase.table("exercicios")
-            .select("*")
-            .in_("grupo", grupos)
-            .execute()
-            .data)
-    exercicios = sorted(_sem_mesclados(exercicios),
+    exercicios = sorted((e for e in _exercicios_para_escolher() if e.get("grupo") in grupos),
                         key=lambda e: (e.get("grupo") or "", _normalize_exercise_name(e.get("nome") or "")))
 
     grupos_all = (supabase.table('grupos_musculares').select('nome').order('nome').execute().data) or []
@@ -4752,12 +4625,6 @@ def criar_treino_grupos():
         grupos=grupos,
         grupos_all=grupos_all
     )
-
-@app.route("/teste")
-@login_required
-def teste():
-    return "Você está logado!"
-
 
 @app.route("/logout")
 def logout():

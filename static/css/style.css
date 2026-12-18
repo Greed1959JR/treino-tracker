@@ -811,7 +811,6 @@ body{
   font-size: 12px;
   cursor:pointer;
 }
-.tt-notif-actions button.primary{ background: rgba(0,0,0,.22); }
 .tt-notif-empty{
   margin: 18px 8px;
   padding: 14px;
@@ -3129,7 +3128,7 @@ html.tt-lite .tt-burger{
 .tt-sug{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; margin-bottom:6px;
   background:rgba(124,58,237,.08); color:#5b21b6; }
 .tt-sug .tt-ic{ flex:0 0 auto; }
-.tt-sug-btn{ border:0; border-radius:999px; padding:4px 12px; font-weight:700; font-size:12px; background:#7c3aed; color:#fff; }
+.tt-sug-btn{ border:0; border-radius:999px; padding:4px 12px; min-height:34px; font-weight:700; font-size:12px; background:#7c3aed; color:#fff; }
 .tt-sug.is-used{ opacity:.7; }
 .tt-sug-btn:disabled{ background:#a78bfa; }
 
@@ -3433,7 +3432,7 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 .tt-comece span:not(.tt-ic-badge){ font-size:13px; opacity:.75; }
 
 /* painel "Evolução" na tela de treino (evolucao_sheet.js) */
-.tt-evo-btn{ margin-left:auto; border:1px solid rgba(124,58,237,.35); background:transparent; color:#7c3aed;
+.tt-evo-btn{ margin-left:auto; min-height:34px; border:1px solid rgba(124,58,237,.35); background:transparent; color:#7c3aed;
   border-radius:999px; padding:3px 10px; font-weight:700; font-size:12px; display:inline-flex; align-items:center; gap:4px; }
 [data-theme="dark"] .tt-evo-btn{ color:#c4b5fd; }
 .tt-evo .tt-plates-card{ max-height:88vh; overflow:auto; }
@@ -3601,4 +3600,4 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 :root[data-theme="dark"] .tt-notif-item{ background: rgba(255,255,255,.06); }
 :root[data-theme="dark"] .tt-notif-clear,
 :root[data-theme="dark"] .tt-notif-actions button{ background: rgba(255,255,255,.12); color: #fff; }
-.tt-notif-actions .tt-notif-go, .tt-notif-actions .tt-notif-go:hover{ background: #6d28d9 !important; color: #fff !important; border: 0; min-height: 40px; }
+.tt-notif-actions button.primary, .tt-notif-actions .tt-notif-go, .tt-notif-actions .tt-notif-go:hover{ background: #6d28d9 !important; color: #fff !important; border: 0; min-height: 40px; }

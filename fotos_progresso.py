@@ -6,7 +6,8 @@
 """
 import io
 import uuid
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, flash, jsonify, redirect, request, session, url_for
 
@@ -90,7 +91,7 @@ def enviar():
     try:
         dia = date.fromisoformat((request.form.get("data") or "").strip()).isoformat()
     except Exception:
-        dia = date.today().isoformat()
+        dia = datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
 
     caminho = f"{uid}/{dia}_{pose}_{uuid.uuid4().hex[:10]}.jpg"
     try:
@@ -108,6 +109,8 @@ def remover(foto_id):
     uid = session.get("usuario_id")
     if not uid:
         return jsonify({"ok": False}), 401
+    if foto_id > 2**62:
+        return jsonify({"ok": False}), 404
     sb = _service()
     rows = (sb.table("fotos_progresso").select("id,caminho").eq("id", foto_id).eq("usuario_id", uid)
             .limit(1).execute().data) or []

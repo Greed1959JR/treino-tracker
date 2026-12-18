@@ -7,7 +7,7 @@ Os endereços e os nomes das rotas são os mesmos de antes.
 from __future__ import annotations
 
 import time as _time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import g, jsonify, render_template, request, session
 
@@ -148,6 +148,10 @@ def _notif_prefetch(uid: str) -> dict:
     }
 
 
+def _kg(v):
+    return f"{v:g}".replace(".", ",")
+
+
 def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[dict]:
     """Monta notificações dinâmicas.
     Retorna lista de dicts: {id, title, body, created_at, actions[]}
@@ -186,8 +190,8 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                 "title": "Treino não finalizado",
                 "body": "Você iniciou um treino e não finalizou. Quer retomar ou finalizar?",
                 "actions": [
-                    {"label": "Retomar", "action": "/treino_sessao/"+str(s.get("id")), "type": "link"},
-                    {"label": "Finalizar agora", "action": "/notificacoes/finalizar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}, "primary": True},
+                    {"label": "Retomar", "action": f"/sessao/{s.get('id')}", "type": "link"},
+                    {"label": "Finalizar agora", "action": "/notificacoes/finalizar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}},
                     {"label": "Descartar", "action": "/notificacoes/descartar_sessao", "type": "post", "payload": {"sessao_id": s.get("id")}},
                 ]
             })
@@ -205,8 +209,8 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
             "title": "Convite de personal",
             "body": "Você recebeu um convite de acompanhamento.",
             "actions": [
-                {"label": "Aceitar", "action": "/convite/aceitar", "type": "post", "payload": {"invite_id": c.get("id")}, "primary": True},
-                {"label": "Recusar", "action": "/convite/recusar", "type": "post", "payload": {"invite_id": c.get("id")}},
+                {"label": "Aceitar", "action": f"/perfil/invites/{c.get('id')}/accept", "type": "post", "payload": {}, "primary": True},
+                {"label": "Recusar", "action": f"/perfil/invites/{c.get('id')}/reject", "type": "post", "payload": {}},
             ]
         })
 
@@ -239,7 +243,7 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                 "actions": [{"label": "Registrar", "action": "/checkins", "type": "link", "primary": True}],
             })
 
-    # B) Progressão travada (mesma carga por 3 sessões) -> +10%
+    # B) Progressão travada (mesma carga por 3 sessões) -> sobe um degrau de peso
     # Heurística simples: usa treino_sessao_series.
     ult_sessoes = pre["finalizadas"]
 
@@ -298,6 +302,15 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                     "avg_reps": (sum(reps)/len(reps)) if reps else 0
                 })
 
+        nomes = {}
+        repetidos = [e for e, h in history.items() if len(h) >= 3]
+        if repetidos:
+            try:
+                nomes = {r["id"]: r.get("nome") for r in (supabase.table("exercicios").select("id,nome")
+                                                         .in_("id", repetidos).execute()).data or []}
+            except Exception:
+                pass
+
         for eid, h in history.items():
             if len(h) < 3:
                 continue
@@ -306,7 +319,8 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
             if c0>0 and c0==c1==c2:
                 # reps não caíram (heurística)
                 if last3[0]["avg_reps"] >= last3[1]["avg_reps"] - 0.5:
-                    sug=round(c0*1.10, 2)
+                    # mesmo passo da sugestão que aparece dentro do treino (+10% dava 110 kg para quem usa 100)
+                    sug=c0 + (1 if c0 < 10 else 2 if c0 < 20 else 2.5)
                     treino_id=last3[0].get("treino_id")
                     nid=f"prog:{eid}:{treino_id}:{c0}"
                     if _is_dismissed(uid, nid):
@@ -315,7 +329,7 @@ def _build_notifications(uid: str, _prefetch_out: dict | None = None) -> list[di
                         "id": nid,
                         "created_at": now.isoformat(),
                         "title": "Hora de aumentar a carga",
-                        "body": f"Você repetiu {c0:g}kg por 3 sessões. Sugestão: {sug:g}kg (+10%).",
+                        "body": f"{nomes.get(eid) or 'Exercício'}: 3 treinos seguidos com {_kg(c0)} kg. Que tal {_kg(sug)} kg no próximo?",
                         "actions": [
                             {"label": "Aplicar sugestão", "action": "/notificacoes/aplicar_progressao", "type": "post", "payload": {"treino_id": treino_id, "exercicio_id": eid, "nova_carga": sug}, "primary": True}
                         ]
@@ -386,7 +400,7 @@ def notificacoes_painel():
 def notificacoes_dismiss():
     uid = session.get("usuario_id")
     data = request.get_json(silent=True) or {}
-    nid = (data.get("id") or "").strip()
+    nid = str(data.get("id") or "").strip()[:200]
     if nid:
         _dismiss(uid, nid)
     return jsonify({"ok": True})
@@ -404,12 +418,9 @@ def notificacoes_finalizar_sessao():
     data = request.get_json(silent=True) or {}
     sid = data.get("sessao_id")
     if sid:
-        try:
-            supabase.table("treino_sessoes").update(
-                {"finalizado_em": datetime.utcnow().isoformat()}
-            ).eq("id", sid).eq("usuario_id", uid).execute()
-        except Exception:
-            pass
+        supabase.table("treino_sessoes").update(
+            {"finalizado_em": datetime.now(timezone.utc).isoformat()}
+        ).eq("id", sid).eq("usuario_id", uid).is_("finalizado_em", "null").execute()
     return jsonify({"ok": True})
 
 
@@ -418,34 +429,26 @@ def notificacoes_descartar_sessao():
     data = request.get_json(silent=True) or {}
     sid = data.get("sessao_id")
     if sid:
-        try:
-            # apaga séries + exercícios + sessão (best effort)
-            exs = supabase.table("treino_sessao_exercicios").select("id").eq("sessao_id", sid).execute().data or []
-            ex_ids = [x.get("id") for x in exs if x.get("id")]
-            if ex_ids:
-                supabase.table("treino_sessao_series").delete().in_("treino_sessao_exercicio_id", ex_ids).execute()
-                supabase.table("treino_sessao_exercicios").delete().in_("id", ex_ids).execute()
-            supabase.table("treino_sessoes").delete().eq("id", sid).eq("usuario_id", uid).execute()
-        except Exception:
-            pass
+        # só treino ainda aberto; o banco apaga junto os exercícios e as séries dele
+        supabase.table("treino_sessoes").delete().eq("id", sid).eq("usuario_id", uid) \
+            .is_("finalizado_em", "null").execute()
     return jsonify({"ok": True})
 
 
 def notificacoes_aplicar_progressao():
-    uid = session.get("usuario_id")
     data = request.get_json(silent=True) or {}
     treino_id = data.get("treino_id")
     exercicio_id = data.get("exercicio_id")
-    nova_carga = data.get("nova_carga")
+    try:
+        nova_carga = float(data.get("nova_carga"))
+    except (TypeError, ValueError):
+        nova_carga = -1
 
-    if treino_id and exercicio_id and nova_carga is not None:
-        try:
-            # aplica no treino-modelo do usuário
-            supabase.table("treinos_exercicios").update(
-                {"carga": nova_carga}
-            ).eq("treino_id", treino_id).eq("exercicio_id", exercicio_id).execute()
-        except Exception:
-            pass
+    if treino_id and exercicio_id and 0 <= nova_carga <= 2000:
+        # aplica no treino da lista (a regra do banco só deixa mexer nos próprios)
+        supabase.table("treinos_exercicios").update(
+            {"carga": nova_carga}
+        ).eq("treino_id", treino_id).eq("exercicio_id", exercicio_id).execute()
 
     return jsonify({"ok": True})
 
