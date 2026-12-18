@@ -114,7 +114,8 @@ def _apagar_exercicios(sb, uid):
 def apagar_dados(sb, uid):
     """Apaga tudo que é da pessoa nas tabelas e no Storage (menos o login). Pode rodar de novo."""
     _apagar_fotos(sb, uid)
-    _opcional(lambda: _apagar(sb, "push_subscriptions", "usuario_id", [uid]))
+    for tabela in ("push_subscriptions", "avisos_preferencias", "avisos_enviados"):
+        _opcional(lambda: _apagar(sb, tabela, "usuario_id", [uid]))
     _opcional(lambda: _apagar_desafios(sb, uid))
 
     for tabela in ("personal_notes", "personal_invites", "personal_student_links"):

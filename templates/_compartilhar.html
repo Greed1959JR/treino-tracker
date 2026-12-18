@@ -1,0 +1,9 @@
+{# Imagem para postar. Precisa da variável `cartao` (dados lidos por js/share_card.js). #}
+<div class="tt-share-fmt" id="ttShareFmt" role="group" aria-label="Formato da imagem">
+  <button type="button" data-f="story" aria-pressed="true">Story</button>
+  <button type="button" data-f="feed" aria-pressed="false">Feed</button>
+</div>
+<img id="ttSharePreview" class="tt-share-prev" alt="Prévia da imagem para compartilhar" hidden>
+<button type="button" class="btn btn-purple w-100 mt-3" id="ttShareBtn">{{ icon('share','tt-ic-sm') }} Compartilhar imagem</button>
+<script type="application/json" id="ttShareData">{{ cartao|tojson }}</script>
+<script src="{{ url_for('static', filename='js/share_card.js') }}" defer></script>

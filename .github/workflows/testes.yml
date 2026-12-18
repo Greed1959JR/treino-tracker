@@ -1,0 +1,36 @@
+# Roda os testes sozinho a cada envio para o GitHub. Não usa chaves nem o banco de verdade.
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://exemplo.supabase.co
+      SUPABASE_ANON_KEY: a.b.c
+      SUPABASE_SERVICE_ROLE_KEY: a.b.c
+      FLASK_SECRET_KEY: so-para-os-testes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pyflakes
+      - name: Testes
+        run: python -m unittest discover tests -v
+      - name: Nomes que não existem no código
+        run: |
+          python -m pyflakes *.py | grep "undefined name" && exit 1 || true
+      - name: Servidor de produção sobe e responde
+        run: |
+          PORT=8123 gunicorn app:app > servidor.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8123/login > /dev/null && break; sleep 1; done
+          curl -sf localhost:8123/login | grep -qi "senha" || { cat servidor.log; exit 1; }
+          curl -sf localhost:8123/privacidade > /dev/null || { cat servidor.log; exit 1; }
+          curl -sfI localhost:8123/login | grep -i "^server: gunicorn"

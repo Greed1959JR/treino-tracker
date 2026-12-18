@@ -29,11 +29,9 @@
           {% endfor %}
         </div>
       {% endif %}
-      <button type="button" class="btn btn-purple w-100 mt-3" id="ttShareBtn">{{ icon('share','tt-ic-sm') }} Compartilhar treino</button>
-      <img id="ttSharePreview" class="tt-share-prev" alt="Prévia da imagem para compartilhar" hidden>
+      {% set cartao = resumo %}
+      {% include "_compartilhar.html" %}
     </div>
-    <script type="application/json" id="ttShareData">{{ resumo|tojson }}</script>
-    <script src="{{ url_for('static', filename='js/share_card.js') }}" defer></script>
   {% endif %}
 
   {% if total_mudancas > 0 %}

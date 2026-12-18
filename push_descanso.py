@@ -58,7 +58,7 @@ def _remover(endpoint):
         pass
 
 
-def enviar(usuario_id, titulo, corpo, url="/", tag="tt"):
+def enviar(usuario_id, titulo, corpo, url="/", tag="tt", ttl=120):
     """Envia push para todos os aparelhos do usuário. Retorna quantos receberam."""
     if not ativo():
         return 0
@@ -73,7 +73,7 @@ def enviar(usuario_id, titulo, corpo, url="/", tag="tt"):
                 data=dados,
                 vapid_private_key=os.getenv("VAPID_PRIVATE_KEY").strip(),
                 vapid_claims={"sub": (os.getenv("VAPID_SUBJECT") or "https://treino-tracker.onrender.com").strip()},
-                ttl=120,
+                ttl=ttl,
                 headers={"Urgency": "high"},
                 timeout=10,
             )
