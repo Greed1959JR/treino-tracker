@@ -18,6 +18,7 @@
       <a href="{{ url_for('ver_treinos') }}">{{ icon('dumbbell','tt-ic-sm') }} Treinos</a>
       <a href="{{ url_for('historico') }}">{{ icon('history','tt-ic-sm') }} Histórico</a>
       <a href="{{ url_for('perfil') }}">{{ icon('user','tt-ic-sm') }} Perfil</a>
+      <button type="button" id="ttTelaAcesa" class="tt-tela-btn" role="switch" aria-checked="true" hidden>{{ icon('sun','tt-ic-sm') }} Tela sempre acesa</button>
       <div class="tt-kebab-sep"></div>
       <a href="{{ url_for('ver_treinos') }}">← Sair da sessão</a>
     </div>
@@ -198,6 +199,7 @@
         <div class="tt-set-tools">
           <button type="button" class="tt-set-add">{{ icon('plus','tt-ic-sm') }} Série</button>
           <button type="button" class="tt-set-del" aria-label="Remover última série">−</button>
+          <button type="button" class="tt-warm-btn">{{ icon('flame','tt-ic-sm') }} Aquecer</button>
           <button type="button" class="tt-plates-btn">{{ icon('plate','tt-ic-sm') }} Anilhas</button>
           <button type="button" class="tt-biset-btn" data-superset="{{ it.superset or '' }}">{{ icon('layers','tt-ic-sm') }} {{ 'Bi-set ' ~ it.superset if it.superset else 'Bi-set' }}</button>
         </div>

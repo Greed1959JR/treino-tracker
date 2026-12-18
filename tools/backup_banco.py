@@ -33,7 +33,8 @@ BUCKET = "progresso"
 # ordem para restaurar: primeiro quem os outros usam como referência
 ORDEM = ["perfis", "usuarios", "grupos_musculares", "exercicios", "exercise_aliases", "treinos",
          "treinos_exercicios", "treino_sessoes", "treino_sessao_exercicios", "treino_sessao_series",
-         "checkins", "desafios", "desafio_participantes", "avisos_preferencias", "avisos_enviados"]
+         "checkins", "desafios", "desafio_participantes", "avisos_preferencias", "avisos_enviados",
+         "corpo_perfil"]
 
 
 def definicoes():

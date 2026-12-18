@@ -867,6 +867,10 @@ push_descanso.init(app, lambda: get_supabase_client(use_service_role=True))
 import avisos
 avisos.init(app, lambda: get_supabase_client(use_service_role=True), push_descanso.enviar,
             lambda g, nome: ex_media(g, nome))
+import relatorios  # corpo (mapa muscular) e relatório do mês
+relatorios.init(app)
+import corpo_vivo  # desenho do corpo que muda a cada check-in
+corpo_vivo.init(app, lambda: get_supabase_client(use_service_role=True))
 if os.getenv("RENDER") == "true":
     avisos.iniciar()
 
@@ -2129,7 +2133,8 @@ def _sync_sessao_exercicios_ordem(sessao_id: str, treino_id: str):
 
 def _ensure_sessao_series(sessao_id: str):
     """Garante que existam linhas em treino_sessao_series para cada exercício da sessão.
-    Idempotente se existir UNIQUE(treino_sessao_exercicio_id, numero_serie) e usarmos UPSERT.
+    Só cria para exercício que ainda não tem nenhuma: quem toca em "Iniciar" de novo no meio do
+    treino não pode perder as séries já marcadas.
     """
     itens = (
         supabase.table("treino_sessao_exercicios")
@@ -2139,10 +2144,17 @@ def _ensure_sessao_series(sessao_id: str):
         .data
     ) or []
 
+    ids = [it["id"] for it in itens if it.get("id")]
+    if not ids:
+        return
+    ja_tem = {s["treino_sessao_exercicio_id"] for s in
+              (supabase.table("treino_sessao_series").select("treino_sessao_exercicio_id")
+               .in_("treino_sessao_exercicio_id", ids).execute().data or [])}
+
     inserts = []
     for it in itens:
         sxe_id = it.get("id")
-        if not sxe_id:
+        if not sxe_id or sxe_id in ja_tem:
             continue
 
         try:
@@ -3158,6 +3170,12 @@ def checkins():
         if all(payload.get(k) is None for k in ["peso", "cintura", "peito", "braco", "quadril"]):
             flash("Preencha pelo menos um campo (peso ou medida).", "warning")
             return redirect(url_for("checkins"))
+        for k, (a, b) in corpo_vivo.LIMITES.items():
+            if payload[k] is not None and not a <= payload[k] <= b:
+                flash(f"Confira: {corpo_vivo.NOMES[k].lower()}.", "warning")
+                return redirect(url_for("checkins"))
+        if request.form.get("roupa") in ("-1", "0", "1"):  # só aparece depois das perguntas sobre o corpo
+            payload["roupa"] = int(request.form["roupa"])
 
         try:
             # upsert por (usuario_id,data) (requer UNIQUE no banco)
@@ -3171,7 +3189,7 @@ def checkins():
     # GET: lista + dados para gráfico
     rows = (
         supabase.table("checkins")
-        .select("id,data,peso,cintura,peito,braco,quadril")
+        .select("*")
         .eq("usuario_id", usuario_id)
         .order("data", desc=True)
         .limit(365)
@@ -3223,6 +3241,7 @@ def checkins():
 
     return render_template(
         "checkins.html",
+        vivo=corpo_vivo.para_tela(usuario_id, rows),
         pontos=pontos,
         fotos=fotos,
         hoje=date.today().isoformat(),
@@ -3974,7 +3993,8 @@ def salvar_serie_sessao(sxe_id):
     # resumo do exercício: nº de séries e melhor série feita (sem aquecimento)
     try:
         todas = _series_da_sessao([sxe_id]).get(sxe_id, [])
-        upd = {"series": max([s.get("numero_serie") or 0 for s in todas] + [numero])}
+        # aquecimento fica de fora: "series" é o que o próximo treino vai repetir
+        upd = {"series": max(1, sum((s.get("tipo") or "N") != "A" for s in todas))}
         feitas = [s for s in todas if s.get("concluida") and (s.get("tipo") or "N") != "A"
                   and s.get("carga") is not None]
         if feitas:
@@ -3995,7 +4015,8 @@ def remover_serie_sessao(sxe_id, numero):
     assert_sessao_exercicio_owner(sxe_id)
     supabase.table("treino_sessao_series").delete() \
         .eq("treino_sessao_exercicio_id", sxe_id).eq("numero_serie", numero).execute()
-    supabase.table("treino_sessao_exercicios").update({"series": max(1, numero - 1)}).eq("id", sxe_id).execute()
+    restantes = sum((s.get("tipo") or "N") != "A" for s in _series_da_sessao([sxe_id]).get(sxe_id, []))
+    supabase.table("treino_sessao_exercicios").update({"series": max(1, restantes)}).eq("id", sxe_id).execute()
     return jsonify({"ok": True})
 
 
@@ -4068,11 +4089,13 @@ def treino_em_andamento(sessao_id):
             n = int(i.get("series") or 0) or 1
             lst = [{"numero_serie": k, "carga": i.get("carga"), "repeticoes": i.get("repeticoes"),
                     "concluida": bool(i.get("concluido")), "tipo": "N"} for k in range(1, n + 1)]
-        ant = h.get("anterior") or []
-        for k, s in enumerate(lst):
+        # "Anterior": aquecimento compara com aquecimento, série de trabalho com série de trabalho
+        ant = [a for a in (h.get("anterior") or []) if a.get("tipo") != "A"]
+        filas = {True: iter([a for a in (h.get("anterior") or []) if a.get("tipo") == "A"]), False: iter(ant)}
+        for s in lst:
             s["tipo"] = (s.get("tipo") or "N")
             s["carga_txt"] = _fmt_kg(_num(s.get("carga")))
-            a = ant[k] if k < len(ant) else None
+            a = next(filas[s["tipo"] == "A"], None)
             s["anterior_txt"] = (f"{_fmt_kg(a['carga'])} kg × {a['reps'] or '-'}" if a and a.get("carga") is not None
                                  else (f"{a['reps']} reps" if a and a.get("reps") else "—"))
         i["series_lista"] = lst

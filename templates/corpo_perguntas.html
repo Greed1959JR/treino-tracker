@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_corpo.html" import corpo %}
+{% block title %}Como está seu corpo · Treino Tracker{% endblock %}
+{% block topbar_title %}Seu corpo{% endblock %}
+
+{% macro bolha(nome, valor, texto) %}
+<label class="tt-perg-op"><input type="radio" name="{{ nome }}" value="{{ valor }}" required {% if v.get(nome)|string == valor|string %}checked{% endif %}><span>{{ texto }}</span></label>
+{% endmacro %}
+{% macro campo(nome, rotulo, ex, obrigatorio=False) %}
+<div class="col-6"><label class="form-label" for="p_{{ nome }}">{{ rotulo }}</label>
+  <input type="text" inputmode="decimal" id="p_{{ nome }}" name="{{ nome }}" class="form-control" placeholder="ex: {{ ex }}" value="{{ (v.get(nome) or '')|string|replace('.0','')|replace('.', ',') }}" {% if obrigatorio %}required{% endif %}></div>
+{% endmacro %}
+
+{% block content %}
+<div class="tt-page-head">
+  <div>
+    <h1 class="tt-h1">Como está seu corpo hoje?</h1>
+    <div class="tt-subtle">Não precisa ser exato. {{ icon('lock','tt-ic-sm') }} Só você vê as respostas.</div>
+  </div>
+</div>
+
+<form method="POST" class="tt-perg" id="ttPerg">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <fieldset class="tt-card p-3">
+    <legend>1. Qual desenho usar?</legend>
+    <div class="tt-perg-linha">{{ bolha('figura', 'm', 'Masculino') }}{{ bolha('figura', 'f', 'Feminino') }}</div>
+  </fieldset>
+
+  <fieldset class="tt-card p-3">
+    <legend>2. Altura e peso</legend>
+    <div class="row g-2">{{ campo('altura_cm', 'Altura (cm)', '175', True) }}{{ campo('peso', 'Peso (kg)', '78', True) }}</div>
+  </fieldset>
+
+  <fieldset class="tt-card p-3">
+    <legend>3. Qual figura parece mais com você hoje?</legend>
+    <div class="tt-perg-figs">
+      {% for i in range(5) %}
+        <label><input type="radio" name="silhueta" value="{{ i + 1 }}" required aria-label="Figura {{ i + 1 }} de 5, da mais fina para a mais larga" {% if v.get('silhueta')|string == (i + 1)|string %}checked{% endif %}>
+          {{ corpo({}, '', True, opcoes[v.get('figura') if v.get('figura') in opcoes else 'm'][i]) }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <fieldset class="tt-card p-3">
+    <legend>4. Dá para ver seus músculos?</legend>
+    <div class="tt-perg-linha">{{ bolha('definicao', 1, 'Quase nada') }}{{ bolha('definicao', 2, 'Um pouco') }}{{ bolha('definicao', 3, 'Bastante') }}</div>
+  </fieldset>
+
+  <fieldset class="tt-card p-3">
+    <legend>5. O que você quer?</legend>
+    <div class="tt-perg-linha is-2">{% for k, t in objetivos.items() %}{{ bolha('objetivo', k, t) }}{% endfor %}</div>
+  </fieldset>
+
+  <details class="tt-card p-3">
+    <summary>Tem fita métrica? <span class="tt-subtle">Opcional, deixa o desenho mais certo</span></summary>
+    <div class="row g-2 mt-1">{{ campo('cintura', 'Cintura (cm)', '86') }}{{ campo('peito', 'Peito (cm)', '102') }}{{ campo('braco', 'Braço (cm)', '35') }}{{ campo('quadril', 'Quadril (cm)', '98') }}</div>
+  </details>
+
+  <button type="submit" class="tt-btn tt-btn-primary tt-btn-block tt-press">{{ 'Salvar respostas' if tem_perfil else 'Ver meu desenho' }}</button>
+  <p class="tt-subtle small text-center m-0">O peso e as medidas também entram como check-in de hoje.</p>
+</form>
+
+{% if tem_perfil %}
+<form method="POST" action="{{ url_for('corpo_vivo.apagar') }}" class="mt-3" id="ttPergApagar">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+  <button type="submit" class="tt-btn tt-btn-ghost tt-btn-block tt-press">Apagar minhas respostas</button>
+</form>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/corpo_vivo.js') }}"></script>
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    var opcoes = {{ opcoes|tojson }}, figs = document.querySelectorAll('.tt-perg-figs svg');
+    document.querySelectorAll('input[name=figura]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        figs.forEach(function (s, i) { ttCorpoAnimar(s, opcoes[r.value][i], 350); });
+      });
+    });
+    var ap = document.getElementById('ttPergApagar');
+    if (ap) ap.addEventListener('submit', function (e) {
+      if (!confirm('Apagar suas respostas? O desenho some, mas os check-ins continuam.')) e.preventDefault();
+    });
+  })();
+</script>
+{% endblock %}

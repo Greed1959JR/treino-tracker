@@ -79,11 +79,8 @@ def _por_lotes(tabela, campos, coluna, ids, ordem):
     return achou
 
 
-def semana_de(uid, inicio):
-    """Resumo da semana que começa em `inicio`, pronto para a tela e para a notificação."""
-    sessoes = {s: d for s, d in _sessoes(uid).items() if d and d <= inicio + timedelta(days=6)}
-    if not any(d >= inicio for d in sessoes.values()):
-        sessoes = {}  # semana sem treino: não precisa buscar o histórico
+def execucoes_de(sessoes):
+    """Exercícios feitos nessas sessões, cada um com a sua `series_lista`."""
     execs = _por_lotes("treino_sessao_exercicios", "id,sessao_id,exercicio_id,carga,series,repeticoes",
                        "sessao_id", sessoes, "id")
     series = {}
@@ -92,9 +89,25 @@ def semana_de(uid, inicio):
         series.setdefault(s["treino_sessao_exercicio_id"], []).append(s)
     for e in execs:
         e["series_lista"] = series.get(e["id"], [])
-    da_semana = {e["exercicio_id"] for e in execs if e.get("exercicio_id") and sessoes[e["sessao_id"]] >= inicio}
-    ex_map = {x["id"]: x for x in _por_lotes("exercicios", "id,nome,grupo,gif", "id", da_semana, "id")}
-    r = estatisticas.resumo_semana(execs, sessoes, ex_map, inicio)
+    return execs
+
+
+def exercicios_por_id(ids):
+    return {x["id"]: x for x in _por_lotes("exercicios", "id,nome,grupo,gif", "id", {i for i in ids if i}, "id")}
+
+
+def semana_de(uid, inicio):
+    """Resumo da semana que começa em `inicio`, pronto para a tela e para a notificação."""
+    sessoes = {s: d for s, d in _sessoes(uid).items() if d and d <= inicio + timedelta(days=6)}
+    if not any(d >= inicio for d in sessoes.values()):
+        sessoes = {}  # semana sem treino: não precisa buscar o histórico
+    execs = execucoes_de(sessoes)
+    ex_map = exercicios_por_id(e.get("exercicio_id") for e in execs if sessoes[e["sessao_id"]] >= inicio)
+    return _para_tela(estatisticas.resumo_semana(execs, sessoes, ex_map, inicio), ex_map)
+
+
+def _para_tela(r, ex_map):
+    """Acrescenta os textos prontos e a figura do exercício de destaque."""
     r["volume_txt"] = _milhar(r["volume"])
     for rec in r["recordes"]:
         rec["carga"], rec["antes"] = _kg(rec["carga"]), _kg(rec["antes"])
@@ -124,7 +137,8 @@ def semana():
                         [r["volume_txt"] + " kg", "volume"], [str(r["series"]), "séries"]],
               "recordes": [{"nome": x["nome"], "carga": x["carga"]} for x in r["recordes"]],
               "exercicios": r["nomes"][:8], "n_exercicios": len(r["nomes"]), "figura": fig}
-    return render_template("semana.html", r=r, periodo=periodo, cartao=cartao, esta=inicio == atual,
+    cores, musculos = estatisticas.volume_na_tela(r["musculos"])
+    return render_template("semana.html", r=r, cores=cores, musculos=[m for m in musculos if m["n"]], periodo=periodo, cartao=cartao, esta=inicio == atual,
                            anterior=(inicio - timedelta(days=7)).isoformat(),
                            proxima=(inicio + timedelta(days=7)).isoformat() if inicio < atual else None)
 

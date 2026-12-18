@@ -1,0 +1,69 @@
+{# Cartão "Seu corpo mudando" da tela de medidas. Precisa de `vivo` (corpo_vivo.para_tela). #}
+{% from "_corpo.html" import corpo %}
+<div class="tt-card p-3 mb-3" id="corpo-vivo">
+{% if not vivo.perfil %}
+  <div class="tt-vivo-convite">
+    <div class="tt-vivo-fila" aria-hidden="true">
+      {% for f in [{'ombro':1.08,'peito':1.16,'cintura':1.4,'quadril':1.2,'braco':1.1,'perna':1.12,'musculo':0.1}, {'ombro':1.05,'peito':1.08,'cintura':1.14,'quadril':1.06,'braco':1.08,'perna':1.05,'musculo':0.4}, {'ombro':1.1,'peito':1.1,'cintura':0.94,'quadril':0.98,'braco':1.2,'perna':1.05,'musculo':0.95}] %}
+        {{ corpo({}, '', True, f) }}
+      {% endfor %}
+    </div>
+    <h2 class="tt-section-h mt-2">Veja seu corpo mudar a cada check-in</h2>
+    <p class="tt-subtle mb-3">Responda 5 perguntas rápidas. O app desenha um corpo parecido com o seu, e ele muda junto com você. Só você vê.</p>
+    <a class="tt-btn tt-btn-primary tt-btn-block tt-press" href="{{ url_for('corpo_vivo.perguntas') }}">Montar meu desenho</a>
+  </div>
+{% else %}
+  {% set ps = vivo.passos %}
+  <div class="d-flex align-items-center justify-content-between gap-2">
+    <h2 class="tt-section-h m-0">Seu corpo mudando</h2>
+    <a class="tt-btn tt-btn-ghost tt-btn-sm tt-press" href="{{ url_for('corpo_vivo.perguntas') }}">{{ icon('edit','tt-ic-sm') }} Respostas</a>
+  </div>
+  {% if not ps %}
+    <p class="tt-subtle mt-2 mb-0">Faça um check-in com seu peso para o desenho aparecer.</p>
+  {% else %}
+    <div class="tt-vivo-dupla">
+      <figure>{{ corpo({}, 'Desenho aproximado do seu corpo no primeiro check-in', True, ps[0].forma) }}<figcaption>Começo<b>{{ ps[0].data }}</b></figcaption></figure>
+      {% if ps|length > 1 %}
+        <figure id="ttVivoAgora">{{ corpo({}, 'Desenho aproximado do seu corpo neste check-in', True, ps[0].forma) }}<figcaption><span>Agora</span><b>{{ ps[-1].data }}</b></figcaption></figure>
+      {% else %}
+        <figure class="is-futuro">{{ corpo({}, '', True, ps[0].forma) }}<figcaption>Próximo check-in<b>{{ vivo.proximo }}</b></figcaption></figure>
+      {% endif %}
+    </div>
+    {% if ps|length > 1 %}
+      {% if ps|length > 2 %}
+        <input type="range" class="tt-vivo-faixa" id="ttVivoFaixa" min="1" max="{{ ps|length - 1 }}" value="{{ ps|length - 1 }}" aria-label="Escolher o check-in">
+        <div class="tt-subtle small text-center">Arraste para ver cada check-in</div>
+      {% endif %}
+      <div class="tt-vivo-mudou" id="ttVivoMudou" aria-live="polite"></div>
+      <p class="tt-subtle small mt-2 mb-0">O desenho é aproximado e exagera um pouco a mudança para dar para ver. O sinal ≈ é estimativa; medindo com fita fica mais certo.</p>
+      <p class="mt-2 mb-0"><b>Próximo check-in: {{ vivo.proximo }}.</b></p>
+      <script type="application/json" id="ttVivoDados">{{ ps|tojson }}</script>
+      <script nonce="{{ csp_nonce }}">
+        document.addEventListener('DOMContentLoaded', function () {
+          var ps = JSON.parse(document.getElementById('ttVivoDados').textContent);
+          var fig = document.getElementById('ttVivoAgora'), svg = fig.querySelector('svg');
+          var faixa = document.getElementById('ttVivoFaixa'), mudou = document.getElementById('ttVivoMudou');
+          function mostrar(i, ms) {
+            var p = ps[i];
+            ttCorpoAnimar(svg, p.forma, ms);
+            fig.querySelector('figcaption span').textContent = i === ps.length - 1 ? 'Agora' : 'Check-in ' + (i + 1);
+            fig.querySelector('figcaption b').textContent = p.data;
+            mudou.textContent = '';
+            p.mudou.forEach(function (m) {
+              var s = document.createElement('span'), b = document.createElement('b');
+              if (m.bom) s.className = 'bom';
+              b.textContent = m.txt; s.append(m.nome + ' ', b); mudou.append(s);
+            });
+          }
+          if (faixa) faixa.addEventListener('input', function () { mostrar(+faixa.value, 250); });
+          mostrar(ps.length - 1, 1400);
+        });
+      </script>
+    {% else %}
+      <p class="mt-2 mb-0">Este é o seu ponto de partida. {% if vivo.na_hora %}<b>Já dá para fazer o próximo check-in</b> e ver o que mudou.{% else %}Volte <b>{{ vivo.proximo }}</b> e veja o que mudou.{% endif %}</p>
+    {% endif %}
+    {% if vivo.aviso %}<p class="tt-vivo-aviso mt-2 mb-0">{{ vivo.aviso }}</p>{% endif %}
+  {% endif %}
+{% endif %}
+</div>
+<script src="{{ url_for('static', filename='js/corpo_vivo.js') }}"></script>
