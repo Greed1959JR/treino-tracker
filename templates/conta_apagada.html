@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Conta apagada · Treino Tracker{% endblock %}
+{% block content %}
+<div class="tt-texto">
+  <h1 class="tt-h1">Sua conta foi apagada</h1>
+  <p>Seus dados saíram do Treino Tracker. Obrigado por ter treinado com a gente.</p>
+  <a class="tt-btn tt-btn-ghost" href="{{ url_for('cadastro') }}">Criar uma conta nova</a>
+</div>
+<script nonce="{{ csp_nonce }}">
+  // apaga o que ficou guardado neste aparelho (telas offline e séries na fila)
+  try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
+  if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
+</script>
+{% endblock %}

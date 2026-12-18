@@ -52,6 +52,21 @@ import app as A  # noqa: E402
 VERDE, VERMELHO, FIM = "\033[32m", "\033[31m", "\033[0m"
 
 
+def abrir(c, url) -> bool:
+    """Abre a tela, mostra o resultado e diz se deu certo."""
+    t0 = time.perf_counter()
+    try:
+        r = c.get(url)
+        ok, info = r.status_code == 200, f"{r.status_code}"
+        if url == "/desafios" and r.status_code == 503:
+            ok, info = True, "falta rodar o SQL dos desafios"
+    except Exception as e:  # noqa: BLE001
+        ok, info = False, f"erro: {e}"
+    ms = int((time.perf_counter() - t0) * 1000)
+    print(f"{VERDE if ok else VERMELHO}{'✓' if ok else '✗'}{FIM} {url:<60} {info:>4}  {ms:>5} ms")
+    return ok
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--usuario", help="nome de usuário para entrar (padrão: dono de algum treino)")
@@ -81,7 +96,7 @@ def main(argv=None) -> int:
 
     telas = ["/menu", "/ver_treinos", "/historico", "/analytics", "/prs", "/checkins", "/programas",
              "/perfil", "/boas-vindas", "/criar_treino", "/push/chave", "/notificacoes/painel",
-             "/exportar/historico.csv"]
+             "/exportar/historico.csv", "/privacidade", "/apagar-conta", "/desafios"]
     if treino:
         telas += [f"/treino/{treino}", f"/treino/{treino}/editar", f"/treino/{treino}/adicionar_exercicios"]
     if sessao:
@@ -116,18 +131,16 @@ def main(argv=None) -> int:
     telas.append("/boas-vindas?passo=sugestao")
 
     for url in telas:
-        t0 = time.perf_counter()
-        try:
-            r = c.get(url)
-            ms = int((time.perf_counter() - t0) * 1000)
-            ok = r.status_code == 200
-            info = f"{r.status_code}"
-        except Exception as e:  # noqa: BLE001
-            ms, ok, info = int((time.perf_counter() - t0) * 1000), False, f"erro: {e}"
-        if not ok:
-            falhas += 1
-        cor = VERDE if ok else VERMELHO
-        print(f"{cor}{'✓' if ok else '✗'}{FIM} {url:<60} {info:>4}  {ms:>5} ms")
+        falhas += not abrir(c, url)
+
+    # 3) telas do coach, com um vínculo SIMULADO (o usuário de teste como aluno dele mesmo)
+    if treino:
+        A._is_coach_mode = lambda: True
+        A._coach_has_permission = lambda *a, **k: True
+        for url in ("/coach", "/coach/notas", f"/coach/aluno/{uid}", f"/coach/aluno/{uid}/criar-treino",
+                    f"/coach/aluno/{uid}/treino/{treino}", f"/coach/aluno/{uid}/treino/{treino}/adicionar"):
+            telas.append(url)
+            falhas += not abrir(c, url)
 
     print()
     if _tentativas:

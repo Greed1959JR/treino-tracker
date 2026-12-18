@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Política de privacidade · Treino Tracker{% endblock %}
+{% block topbar_title %}Privacidade{% endblock %}
+
+{% block content %}
+<div class="tt-texto">
+  <h1 class="tt-h1">Política de privacidade</h1>
+  <p class="tt-subtle">Atualizada em {{ atualizada_em }}</p>
+  <p>O Treino Tracker guarda o que você registra para mostrar seus treinos e sua evolução. Não vendemos seus dados e não mostramos anúncios.</p>
+
+  <h2>O que guardamos</h2>
+  <ul>
+    <li><b>Conta:</b> nome, senha (guardada de forma embaralhada, ninguém consegue ler) e e-mail de recuperação, se você informar.</li>
+    <li><b>Treinos:</b> seus treinos, exercícios, séries, cargas, comentários, datas e meta semanal.</li>
+    <li><b>Corpo:</b> peso, medidas e fotos de progresso, só se você registrar. São dados de saúde, e preencher é opcional.</li>
+    <li><b>Personal:</b> se você usar esse modo, nome profissional, contato, apresentação, convites, vínculos e notas.</li>
+    <li><b>Desafios:</b> se você entrar em um, o apelido que escolher.</li>
+    <li><b>Notificações:</b> se você ligar, o endereço de envio do seu aparelho e o modelo do navegador.</li>
+    <li><b>Acesso:</b> o endereço de internet (IP), usado para segurança e registrado pela hospedagem.</li>
+  </ul>
+
+  <h2>Para que usamos</h2>
+  <p>Para fazer o app funcionar: entrar na conta, registrar treinos, calcular sua evolução, recuperar a senha, avisar do fim do descanso e proteger contra abuso. Dados do corpo são usados com o seu consentimento, dado quando você decide registrar. Você pode voltar atrás apagando a conta.</p>
+
+  <h2>Quem mais pode ver</h2>
+  <ul>
+    <li><b>Seu personal:</b> se você aceitar o convite, ele vê seu nome, seu e-mail de recuperação e seus treinos, e pode montar treinos para você.</li>
+    <li><b>Participantes de um desafio:</b> veem seu apelido e em quantos dias você treinou no período. Não veem cargas, peso nem fotos.</li>
+    <li><b>Administrador do app:</b> tem acesso técnico ao banco, para manutenção, suporte e cópias de segurança.</li>
+  </ul>
+
+  <h2>Empresas que processam os dados para o app</h2>
+  <ul>
+    <li><b>Supabase:</b> banco de dados, login e fotos.</li>
+    <li><b>Render:</b> hospedagem do site.</li>
+    <li><b>Resend:</b> envia o e-mail de recuperação de senha.</li>
+    <li><b>OpenAI:</b> só se você usar o "IA Treinos". Recebe o pedido e o que você preencher naquela tela, como idade, peso, objetivo e restrições. Seu nome não é incluído.</li>
+    <li><b>Serviço de notificações do seu navegador</b> (Google, Apple ou Mozilla): só se você ligar as notificações.</li>
+    <li><b>Sentry:</b> quando ativado, recebe detalhes técnicos de erros, sem nome, e-mail ou formulários.</li>
+    <li><b>Google Fonts e jsDelivr:</b> entregam letras e estilos da página e, por isso, recebem seu IP.</li>
+  </ul>
+  <p>Algumas dessas empresas ficam fora do Brasil, então seus dados podem ser processados em outros países.</p>
+
+  <h2>No seu aparelho</h2>
+  <p>Usamos um cookie para manter você conectado. O app também guarda suas preferências e as últimas telas abertas, para funcionar sem internet. As telas guardadas são apagadas quando você sai da conta.</p>
+
+  <h2>Por quanto tempo</h2>
+  <p>Enquanto a conta existir. Ao apagar a conta, os dados saem do app na hora. Cópias de segurança antigas podem guardá-los por até 8 semanas.</p>
+
+  <h2>Seus direitos</h2>
+  <p>A lei brasileira (LGPD) garante que você possa ver, corrigir, levar e apagar seus dados, e retirar o consentimento. No app você pode:</p>
+  <ul>
+    <li>baixar seu histórico em <b>Perfil → Exportar histórico</b>;</li>
+    <li>apagar tudo em <a href="{{ url_for('conta.apagar_conta') }}">Apagar minha conta</a>.</li>
+  </ul>
+  {% if contato %}<p>Para outros pedidos ou dúvidas, fale com <b>{{ contato }}</b>.</p>{% endif %}
+
+  <h2>Mudanças</h2>
+  <p>Se esta política mudar, a data no topo muda junto.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-br">
+<meta charset="utf-8">
+<title>Gerador 3D de exercícios</title>
+<style>
+body { font: 14px system-ui; margin: 6px } #g { display: flex; flex-wrap: wrap; gap: 4px }
+figure { margin: 0; border: 1px solid #ddd; line-height: 0 } figcaption { font-size: 12px; line-height: 16px; color: #a00 }
+</style>
+<div id="st">pronto</div><div id="g"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="motor.js"></script>
+<script src="exercicios.js"></script>
+<script>
+F3 = build3();
+const N = 24, st = document.getElementById('st'), g = document.getElementById('g');
+const fase = (ex, u) => ex.ciclo ? u : (1 - Math.cos(2 * Math.PI * u)) / 2;
+function quadro(ex, u, w) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = w;
+  x.imageSmoothingQuality = 'high'; x.drawImage(render3(ex, fase(ex, u)), 0, 0, w, w); return c;
+}
+const pausa = () => new Promise(r => setTimeout(r));
+// folha de conferência: início, meio e fim de cada exercício
+async function folha(nomes = Object.keys(EX), w = 200) {
+  g.textContent = '';
+  for (const n of nomes) {
+    const f = document.createElement('figure'), t = document.createElement('figcaption'); t.textContent = n; f.append(t);
+    try { for (const u of EX[n].ciclo ? [0, 0.25, 0.75] : [0, 0.25, 0.5]) f.append(quadro(EX[n], u, w)); } catch (e) { t.textContent += ': ' + e.message; }
+    g.append(f); await pausa();
+  }
+  st.textContent = 'folha pronta';
+}
+// desenha tudo e envia ao servidor, que grava em static/gifs
+async function gerar(nomes = Object.keys(EX)) {
+  let i = 0;
+  for (const n of nomes) {
+    for (let q = 0; q < (EX[n].ciclo ? N : N / 2 + 1); q++) {
+      const b = await new Promise(r => quadro(EX[n], q / N, W).toBlob(r, 'image/png'));
+      const r = await fetch('/quadro/' + n + '/' + q, { method: 'POST', body: b }); if (!r.ok) throw new Error(n + ' ' + r.status);
+    }
+    const r = await fetch('/fim/' + n + '/' + N, { method: 'POST' }); if (!r.ok) throw new Error(n + ' ' + r.status);
+    st.textContent = 'gerados ' + (++i) + '/' + nomes.length;
+  }
+  st.textContent = 'TUDO PRONTO ' + i;
+}
+</script>
+</html>

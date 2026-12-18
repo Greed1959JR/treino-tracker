@@ -39,7 +39,7 @@
 
 {% if instrucao %}<div class="tt-card p-3 mt-3">{{ como_fazer(instrucao) }}</div>{% endif %}
 
-{% if exercicio.gif %}
+{% if ex_media(exercicio.gif, exercicio.nome).anim %}
   <div class="tt-card p-3 mt-3 text-center">
     {{ ex_img(exercicio.gif, alt=exercicio.nome, style='max-width: 320px; width: 100%; height: auto; border-radius: 14px;') }}
   </div>

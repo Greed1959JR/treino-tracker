@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Apagar minha conta · Treino Tracker{% endblock %}
+{% block topbar_title %}Apagar conta{% endblock %}
+
+{% block content %}
+<div class="tt-texto">
+  <h1 class="tt-h1">Apagar minha conta</h1>
+  <p>Isso apaga <b>para sempre</b> a sua conta no Treino Tracker. Não dá para desfazer.</p>
+
+  <h2>O que é apagado</h2>
+  <ul>
+    <li>Seu login, nome e e-mail de recuperação</li>
+    <li>Seus treinos e todo o histórico, com séries e cargas</li>
+    <li>Peso, medidas e fotos de progresso</li>
+    <li>Notificações, convites, notas e vínculos com personal ou alunos</li>
+    <li>Sua participação em desafios</li>
+  </ul>
+
+  <h2>O que continua no app</h2>
+  <ul>
+    <li>Treinos que você montou para alunos ficam com eles, sem a ligação com você.</li>
+    <li>Exercícios que você criou e que outra pessoa usa no treino dela, também sem a ligação com você.</li>
+  </ul>
+  <p class="tt-subtle">Cópias de segurança antigas podem guardar seus dados por até 8 semanas. Depois disso são substituídas.</p>
+
+  {% if 'usuario_id' not in session %}
+    <div class="tt-card p-3 mt-3">
+      <p>Entre na sua conta e depois abra <b>Perfil → Apagar minha conta</b>.</p>
+      <a class="tt-btn tt-btn-primary tt-btn-block" href="{{ url_for('login') }}">Entrar</a>
+    </div>
+  {% elif admin %}
+    <div class="tt-card p-3 mt-3">A conta de administrador não pode ser apagada por aqui.</div>
+  {% else %}
+    <p>Quer guardar seu histórico? <a href="{{ url_for('exportar_historico_csv') }}" download>Baixe o arquivo CSV</a> antes.</p>
+    <form method="POST" action="{{ url_for('conta.apagar_conta') }}" class="tt-card p-3 mt-3" id="ttApagar">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <label for="senha" class="form-label">Sua senha</label>
+      <div class="tt-password-wrapper mb-3">
+        <input type="password" class="form-control" id="senha" name="senha" autocomplete="current-password" required>
+        <button type="button" class="tt-toggle-password" data-target="senha" aria-label="Mostrar ou ocultar senha"></button>
+      </div>
+      <label for="confirmar" class="form-label">Escreva <b>APAGAR</b> para confirmar</label>
+      <input type="text" class="form-control mb-3" id="confirmar" name="confirmar" autocomplete="off" autocapitalize="characters" required>
+      <button type="submit" class="btn btn-danger btn-lg w-100">Apagar minha conta</button>
+      <a class="tt-btn tt-btn-ghost tt-btn-block mt-2" href="{{ url_for('perfil') }}">Cancelar</a>
+    </form>
+    <script nonce="{{ csp_nonce }}">
+      document.getElementById('ttApagar').addEventListener('submit', function () {
+        var b = this.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Apagando…';
+      });
+    </script>
+  {% endif %}
+</div>
+{% endblock %}

@@ -329,6 +329,12 @@
       <a class="tt-btn tt-btn-ghost tt-btn-block tt-press" href="{{ url_for('exportar_historico_csv') }}" download>
         {{ icon('download','tt-ic-sm') }} Exportar histórico (CSV)
       </a>
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press mt-2" href="{{ url_for('conta.privacidade') }}">
+        {{ icon('lock','tt-ic-sm') }} Política de privacidade
+      </a>
+      <a class="tt-btn tt-btn-ghost tt-btn-block tt-press mt-2 text-danger" href="{{ url_for('conta.apagar_conta') }}">
+        {{ icon('trash','tt-ic-sm') }} Apagar minha conta
+      </a>
     </section>
 
     <section class="tt-card p-3">
