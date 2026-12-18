@@ -82,7 +82,6 @@ import hashlib
 import base64
 import json as _json
 
-from ai_coach import ai_generate_workouts, ai_extract_count_from_text
 
 
 # =========================
