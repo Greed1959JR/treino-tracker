@@ -42,7 +42,7 @@
         <input class="tt-check" type="checkbox" id="ex_{{ ex.id }}" name="exercicios" value="{{ ex.id }}">
         <label class="tt-ex-card" for="ex_{{ ex.id }}">
           <div class="tt-media">
-            {% if ex.gif %}
+            {% if ex_media(ex.gif, ex.nome).anim %}
               {{ ex_img(ex.gif, alt=ex.nome, cls='tt-img') }}
             {% else %}
               <div class="tt-empty">Sem mídia</div>
@@ -63,7 +63,7 @@
     {% endfor %}
   </div>
 
-  {{ add_barra('Adicionar ao treino do aluno') }}
+  {{ add_barra('Adicionar') }}
 </form>
 
 <style>

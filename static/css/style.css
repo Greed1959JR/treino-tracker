@@ -3455,3 +3455,25 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
 /* faixa quando o app roda com o banco de teste (TT_ENV_FILE) */
 .tt-faixa-teste{ position:fixed; z-index:10300; top:10px; left:-34px; transform:rotate(-45deg); width:150px; text-align:center;
   background:#f59e0b; color:#111; font:800 10px/20px system-ui,sans-serif; letter-spacing:.5px; pointer-events:none; }
+
+/* ===== Páginas de texto (privacidade, apagar conta) ===== */
+.tt-texto{ max-width:640px; margin:0 auto; padding:8px 0 32px; line-height:1.6; overflow-wrap:anywhere; }
+.tt-texto h2{ font-size:18px; font-weight:800; margin:24px 0 8px; }
+.tt-texto ul{ padding-left:20px; }
+.tt-texto li{ margin-bottom:6px; }
+.tt-texto a:not(.tt-btn):not(.btn){ color:#7c3aed; font-weight:600; }
+[data-theme="dark"] .tt-texto a:not(.tt-btn):not(.btn){ color:#c4b5fd; }
+
+/* ===== Desafio entre amigos ===== */
+.tt-desafio{ max-width:560px; margin:0 auto; padding-bottom:24px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.tt-desafio > h1, .tt-desafio > p{ margin:0; overflow-wrap:anywhere; }
+.tt-desafio-tit{ font-size:17px; font-weight:800; margin:0 0 12px; }
+.tt-desafio-item{ display:flex; align-items:center; gap:12px; padding:14px 16px; text-decoration:none; color:inherit; }
+.tt-desafio-item b, .tt-desafio-item small{ display:block; overflow-wrap:anywhere; }
+.tt-desafio-cod{ font-size:20px; letter-spacing:2px; }
+.tt-rank{ list-style:none; margin:0; padding:6px; }
+.tt-rank li{ display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; }
+.tt-rank li.is-eu{ background:rgba(124,58,237,.12); }
+.tt-rank-pos{ min-width:34px; font-weight:800; opacity:.7; }
+.tt-rank-pos.is-top{ color:#ea580c; opacity:1; }
+.tt-rank-nome{ flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }

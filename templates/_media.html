@@ -9,7 +9,7 @@
     {{ ex_img(ex.gif, alt=ex.nome, cls='exercise-gif') }}
 #}
 {% macro ex_img(gif, alt='', cls='', style='', fallback='') -%}
-  {%- set m = ex_media(gif) -%}
+  {%- set m = ex_media(gif, alt|replace('GIF do exercício ', '')) -%}
   {%- if m.anim -%}
     <img src="{{ m.poster or 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }}"
          data-anim="{{ m.anim }}"{% if m.poster %} data-poster="{{ m.poster }}"{% endif %}{% if m.full %} data-full="{{ m.full }}"{% endif %}

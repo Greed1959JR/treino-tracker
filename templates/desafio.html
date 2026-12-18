@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ d.nome }} · Treino Tracker{% endblock %}
+{% block topbar_title %}Desafio{% endblock %}
+
+{% block content %}
+<div class="tt-desafio">
+  <h1 class="tt-h1">{{ d.nome }}</h1>
+  <p class="tt-subtle">{{ d.ini.strftime('%d/%m') }} a {{ d.ate.strftime('%d/%m') }} · {{ d.situacao }}</p>
+
+  <ol class="tt-card tt-rank">
+    {% for l in ranking %}
+      <li class="{{ 'is-eu' if l.eu else '' }}">
+        <span class="tt-rank-pos {{ 'is-top' if l.pos == 1 and l.dias else '' }}">{{ l.pos }}º</span>
+        <span class="tt-rank-nome">{{ l.apelido }}{% if l.eu %} <small>(você)</small>{% endif %}</span>
+        <b>{{ l.dias }} dia{{ '' if l.dias == 1 else 's' }}</b>
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="tt-subtle small">Conta cada dia com pelo menos um treino finalizado. Dois treinos no mesmo dia valem um.</p>
+
+  {% if not d.acabou %}
+    <div class="tt-card p-3">
+      <h2 class="tt-desafio-tit">Convidar amigos</h2>
+      <p class="mb-2">Código: <b class="tt-desafio-cod">{{ d.codigo }}</b></p>
+      <button type="button" class="btn btn-purple w-100" id="ttConvidar" data-link="{{ link }}" data-nome="{{ d.nome }}">{{ icon('share','tt-ic-sm') }} Enviar convite</button>
+      <p class="tt-subtle small mt-2 mb-0">Quem ainda não tem conta precisa criar uma e depois digitar o código em Desafios.</p>
+    </div>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('desafios.sair', desafio_id=d.id) }}" id="ttSair">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+    <button type="submit" class="tt-btn tt-btn-ghost tt-btn-block">Sair do desafio</button>
+  </form>
+</div>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  var b = document.getElementById('ttConvidar');
+  if (b) b.addEventListener('click', function () {
+    var texto = 'Bora treinar? Entra no meu desafio "' + b.dataset.nome + '" no Treino Tracker:';
+    if (navigator.share) { navigator.share({ text: texto, url: b.dataset.link }).catch(function () {}); return; }
+    var avisa = function (m) { if (window.ttToast) window.ttToast(m); };
+    if (!navigator.clipboard) { avisa('Envie o código para seu amigo'); return; }
+    navigator.clipboard.writeText(texto + ' ' + b.dataset.link)
+      .then(function () { avisa('Convite copiado'); }, function () { avisa('Não deu para copiar. Envie o código.'); });
+  });
+  document.getElementById('ttSair').addEventListener('submit', function (e) {
+    if (!confirm('Sair deste desafio?')) e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

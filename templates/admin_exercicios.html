@@ -39,7 +39,7 @@
           {% elif g.startswith('http') or g.startswith('/') %}
             <img src="{{ g }}" alt="gif" loading="lazy" decoding="async" style="width:200px;height:auto;border-radius:10px;"/>
           {% else %}
-            <img src="{{ url_for('static', filename='gifs/' ~ g) }}" alt="gif" loading="lazy" decoding="async" style="width:200px;height:auto;border-radius:10px;"/>
+            <img src="{{ ex_media(g).anim }}" alt="gif" loading="lazy" decoding="async" style="width:200px;height:auto;border-radius:10px;"/>
           {% endif %}
         </div>
 

@@ -20,3 +20,6 @@ Thumbs.db
 
 # registro da unificação de exercícios (necessário para --desfazer; fica só no PC)
 tools/unificar_log*.json
+
+# Backups do banco: têm dados pessoais dos usuários — NUNCA subir para o GitHub
+backups/

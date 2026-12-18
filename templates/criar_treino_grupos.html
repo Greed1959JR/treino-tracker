@@ -62,7 +62,7 @@
 
         <label class="tt-ex-card tt-press" for="ex_{{ ex.id }}">
           <div class="tt-media">
-            {% if ex.gif %}
+            {% if ex_media(ex.gif, ex.nome).anim %}
               {{ ex_img(ex.gif, alt=ex.nome, cls='tt-img') }}
             {% else %}
               <div class="tt-empty">Sem mídia</div>

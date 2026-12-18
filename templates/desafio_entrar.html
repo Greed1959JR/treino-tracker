@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Entrar no desafio · Treino Tracker{% endblock %}
+{% block topbar_title %}Desafio{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('desafios.entrar') }}" class="tt-desafio">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+  <input type="hidden" name="codigo" value="{{ d.codigo }}">
+  <h1 class="tt-h1">{{ d.nome }}</h1>
+  <p class="tt-subtle">{{ d.ini.strftime('%d/%m') }} a {{ d.ate.strftime('%d/%m') }} · {{ pessoas }} participante{{ '' if pessoas == 1 else 's' }}</p>
+  <div class="tt-card p-3">
+    <label class="form-label" for="dApelido">Seu apelido no ranking</label>
+    <input class="form-control mb-2" id="dApelido" name="apelido" maxlength="30" value="{{ apelido }}" required>
+    <p class="tt-subtle small">Quem participar vê seu apelido e em quantos dias você treinou, contando desde o início do desafio. Não vê cargas, peso nem fotos.</p>
+    <button type="submit" class="btn btn-purple btn-lg w-100">Entrar no desafio</button>
+    <a class="tt-btn tt-btn-ghost tt-btn-block mt-2" href="{{ url_for('desafios.lista') }}">Agora não</a>
+  </div>
+</form>
+{% endblock %}

@@ -88,7 +88,7 @@
          data-concluido="{{ '1' if it.concluido else '0' }}">
 
       {% set gif = it.exercicios.get('gif') %}
-      {% if gif %}
+      {% if ex_media(gif, it.exercicios.get('nome')).anim %}
         <div class="gif-frame mb-2">
           {{ ex_img(gif, alt=it.exercicios.get('nome',''), cls='exercise-gif') }}
         </div>

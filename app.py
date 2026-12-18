@@ -862,10 +862,55 @@ push_descanso.init(app, lambda: get_supabase_client(use_service_role=True))
 import fotos_progresso
 fotos_progresso.init(app, lambda: get_supabase_client(use_service_role=True))
 
+# Privacidade, apagar conta e verificação do app da Play Store
+import conta
+conta.init(app, get_service_client=lambda: get_supabase_client(use_service_role=True), login=_auth_signin,
+           admin_headers=_auth_admin_headers, supabase_url=_SUPABASE_URL, is_admin=_is_admin,
+           rate_limit=_rate_limit, ao_apagar=lambda uid: (_invalidate_user_cache(uid), push_descanso._cancelar(uid)))
+
+# Desafio entre amigos
+import desafios
+desafios.init(app, lambda: get_supabase_client(use_service_role=True), _rate_limit)
+
 
 _GIF_THUMBS_DIR = os.path.join(app.static_folder or "static", "gifs", "thumbs")
 _GIF_LEVE_DIR = os.path.join(app.static_folder or "static", "gifs", "leve")
+_GIF_GRANDE_DIR = os.path.join(app.static_folder or "static", "gifs", "grande")
 _GIF_THUMB_EXISTS: dict = {}
+# Muda quando as animações são refeitas (tools/animacoes3d): faz o celular baixar as novas.
+_GIF_VERSAO = "3d1"
+
+# Animação de exercícios que não têm GIF no banco (nome sem acento → arquivo).
+# Nomes iguais ao do arquivo ("Cadeira Flexora" → cadeira_flexora) são achados sozinhos.
+_GIF_POR_NOME = {
+    "agachamento_sumo": "sumo",
+    "bicpes_no_banco_45": "rosca_inclinada",
+    "crunch": "abdominal_supra",
+    "encolhimento_ombro": "encolhimento",
+    "gluteo_no_cross_over": "gluteo_cross",
+    "puxada_baixa_barra": "remada_baixa_barra",
+    "rosca_no_banco_inclinada": "rosca_inclinada",
+    "triceps_corda_na_polia_de_costa": "triceps_corda_costas",
+    "triceps_corda_na_polia_de_costas": "triceps_corda_costas",
+    "tripecs_unilateral_na_polia": "triceps_unilateral",
+    "triceps_unilateral_na_polia": "triceps_unilateral",
+}
+
+
+def gif_pelo_nome(nome) -> str:
+    """Nome do arquivo de animação para um exercício sem GIF, ou ''."""
+    t = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
+    stem = re.sub(r"[^a-z0-9]+", "_", t).strip("_")
+    stem = _GIF_POR_NOME.get(stem, stem)
+    if stem and os.path.isfile(os.path.join(_GIF_LEVE_DIR, stem + ".webp")):
+        return stem + ".gif"
+    return ""
+
+
+def _completar_gif(row):
+    if row and not (row.get("gif") or "").strip():
+        row["gif"] = gif_pelo_nome(row.get("nome")) or row.get("gif")
+    return row
 
 
 def _gif_static_path(g: str):
@@ -884,9 +929,9 @@ def _gif_static_path(g: str):
 
 
 @app.template_global("ex_media")
-def ex_media(g):
+def ex_media(g, nome=None):
     """{'anim': url do GIF animado, 'poster': url do JPG estático ou ''}."""
-    g = (g or "").strip()
+    g = (g or "").strip() or gif_pelo_nome(nome)
     if not g:
         return {"anim": "", "poster": ""}
     rel = _gif_static_path(g)
@@ -897,7 +942,7 @@ def ex_media(g):
         if "/storage/v1/object/public/" in base and base.lower().endswith(".gif"):
             rel = "gifs/" + base.rsplit("/", 1)[-1]
             leve = ex_media(rel)
-            if leve["anim"].endswith(".webp"):
+            if "gifs/leve/" in leve["anim"]:
                 return leve
         return {"anim": g, "poster": ""}
     anim = url_for("static", filename=rel)
@@ -909,13 +954,17 @@ def ex_media(g):
             _GIF_THUMB_EXISTS[stem] = (
                 os.path.isfile(os.path.join(_GIF_THUMBS_DIR, stem + ".jpg")),
                 os.path.isfile(os.path.join(_GIF_LEVE_DIR, stem + ".webp")),
+                os.path.isfile(os.path.join(_GIF_GRANDE_DIR, stem + ".webp")),
             )
-        tem_poster, tem_leve = _GIF_THUMB_EXISTS[stem]
+        tem_poster, tem_leve, tem_grande = _GIF_THUMB_EXISTS[stem]
         if tem_poster:
-            poster = url_for("static", filename=f"gifs/thumbs/{stem}.jpg")
+            poster = url_for("static", filename=f"gifs/thumbs/{stem}.jpg", m=_GIF_VERSAO)
         if tem_leve:
-            # mesma animação, 320 px e WebP: ~5x menor e bem menos RAM (tools/otimizar_gifs.py)
-            anim = url_for("static", filename=f"gifs/leve/{stem}.webp")
+            # 320 px em WebP: leve e com pouca RAM; a "grande" só abre na tela cheia
+            anim = url_for("static", filename=f"gifs/leve/{stem}.webp", m=_GIF_VERSAO)
+            full = anim
+        if tem_grande:
+            full = url_for("static", filename=f"gifs/grande/{stem}.webp", m=_GIF_VERSAO)
     return {"anim": anim, "poster": poster, "full": full if full != anim else ""}
 
 
@@ -1021,7 +1070,7 @@ def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, gr
     if missing:
         rows = (supabase.table("exercicios").select(cols).in_("id", missing).execute().data) or []
         for r in rows:
-            _EX_CACHE["by_id"][r["id"]] = r
+            _EX_CACHE["by_id"][r["id"]] = _completar_gif(r)
 
     return {i: _EX_CACHE["by_id"].get(i) for i in ids}
 
@@ -3427,7 +3476,11 @@ def coach_adicionar_exercicios_treino(student_id, treino_id):
     grupo = (request.args.get("grupo") or "").strip()
 
     grupos = _get_grupos_cached()
-    exercicios = _get_exercicios_cached()
+    # globais + os criados pelo próprio coach, sem os repetidos que foram unificados
+    coach_id = str(session.get("usuario_id"))
+    exercicios = sorted((e for e in _sem_mesclados(_todos_exercicios_cached())
+                         if e.get("is_global") or str(e.get("owner_id") or "") == coach_id),
+                        key=lambda e: (e.get("nome") or "").lower())
 
     if grupo:
         exercicios = [e for e in exercicios if (e.get("grupo") or "") == grupo]
@@ -4521,7 +4574,7 @@ def exercicio_detalhe(id):
 
     # Extrai nome e gif da relação com a tabela `exercicios`
     ex["nome"] = ex["exercicio"]["nome"]
-    ex["gif"] = ex["exercicio"]["gif"]
+    ex["gif"] = ex["exercicio"]["gif"] or gif_pelo_nome(ex["exercicio"].get("nome"))
 
     return render_template("exercicio_detalhe.html", ex=ex)
 
@@ -5459,7 +5512,7 @@ def _todos_exercicios_cached() -> list[dict]:
     # Cache compartilhado entre usuários → lê com a service_role (só leitura);
     # quem pode ver o quê é filtrado em _variacoes_do_exercicio (global ou dono).
     client = get_supabase_client(use_service_role=True) if _SUPABASE_SERVICE_ROLE_KEY else supabase
-    rows = client.table("exercicios").select("*").execute().data or []
+    rows = [_completar_gif(r) for r in client.table("exercicios").select("*").execute().data or []]
     _ALL_EX_CACHE.update(rows=rows, ts=now)
     return rows
 

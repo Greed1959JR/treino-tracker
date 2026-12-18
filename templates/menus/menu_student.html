@@ -55,6 +55,13 @@
   <span>PRs</span>
 </a>
 
+<a class="tt-nav-item {{ 'active' if (request.endpoint or '').startswith('desafios.') else '' }}" href="{{ url_for('desafios.lista') }}">
+  <span class="tt-ico" aria-hidden="true">
+    <svg class="tt-ico-svg" viewBox="0 0 24 24"><path d="M18 4V2H6v2H2v3a5 5 0 0 0 4.6 5A6 6 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1A6 6 0 0 0 17.4 12 5 5 0 0 0 22 7V4h-4zM4 7V6h2v3.8A3 3 0 0 1 4 7zm16 0a3 3 0 0 1-2 2.8V6h2v1z"/></svg>
+  </span>
+  <span>Desafios</span>
+</a>
+
 {% if is_admin_user %}
 <a class="tt-nav-item {{ 'active' if request.endpoint in ['admin_exercicios'] else '' }}" href="{{ url_for('admin_exercicios') }}">
   <span class="tt-ico" aria-hidden="true">

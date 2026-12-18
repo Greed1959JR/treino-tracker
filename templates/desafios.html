@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Desafios · Treino Tracker{% endblock %}
+{% block topbar_title %}Desafios{% endblock %}
+
+{% block content %}
+<div class="tt-desafio">
+  <h1 class="tt-h1">Desafio entre amigos</h1>
+  <p class="tt-subtle">Ganha quem treinar em mais dias.</p>
+
+  {% if indisponivel %}
+    <div class="tt-card p-3">Os desafios ainda não foram ativados. Tente mais tarde.</div>
+  {% else %}
+    {% for d in desafios %}
+      <a class="tt-card tt-desafio-item tt-press" href="{{ url_for('desafios.ver', desafio_id=d.id) }}">
+        <span class="tt-ic-badge is-orange">{{ icon('trophy') }}</span>
+        <span class="flex-fill min-w-0"><b>{{ d.nome }}</b><small>{{ d.situacao }}</small></span>
+        {{ icon('chevron-right','tt-ic-sm') }}
+      </a>
+    {% endfor %}
+
+    <form method="POST" action="{{ url_for('desafios.criar') }}" class="tt-card p-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <h2 class="tt-desafio-tit">Criar um desafio</h2>
+      <label class="form-label" for="dNome">Nome do desafio</label>
+      <input class="form-control mb-3" id="dNome" name="nome" maxlength="50" placeholder="Ex.: Verão 2027" required>
+      <label class="form-label" for="dDias">Duração, começando hoje</label>
+      <select class="form-select mb-3" id="dDias" name="dias">
+        {% for k, v in duracoes.items() %}<option value="{{ k }}" {% if k == 30 %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <label class="form-label" for="dApelido">Seu apelido no ranking</label>
+      <input class="form-control mb-2" id="dApelido" name="apelido" maxlength="30" value="{{ apelido }}" required>
+      <p class="tt-subtle small">Quem participar vê seu apelido e em quantos dias você treinou.</p>
+      <button type="submit" class="btn btn-purple w-100">Criar desafio</button>
+    </form>
+
+    <form method="GET" action="{{ url_for('desafios.entrar') }}" class="tt-card p-3">
+      <h2 class="tt-desafio-tit">Entrar com código</h2>
+      <label class="form-label" for="dCod">Código que seu amigo mandou</label>
+      <input class="form-control mb-3" id="dCod" name="codigo" maxlength="12" autocomplete="off" autocapitalize="characters" required>
+      <button type="submit" class="tt-btn tt-btn-ghost tt-btn-block">Continuar</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
