@@ -50,27 +50,56 @@ _EX = {
     "triceps banco": ("triceps", "ahc", "ombro punho", 3),
     "triceps corda na polia de costas": ("triceps", "a", "ombro", 4),
     "triceps unilateral na polia": ("triceps", "a", "", 4),
-    "agachamento": ("quad_base", "ahc", "joelho lombar cervical quadril", 1),
+    "agachamento": ("quad_base", "ah", "joelho lombar cervical quadril", 1),
     "agachamento maquina": ("quad_base", "a", "joelho", 2),
     "leg press": ("quad_base", "a", "quadril", 1),
-    "agachamento sumo": ("quad_base", "ahc", "joelho quadril lombar", 4),
+    "agachamento sumo": ("quad_base", "ah", "joelho quadril lombar", 4),
     "bulgaro": ("quad_base", "ahc", "joelho quadril", 4),
     "passada": ("quad_base", "ahc", "joelho quadril", 5),
     "cadeira extensora": ("quad_iso", "a", "joelho", 1),
     "stiff": ("posterior", "ah", "lombar", 1),
     "mesa flexora": ("posterior", "a", "", 1),
-    "elevacao quadril": ("gluteo", "ahc", "", 1),
+    "elevacao quadril": ("gluteo", "ah", "", 1),
     "gluteo maquina": ("gluteo", "a", "", 2),
     "cadeira abdutora": ("gluteo_lat", "a", "", 1),
     "abdutora cross": ("gluteo_lat", "a", "", 4),
     "abducao de quadril no cabo": ("gluteo_lat", "a", "", 4),
-    "panturrilha em pe": ("panturrilha", "ahc", "", 1),
+    "panturrilha em pe": ("panturrilha", "ah", "", 1),
     "panturrilha": ("panturrilha", "a", "", 2),
     "panturrilha leg press": ("panturrilha", "a", "", 3),
     "prancha": ("abdomen", "ahc", "ombro", 1),
     "abdominal supra": ("abdomen", "ahc", "cervical lombar", 1),
     "elevacao pernas": ("abdomen", "ahc", "lombar quadril", 2),
+    # peso do corpo e clássicos que faltavam (tools/sql/2026-12-exercicios-novos.sql)
+    "flexao de braco": ("peito_base", "ahc", "ombro punho", 3),
+    "flexao inclinada": ("peito_base", "hc", "punho", 3),
+    "flexao de joelhos": ("peito_base", "hc", "punho", 4),
+    "flexao diamante": ("triceps", "hc", "ombro punho", 4),
+    "flexao pike": ("ombro_base", "hc", "ombro punho cervical", 4),
+    "triceps frances": ("triceps", "ah", "ombro", 3),
+    "triceps coice": ("triceps", "ah", "lombar", 4),
+    "barra fixa": ("costas_vert", "a", "ombro", 5),
+    "barra fixa supinada": ("costas_vert", "a", "ombro punho", 5),
+    "remada invertida": ("costas_hor", "a", "", 5),
+    "super homem": ("costas_iso", "hc", "lombar cervical", 3),
+    "remada alta": ("ombro_lat", "a", "ombro punho", 5),
+    "levantamento terra": ("posterior", "a", "lombar joelho quadril", 4),
+    "agachamento sem peso": ("quad_base", "c", "joelho quadril", 1),
+    "agachamento goblet": ("quad_base", "ah", "joelho quadril", 3),
+    "cadeira na parede": ("quad_iso", "hc", "joelho", 2),
+    "subida no banco": ("quad_base", "ahc", "joelho", 5),
+    "panturrilha sem peso": ("panturrilha", "c", "", 1),
+    "ponte de gluteo": ("gluteo", "hc", "", 2),
+    "coice de gluteo": ("gluteo", "hc", "joelho punho", 3),
+    "prancha lateral": ("abdomen", "ahc", "ombro", 3),
+    "abdominal bicicleta": ("abdomen", "ahc", "cervical lombar quadril", 3),
+    "inseto morto": ("abdomen", "ahc", "", 2),
+    "escalador": ("abdomen", "hc", "ombro punho quadril", 4),
+    "elevacao de joelhos na barra": ("abdomen", "a", "ombro", 4),
+    "polichinelo": ("cardio", "hc", "joelho ombro", 1),
 }
+# nestes a "repetição" é segundo parado
+SEGUNDOS = {"prancha", "prancha lateral", "cadeira na parede"}
 # exercício novo cadastrado pelo admin, ainda fora da lista acima: só academia e sem dor marcada
 _TIPO_DO_GRUPO = {"peito": "peito_iso", "costas": "costas_iso", "ombro": "ombro_lat", "biceps": "biceps",
                   "triceps": "triceps", "perna": "quad_iso", "gluteo": "gluteo", "panturrilha": "panturrilha",
@@ -173,6 +202,7 @@ def ler_pedido(d: dict) -> dict:
         "tempo": _inteiro(d.get("tempo"), 20, 120, 60),
         "dores": lista("dores", DORES),
         "foco": lista("foco", MUSCULOS),
+        "novos": bool(d.get("novos")),
         "texto": re.sub(r"\s+", " ", str(d.get("texto") or "")).strip()[:500],
     }
     t = normalizar(p["texto"])
@@ -254,6 +284,8 @@ def montar_vagas(p: dict, cat: dict[str, dict]) -> list[dict]:
                 do_foco = [t for t in MUSCULOS[m][1].split() if t in tipos]
                 if do_foco:
                     tipos.insert(min(3, len(tipos)), do_foco[0])
+            if p["objetivo"] == "emagrecer" and any(c["tipo"] == "cardio" for c in cat.values()):
+                tipos.insert(3, "cardio")
             brutos.append((nome, tipos))
 
     por_tipo = {}
@@ -287,7 +319,7 @@ def montar_vagas(p: dict, cat: dict[str, dict]) -> list[dict]:
 def _series_reps(p: dict, tipo: str, nome: str, escolha: dict) -> tuple[int, int]:
     lo_s, hi_s = {"iniciante": (2, 3), "intermediario": (3, 4), "avancado": (3, 5)}[p["nivel"]]
     grande = tipo in _GRANDES and normalizar(nome) != "elevacao frontal"
-    if normalizar(nome) == "prancha":  # em segundos
+    if normalizar(nome) in SEGUNDOS:
         lo, hi = (20, 40) if p["nivel"] == "iniciante" else (30, 60)
     else:
         lo, hi = REPS[p["objetivo"]][0 if grande else 1]
@@ -330,11 +362,79 @@ def preencher(p: dict, vagas: list[dict], cat: dict[str, dict], escolhas=None, e
             nome = cat[ex_id]["nome"]
             series, reps = _series_reps(p, vaga["tipo"], nome, esc)
             itens.append({"id": ex_id, "series": series, "reps": reps,
-                          "nota": "Segundos parado, não repetições" if normalizar(nome) == "prancha" else "",
+                          "nota": "Segundos parado, não repetições" if normalizar(nome) in SEGUNDOS else "",
                           "opcoes": _para_trocar(vaga["tipo"], cat)})
         if itens:
             out.append({"nome": treino["nome"], "exercicios": itens})
     return out
+
+
+# ---------------- exercícios que a IA cria ----------------
+_TIPO_CRIADO = {**_TIPO_DO_GRUPO, "ombro": "ombro_lat", "perna": "quad_base", "peito": "peito_base", "costas": "costas_hor"}
+GRUPOS_CRIADOS = ["Peito", "Costas", "Ombro", "Bíceps", "Tríceps", "Perna", "Glúteo", "Panturrilha", "Abdômen"]
+MAX_CRIADOS = 2
+_APARELHO = r"\b(maquinas?|polias?|cabos?|crossover|cross|smith|leg press|hack|banco scott|cadeira (?:extensora|flexora|abdutora|adutora))\b"
+_PESO = r"\b(halter(?:es)?|barras?|anilhas?|kettlebells?|landmine)\b"
+# não contam na comparação: "agachamento com halteres" é o agachamento que o app já tem
+_LIGACAO = set("de do da no na em com e a o para ao os as um uma halter halteres barra maquina polia cabo alta banco solo "
+               "chao livre simples tradicional peso corpo corporal bracos braco".split())
+# outros nomes de exercícios que o app já tem
+_APELIDOS = ("gluteo quatro apoios", "extensao quadril quatro apoios", "coice", "elevacao quadril", "elevacao pelvica",
+             "ponte gluteos", "hip thrust", "afundo", "avanco", "lunge", "agachamento bulgaro", "agachamento parede",
+             "wall sit", "cadeira imaginaria", "mountain climber", "dead bug", "jumping jack", "superman", "pull up",
+             "chin up", "push up", "flexao fechada", "flexao apoio", "abdominal reto", "abdominal tradicional",
+             "elevacao panturrilha", "extensao triceps", "triceps pulley", "triceps mergulho", "mergulho triceps",
+             "step up", "terra", "romeno", "levantamento romeno", "levantamento terra romeno", "voador",
+             "levantamento lateral", "pullover", "leg curl", "leg curl sentado", "agachamento isometrico parede", "extensora", "flexora", "adutora", "abdutora", "levantamento frontal", "elevacao pernas", "rosca biceps", "biceps")
+
+
+def _palavras(nome: str) -> frozenset:
+    return frozenset(x.rstrip("s") for x in normalizar(nome).split() if x not in _LIGACAO)
+
+
+def limpar_criados(p: dict, brutos, existentes: list[str], n_treinos: int) -> list[dict]:
+    """Confere o que a IA inventou: nome novo de verdade, possível no local, com passo a passo."""
+    if p["dores"] or not isinstance(brutos, list):  # com dor, só exercício que já conferi
+        return []
+    vistos, out, dias = {_palavras(n) for n in [*existentes, *_APELIDOS]}, [], set()
+    for b in brutos:
+        if not isinstance(b, dict) or len(out) >= MAX_CRIADOS:
+            continue
+        nome = re.sub(r"\s+", " ", str(b.get("nome") or "").replace("\x00", "")).strip()[:60]
+        passos = limpar_passos(b.get("como_fazer"))
+        dia = _inteiro(str(b.get("treino") or "").lstrip("t"), 0, 99, 0)
+        texto = normalizar(" ".join([nome, *passos]))
+        if (not _palavras(nome) or len(nome) < 5 or _palavras(nome) in vistos or len(passos) < 2
+                or b.get("grupo") not in GRUPOS_CRIADOS or not 1 <= dia <= n_treinos or dia in dias):
+            continue
+        if p["local"] != "academia" and re.search(_APARELHO, texto):
+            continue
+        if p["local"] == "corpo" and re.search(_PESO, texto):
+            continue
+        vistos.add(_palavras(nome))
+        dias.add(dia)
+        out.append({"treino": dia - 1, "nome": nome, "grupo": b["grupo"], "como": passos,
+                    "series": b.get("series"), "reps": b.get("reps")})
+    return out
+
+
+def limpar_passos(v) -> list[str]:
+    v = v if isinstance(v, list) else []
+    return [x for x in (re.sub(r"\s+", " ", str(i).replace("\x00", "")).strip()[:200] for i in v[:5]) if x]
+
+
+def juntar_criados(p: dict, treinos: list[dict], criados: list[dict], cat: dict[str, dict]) -> dict[str, dict]:
+    """Põe cada exercício criado no fim do treino dele. Devolve id provisório -> dados para a tela."""
+    novos = {}
+    for k, c in enumerate(criados):
+        if c["treino"] >= len(treinos):
+            continue
+        i, tipo = f"novo-{k}", _TIPO_CRIADO[normalizar(c["grupo"])]
+        series, reps = _series_reps(p, tipo, c["nome"], c)
+        treinos[c["treino"]]["exercicios"].append(
+            {"id": i, "series": series, "reps": reps, "nota": "", "opcoes": _para_trocar(tipo, cat)})
+        novos[i] = {"nome": c["nome"], "grupo": c["grupo"], "foto": "", "novo": True, "como": c["como"]}
+    return novos
 
 
 def avisos(p: dict, treinos: list[dict]) -> list[str]:
@@ -342,12 +442,14 @@ def avisos(p: dict, treinos: list[dict]) -> list[str]:
     if p["dores"]:
         out.append("Tirei exercícios que costumam forçar: " + ", ".join(DORES[d].lower() for d in p["dores"])
                    + ". Se doer, pare. Um médico ou fisioterapeuta pode dizer o que é seguro para você.")
+    if p["novos"] and p["dores"]:
+        out.append("Com dor marcada, a IA não cria exercícios: uso só os que já conheço.")
     if p["local"] == "halteres":
         out.append("Sem banco em casa? Supino e crucifixo podem ser feitos deitado no chão. "
                    "Onde a animação mostra barra, use os halteres.")
     if p["local"] == "corpo":
-        out.append("Faça sem peso o que aparece com peso na animação. O app ainda tem poucos exercícios só com o corpo, "
-                   "por isso quase não há opção para peito e costas.")
+        out.append("Faça sem peso o que aparece com peso na animação. "
+                   "Para as costas quase não há exercício sem barra ou peso.")
     if p["local"] == "corpo" and p["divisao"] not in ("auto", "full"):
         out.append("Sem equipamento, o melhor é treinar o corpo todo em cada dia, então montei assim.")
     if len(treinos) < p["quantidade"]:

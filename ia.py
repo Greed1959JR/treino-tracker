@@ -14,6 +14,7 @@ from app import (
     _exercicios_para_escolher,
     _ids_validos,
     _invalidate_treinos_cache,
+    _normalize_exercise_name,
     _num,
     _rate_limit,
     app,
@@ -55,7 +56,37 @@ def ia_treinos_gerar():
     r["exercicios"] = {i: {"nome": c["nome"], "grupo": c["grupo"],
                            "foto": midia[i].get("poster") or midia[i].get("anim") or ""}
                        for i, c in r["exercicios"].items()}
+    for i, c in r.pop("novos").items():  # alguns dos que a IA cria já têm animação pronta
+        m = ex_media(None, c["nome"])
+        r["exercicios"][i] = {**c, "foto": m.get("poster") or ""}
     return jsonify({"ok": True, **r})
+
+
+def _criar_novos(treinos) -> None:
+    """Exercícios que a IA criou e a pessoa manteve: viram exercícios só dela, e o admin os vê para revisar
+    e fazer a animação. Troca o id provisório ("novo-0") pelo de verdade."""
+    uid, feitos = session["usuario_id"], {}
+    for t in (treinos[:6] if isinstance(treinos, list) else []):
+        exs = t.get("exercicios") if isinstance(t, dict) else None
+        for e in (exs[:15] if isinstance(exs, list) else []):
+            if not isinstance(e, dict) or not str(e.get("id")).startswith("novo-"):
+                continue
+            n = e.get("novo") if isinstance(e.get("novo"), dict) else {}
+            nome = " ".join(str(n.get("nome") or "").replace("\x00", "").split())[:60]
+            chave, passos = _normalize_exercise_name(nome), mt.limpar_passos(n.get("como"))
+            if not chave or n.get("grupo") not in mt.GRUPOS_CRIADOS:
+                continue
+            if chave not in feitos:
+                if len(feitos) >= mt.MAX_CRIADOS:
+                    continue
+                # já criou este antes (ou salvou duas vezes)? usa o mesmo
+                ja = (supabase.table("exercicios").select("id").eq("owner_id", uid)
+                      .eq("nome_normalizado", chave).limit(1).execute().data)
+                feitos[chave] = (ja or supabase.table("exercicios").insert({
+                    "nome": nome, "nome_normalizado": chave, "grupo": n["grupo"], "instrucoes": "\n".join(passos) or None,
+                    "gif": None, "owner_id": uid, "is_global": False, "status": "pending",
+                    "created_by": "ai"}).execute().data)[0]["id"]
+            e["id"] = feitos[chave]
 
 
 def _limpar_treinos(treinos) -> list[tuple[str, list[dict]]]:
@@ -90,6 +121,11 @@ def ia_treinos_salvar():
     d = d if isinstance(d, dict) else {}
     uid, ficha = session["usuario_id"], str(d.get("ficha") or "")[:60]
     destino = url_for("ver_treinos")
+    try:
+        _criar_novos(d.get("treinos"))
+    except Exception:
+        app.logger.exception("treino ia: criar exercício")
+        return jsonify({"ok": False, "error": "Não consegui salvar agora. Seus treinos continuam aqui, tente de novo."}), 503
     prontos = _limpar_treinos(d.get("treinos"))
     if not prontos:
         return jsonify({"ok": False, "error": "Nenhum treino para salvar."}), 400

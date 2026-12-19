@@ -52,6 +52,19 @@ FAMILIAS: dict[str, list[tuple[str, str]]] = {
         ("agachamento sumo", "Sumô"),
         ("agachamento maquina", "Máquina"),
     ],
+    "Flexão": [
+        ("flexao de braco", "Comum"),
+        ("flexao inclinada", "Inclinada"),
+        ("flexao de joelhos", "De joelhos"),
+    ],
+    "Barra fixa": [
+        ("barra fixa", "Pronada"),
+        ("barra fixa supinada", "Supinada"),
+    ],
+    "Prancha": [
+        ("prancha", "Frontal"),
+        ("prancha lateral", "Lateral"),
+    ],
     "Puxada": [
         ("puxada frontal", "Frontal"),
         ("puxada nuca", "Nuca"),

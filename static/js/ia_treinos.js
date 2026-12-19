@@ -8,7 +8,7 @@
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || window.CSRF_TOKEN || "";
   // as respostas e a prévia ficam só nesta aba: recarregar a página não perde o treino
   const CHAVE = "tt_ia_" + form.dataset.dono;
-  const VARIOS = ["dores", "foco"];
+  const VARIOS = ["dores", "foco", "novos"];
   let dados = null;   // resposta do servidor
   let ficha = "";     // identifica esta prévia: salvar duas vezes não duplica
   let ocupado = false;
@@ -17,6 +17,7 @@
     const fd = new FormData(form), r = {};
     for (const n of ["local", "objetivo", "nivel", "quantidade", "tempo", "divisao", "texto"]) r[n] = fd.get(n) || "";
     for (const n of VARIOS) r[n] = fd.getAll(n);
+    r.novos = r.novos.length ? ["1"] : [];
     return r;
   }
 
@@ -45,7 +46,7 @@
   }
 
   function foto(ex) {
-    if (!ex.foto) return el("span", "tt-ia-foto");
+    if (!ex.foto) return el("span", "tt-ia-foto" + (ex.novo ? " is-novo" : ""), ex.novo ? "IA" : null);
     const i = el("img", "tt-ia-foto");
     i.src = ex.foto; i.alt = ""; i.loading = "lazy"; i.width = i.height = 56;
     return i;
@@ -85,7 +86,7 @@
         for (const id of livres) {
           const b = botao("", "", () => {
             item.id = id;
-            item.nota = /^prancha$/i.test(dados.exercicios[id].nome) ? "Segundos parado, não repetições" : "";
+            item.nota = /^(prancha( lateral)?|cadeira na parede)$/i.test(dados.exercicios[id].nome) ? "Segundos parado, não repetições" : "";
             if (item.nota) item.reps = 30; else if (item.reps > 20) item.reps = 12;
             guardar(); desenhar();
           });
@@ -103,6 +104,12 @@
       guardar(); desenhar();
     }, "Tirar " + ex.nome));
     li.append(meio, acoes);
+    if (ex.novo) {
+      const como = el("details", "tt-ia-como"), lista = el("ol");
+      for (const p of ex.como) lista.append(el("li", "", p));
+      como.append(el("summary", "", "Novo, criado pela IA · como fazer"), lista);
+      li.append(como);
+    }
     return li;
   }
 
@@ -131,7 +138,10 @@
       ocupado = true; salvar.disabled = true; salvar.textContent = "Salvando…"; aviso.hidden = true;
       try {
         const d = await enviar(form.dataset.salvar, { ficha, treinos: dados.treinos.map((t) => ({
-          nome: t.nome, exercicios: t.exercicios.map(({ id, series, reps, nota }) => ({ id, series, reps, nota })) })) });
+          nome: t.nome, exercicios: t.exercicios.map(({ id, series, reps, nota }) => {
+            const ex = dados.exercicios[id];
+            return { id, series, reps, nota, novo: ex.novo ? { nome: ex.nome, grupo: ex.grupo, como: ex.como } : undefined };
+          }) })) });
         try { sessionStorage.removeItem(CHAVE); } catch (e) {}
         location.href = d.redirect;
       } catch (e) {
