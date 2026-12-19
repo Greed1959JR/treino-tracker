@@ -93,5 +93,61 @@ class ComIA(unittest.TestCase):
         self.assertTrue(r["treinos"][0]["exercicios"])
 
 
+class Criados(unittest.TestCase):
+    BOM = {"treino": "t1", "nome": "Remada Cavalinho", "grupo": "Costas", "series": 3, "reps": 10,
+           "como_fazer": ["Segure o halter com as duas mãos.", "Puxe até a barriga.", "Desça devagar."]}
+
+    def rodar(self, criados, **d):
+        p = mt.ler_pedido({"quantidade": 2, "novos": ["1"], **d})
+        pedido = {}
+
+        def ia(payload):
+            pedido.update(payload["response_format"]["json_schema"]["schema"]["properties"])
+            return {"criados": criados, "resposta": ""}
+        with mock.patch.object(ai_coach, "_chamar", side_effect=ia):
+            r = ai_coach.gerar(p, EXS)
+        return r, pedido
+
+    def test_entra_no_treino_com_o_passo_a_passo(self):
+        r, _ = self.rodar([self.BOM])
+        self.assertEqual(r["treinos"][0]["exercicios"][-1]["id"], "novo-0")
+        self.assertEqual(len(r["novos"]["novo-0"]["como"]), 3)
+
+    def test_so_aceita_o_que_da_para_fazer_e_ainda_nao_existe(self):
+        maquina = {**self.BOM, "nome": "Remada Articulada na Máquina"}
+        for nome, criados, d in (
+                ("já existe com outras palavras", [{**self.BOM, "nome": "Supino Reto com Halteres"}], {}),
+                ("uma palavra só", [{**self.BOM, "nome": "Remada"}], {}),
+                ("sem passo a passo", [{**self.BOM, "como_fazer": []}], {}),
+                ("grupo errado", [{**self.BOM, "grupo": "Orelha"}], {}),
+                ("aparelho em casa", [maquina], {"local": "halteres"}),
+                ("peso sem equipamento", [self.BOM], {"local": "corpo"}),
+                ("lixo", [None, 3, {"nome": None}], {}), ("não é lista", "x", {})):
+            with self.subTest(nome):
+                self.assertEqual(self.rodar(criados, **d)[0]["novos"], {})
+        self.assertEqual(len(self.rodar([maquina])[0]["novos"]), 1)
+
+    def test_com_dor_ou_desligado_nem_pede(self):
+        for d in ({"dores": ["joelho"]}, {"novos": []}):
+            r, pedido = self.rodar([self.BOM], **d)
+            self.assertEqual(r["novos"], {})
+            self.assertNotIn("criados", pedido)
+
+    def test_todo_exercicio_novo_tem_animacao_e_instrucao(self):
+        import re
+
+        import conteudo_treino
+        with open(os.path.join(RAIZ, "tools", "sql", "2026-12-exercicios-novos.sql"), encoding="utf-8") as f:
+            linhas = re.findall(r"\('([^']+)', '([^']+)', '[^']+', '([^']+)\.gif'\)", f.read())
+        self.assertEqual(len(linhas), 26)
+        for nome, norm, arq in linhas:
+            with self.subTest(nome):
+                self.assertEqual(mt.normalizar(nome), norm)
+                self.assertIn(norm, mt._EX)
+                self.assertTrue(conteudo_treino.instrucao_para(nome))
+                for pasta, ext in (("grande", "webp"), ("leve", "webp"), ("thumbs", "jpg")):
+                    self.assertTrue(os.path.isfile(os.path.join(RAIZ, "static", "gifs", pasta, f"{arq}.{ext}")))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,7 @@
    - Estratégia Stale-While-Revalidate para melhor “cara de app”
    Importante: este SW deve ser registrado como /sw.js com scope '/'
 */
-const CACHE_NAME = 'tt-static-v22';
+const CACHE_NAME = 'tt-static-v23';
 // Cópias das telas principais para abrir sem internet (academia sem sinal).
 // Só são usadas quando a rede falha; apagadas ao sair da conta e a cada versão nova do app.
 const PAGES_CACHE = 'tt-pages-v22';

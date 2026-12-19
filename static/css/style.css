@@ -3003,6 +3003,13 @@ html.tt-zoom-lock, html.tt-zoom-lock body{ overflow:hidden; }
   border-top:1px solid rgba(127,127,127,.18); }
 .tt-ia-treino .tt-ia-ex:first-of-type{ border-top:0; }
 .tt-ia-foto{ width:56px; height:56px; border-radius:12px; background:#fff; object-fit:contain; }
+.tt-ia-foto.is-novo{ display:grid; place-items:center; background:var(--tt-ia-novo,#7c3aed); color:#fff; font-weight:800; }
+.tt-ia-como{ grid-column:1 / -1; font-size:.85rem; }
+.tt-ia-como summary{ cursor:pointer; padding:6px 0; font-weight:700; }
+.tt-ia-como ol{ margin:0; padding-left:18px; }
+.tt-ia-novos{ display:flex; gap:12px; align-items:center; margin-top:14px; min-height:44px; cursor:pointer; }
+.tt-ia-novos input{ width:22px; height:22px; flex:none; accent-color:#7c3aed; }
+.tt-ia-novos small{ display:block; opacity:.75; }
 .tt-ia-ex b{ display:block; line-height:1.2; }
 .tt-ia-ex small{ opacity:.75; }
 .tt-ia-acoes{ display:flex; gap:6px; }

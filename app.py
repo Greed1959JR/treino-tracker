@@ -954,6 +954,14 @@ _GIF_VERSAO = "3d1"
 # Nomes iguais ao do arquivo ("Cadeira Flexora" → cadeira_flexora) são achados sozinhos.
 _GIF_POR_NOME = {
     "agachamento_sumo": "sumo",
+    "cadeira_na_parede": "cadeira_parede",
+    "coice_de_gluteo": "coice_gluteo",
+    "elevacao_de_joelhos_na_barra": "elevacao_joelhos_barra",
+    "flexao_de_braco": "flexao",
+    "flexao_de_joelhos": "flexao_joelhos",
+    "panturrilha_sem_peso": "panturrilha_livre",
+    "ponte_de_gluteo": "ponte_gluteo",
+    "subida_no_banco": "subida_banco",
     "bicpes_no_banco_45": "rosca_inclinada",
     "crunch": "abdominal_supra",
     "encolhimento_ombro": "encolhimento",
@@ -967,11 +975,24 @@ _GIF_POR_NOME = {
 }
 
 
+# exercícios que a IA costuma criar e já têm animação pronta: o nome INTEIRO precisa bater
+_GIF_DA_IA = [(re.compile(rf"(?:{r})"), stem) for r, stem in (
+    (r"(abdominal )?(canivete|em v)( completo)?|abdominal canivete( completo)?", "abdominal_canivete"),
+    (r"prancha( alta)? com toques? (no|nos|de) ombros?( alternados?)?", "prancha_toque_ombro"),
+    (r"agachamento (com salto|saltado)|salto (agachado|com agachamento)|pulo agachado", "agachamento_salto"),
+    (r"flexao( de bracos?)? (com (os )?pes elevados|declinada)", "flexao_pes_elevados"),
+    (r"corrida (parada|estacionaria|no lugar)|(corrida|pular) com joelhos altos|joelhos altos", "corrida_parada"),
+    (r"(elevacao|ponte)( de| pelvica| do)?( quadril| gluteos?)? (unilateral|com uma perna( so)?|com um pe)",
+     "elevacao_pelvica_unilateral"),
+)]
+
+
 def gif_pelo_nome(nome) -> str:
     """Nome do arquivo de animação para um exercício sem GIF, ou ''."""
     t = unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
     stem = re.sub(r"[^a-z0-9]+", "_", t).strip("_")
     stem = _GIF_POR_NOME.get(stem, stem)
+    stem = next((s for r, s in _GIF_DA_IA if r.fullmatch(stem.replace("_", " "))), stem)
     if stem and os.path.isfile(os.path.join(_GIF_LEVE_DIR, stem + ".webp")):
         return stem + ".gif"
     return ""
@@ -1124,8 +1145,8 @@ def _get_treinos_usuario_cached(usuario_id: str):
     _TREINOS_CACHE["ts"][usuario_id] = now
     return rows
 
-def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, grupo"):
-    """Busca exercícios por IDs com cache em memória (TTL)."""
+def _get_exercicios_by_ids_cached(ids: list[str]):
+    """Busca exercícios por IDs com cache em memória (TTL). Sempre as mesmas colunas: o cache é um só."""
     now = datetime.now(timezone.utc).timestamp()
     # invalida TTL
     if now - _EX_CACHE.get("ts", 0.0) > EXERCICIO_CACHE_TTL:
@@ -1139,7 +1160,7 @@ def _get_exercicios_by_ids_cached(ids: list[str], cols: str = "id, nome, gif, gr
     missing = [i for i in ids if i not in _EX_CACHE["by_id"]]
     if missing:
         sb = g.sb
-        rows = lotes.por_lotes(lambda p: sb.table("exercicios").select(cols).in_("id", p).order("id"), missing)
+        rows = lotes.por_lotes(lambda p: sb.table("exercicios").select("id, nome, gif, grupo, instrucoes").in_("id", p).order("id"), missing)
         for r in rows:
             _EX_CACHE["by_id"][r["id"]] = _completar_gif(r)
 
@@ -2627,8 +2648,7 @@ def exportar_historico_csv():
                    .select("id,sessao_id,exercicio_id,carga,series,repeticoes,comentario,ordem")
                    .in_("sessao_id", p).order("id")), [s["id"] for s in sessoes])
     series = _series_da_sessao([e["id"] for e in execs]) if execs else {}
-    ex_map = _get_exercicios_by_ids_cached(list({e["exercicio_id"] for e in execs if e.get("exercicio_id")}),
-                                           cols="id, nome, grupo") if execs else {}
+    ex_map = _get_exercicios_by_ids_cached(list({e["exercicio_id"] for e in execs if e.get("exercicio_id")})) if execs else {}
     por_sessao = defaultdict(list)
     for e in execs:
         por_sessao[e["sessao_id"]].append(e)
@@ -3011,7 +3031,7 @@ def prs():
         e["series_lista"] = por_sxe.get(e["id"]) or []
 
     ex_ids = list({e["exercicio_id"] for e in execs if e.get("exercicio_id")})
-    ex_map = _get_exercicios_by_ids_cached(ex_ids, cols="id, nome, grupo") if ex_ids else {}
+    ex_map = _get_exercicios_by_ids_cached(ex_ids) if ex_ids else {}
     lista = estatisticas.recordes(execs, sessao_data, ex_map)
     for r in lista:
         r["data_txt"] = r["data_carga"].strftime("%d/%m/%y") if r.get("data_carga") else ""
@@ -3122,14 +3142,15 @@ def analytics_exercicio(exercicio_id):
     if not usuario_id:
         return redirect(url_for("login"))
 
-    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif").eq("id", exercicio_id).limit(1).execute()
+    ex_res = supabase.table("exercicios").select("id,nome,grupo,gif,instrucoes").eq("id", exercicio_id).limit(1).execute()
     if not ex_res.data:
         abort(404)
     exercicio = ex_res.data[0]
 
     pontos, resumo = _evolucao_exercicio(usuario_id, exercicio_id)
     return render_template("analytics_exercicio.html", exercicio=exercicio, pontos=pontos, resumo=resumo,
-                           instrucao=conteudo_treino.instrucao_para(exercicio.get("nome")))
+                           instrucao=conteudo_treino.instrucao_para(
+                               exercicio.get("nome"), exercicio.get("instrucoes"), exercicio.get("grupo")))
 
 
 @app.get("/api/exercicio/<exercicio_id>/evolucao")
@@ -4042,7 +4063,7 @@ def treino_em_andamento(sessao_id):
     r2 = _em_paralelo(
         series=lambda: _series_da_sessao([i["id"] for i in itens if i.get("id")]),
         hist=lambda: _historico_para_sessao(usuario_id, list(set(exercicio_ids)), sessao_id),
-        ex=lambda: _get_exercicios_by_ids_cached(exercicio_ids, cols="id, nome, gif, grupo") if exercicio_ids else {},
+        ex=lambda: _get_exercicios_by_ids_cached(exercicio_ids) if exercicio_ids else {},
         treino=lambda: (supabase.table("treinos").select("id, nome").eq("id", sessao["treino_id"])
                         .single().execute().data),
     )
@@ -4074,7 +4095,8 @@ def treino_em_andamento(sessao_id):
             f"{_fmt_kg(a['carga']) if a.get('carga') is not None else '-'}×{a.get('reps') or '-'}"
             for a in ant[:5])
         i["exercicios"] = ex_map.get(i.get("exercicio_id"), {})
-        i["instrucao"] = conteudo_treino.instrucao_para(i["exercicios"].get("nome"))
+        i["instrucao"] = conteudo_treino.instrucao_para(
+            i["exercicios"].get("nome"), i["exercicios"].get("instrucoes"), i["exercicios"].get("grupo"))
         # outras variações do mesmo exercício (para o botão "Trocar variação")
         i["variacoes"] = _variacoes_do_exercicio(i.get("exercicio_id"), usuario_id)
 
